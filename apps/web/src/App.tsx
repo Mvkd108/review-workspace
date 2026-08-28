@@ -9,34 +9,60 @@ import { Icon } from './components/Icon';
 import { IconButton } from './components/IconButton';
 import { Detail } from './features/review/Detail';
 import { RegistrationForm } from './features/registration/RegistrationForm';
-import { QueuePane } from './features/workspace-queue/QueuePane';
-import type { QueueView } from './features/workspace-queue/queueMeta';
+import { ProjectRail } from './features/projects/ProjectRail';
+import { WorktreeTable } from './features/projects/WorktreeTable';
+import { ARCHIVED_LANE, ATTENTION_LANE, buildProjects, matchesQuery, needsAttention } from './features/projects/projectModel';
 
 const EMPTY: WorkspaceSnapshot = { schemaVersion: WORKSPACE_SCHEMA_VERSION, seq: 0, generatedAt: new Date(0).toISOString(), workUnits: [] };
 
 export function App({ api: client = api }: { api?: ApiLike }) {
   const [snapshot, setSnapshot] = useState(EMPTY);
   const [archivedSnapshot, setArchivedSnapshot] = useState(EMPTY);
+  const [laneId, setLaneId] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const [connected, setConnected] = useState(false);
   const [showRegister, setShowRegister] = useState(false);
-  const [view, setView] = useState<QueueView>('attention');
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
+  const [loaded, setLoaded] = useState(false);
 
-  const allViews = useMemo(() => [...snapshot.workUnits, ...archivedSnapshot.workUnits], [snapshot, archivedSnapshot]);
-  const selected = useMemo(
-    () => allViews.find((candidate) => candidate.workUnit.id === selectedId) ?? snapshot.workUnits[0],
-    [allViews, snapshot, selectedId],
+  const projects = useMemo(() => buildProjects(snapshot.workUnits), [snapshot]);
+  const attention = useMemo(() => snapshot.workUnits.filter(needsAttention), [snapshot]);
+
+  // The rail opens on the repository with the most worktrees until one is picked.
+  const activeLane = laneId || projects[0]?.id || ATTENTION_LANE;
+  const project = projects.find((candidate) => candidate.id === activeLane);
+  const archivedLane = activeLane === ARCHIVED_LANE;
+
+  const laneViews = useMemo(() => {
+    const views = archivedLane
+      ? archivedSnapshot.workUnits
+      : activeLane === ATTENTION_LANE ? attention : project?.worktrees ?? [];
+    return views.filter((view) => matchesQuery(view, query));
+  }, [activeLane, archivedLane, archivedSnapshot, attention, project, query]);
+
+  const laneTitle = archivedLane ? 'Archived'
+    : activeLane === ATTENTION_LANE ? 'Needs attention'
+      : project?.name ?? '';
+  const laneSubtitle = archivedLane ? 'Retained and never deleted. Restore to resume observing.'
+    : activeLane === ATTENTION_LANE ? 'Across every project'
+      : project?.root ?? '';
+
+  const allViews = useMemo(
+    () => [...snapshot.workUnits, ...archivedSnapshot.workUnits],
+    [snapshot, archivedSnapshot],
   );
+  const selected = selectedId ? allViews.find((candidate) => candidate.workUnit.id === selectedId) : undefined;
 
   async function refresh() {
     try {
-      const next = await client.workspace();
-      setSnapshot(next);
-      if (!selectedId && next.workUnits[0]) setSelectedId(next.workUnits[0].workUnit.id);
+      setSnapshot(await client.workspace());
       setError('');
-    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setLoaded(true);
+    }
   }
 
   async function refreshArchived() {
@@ -46,14 +72,12 @@ export function App({ api: client = api }: { api?: ApiLike }) {
   useEffect(() => {
     void refresh();
     void refreshArchived();
-    return client.events(
-      (event) => { setSnapshot(event.snapshot); setSelectedId((current) => current || event.snapshot.workUnits[0]?.workUnit.id || ''); },
-      setConnected,
-    );
+    return client.events((event) => setSnapshot(event.snapshot), setConnected);
   }, [client]);
 
   async function archiveById(id: string) {
     await client.archive(id);
+    if (id === selectedId) setSelectedId('');
     await Promise.all([refresh(), refreshArchived()]);
   }
 
@@ -62,8 +86,9 @@ export function App({ api: client = api }: { api?: ApiLike }) {
     await Promise.all([refresh(), refreshArchived()]);
   }
 
-  async function archiveMany(ids: string[]) {
+  async function archiveManyIds(ids: string[]) {
     await client.archiveMany(ids);
+    if (ids.includes(selectedId)) setSelectedId('');
     await Promise.all([refresh(), refreshArchived()]);
   }
 
@@ -80,30 +105,58 @@ export function App({ api: client = api }: { api?: ApiLike }) {
         <header className="topbar">
           <div className="brand"><span className="brand-mark">R</span><div><strong>Review Workspace</strong><span>Repo channel</span></div></div>
           <div className="topbar-actions">
+            <input
+              className="workspace-search"
+              type="search"
+              value={query}
+              placeholder="Search branch, agent, file"
+              aria-label="Search worktrees"
+              onChange={(event) => setQuery(event.target.value)}
+            />
             <span className={`connection ${connected ? 'online' : ''}`}><i />{connected ? 'Live' : 'Reconnecting'}</span>
             <IconButton onClick={() => void refresh()} title="Refresh"><Icon name="refresh" /></IconButton>
             <Button variant="primary" onClick={() => setShowRegister(true)}><Icon name="plus" />Observe worktree</Button>
           </div>
         </header>
         {error && <GlobalError>{error}</GlobalError>}
-        <div className="workspace-layout">
-          <QueuePane
-            snapshot={snapshot}
-            archived={archivedSnapshot}
-            view={view}
-            onViewChange={setView}
-            query={query}
-            onQueryChange={setQuery}
-            selectedId={selected?.workUnit.id ?? ''}
-            onSelect={setSelectedId}
+        <div className="workspace-layout project-first">
+          <ProjectRail
+            projects={projects}
+            attentionCount={attention.length}
+            archivedCount={archivedSnapshot.workUnits.length}
+            loading={!loaded}
+            selectedId={activeLane}
+            onSelect={(id) => { setLaneId(id); setSelectedId(''); }}
             onRegister={() => setShowRegister(true)}
-            onArchive={archiveById}
-            onUnarchive={unarchiveById}
-            onArchiveMany={archiveMany}
           />
-          {selected
-            ? <Detail view={selected} onRefresh={refresh} onUnregister={unregisterSelected} onArchive={() => void archiveById(selected.workUnit.id)} onUnarchive={() => void unarchiveById(selected.workUnit.id)} />
-            : <Placeholder title="Review work, not chat logs." copy="Register a worktree to rank its changes by concrete evidence." />}
+          {selected ? (
+            <Detail
+              view={selected}
+              onBack={() => setSelectedId('')}
+              onRefresh={refresh}
+              onUnregister={unregisterSelected}
+              onArchive={() => void archiveById(selected.workUnit.id)}
+              onUnarchive={() => void unarchiveById(selected.workUnit.id)}
+            />
+          ) : projects.length === 0 && !archivedLane ? (
+            <Placeholder
+              title="Review work, not chat logs."
+              copy="Register a worktree to see which agents are working and what each branch still needs."
+              action={{ label: 'Observe first worktree', onClick: () => setShowRegister(true) }}
+            />
+          ) : (
+            <WorktreeTable
+              title={laneTitle}
+              subtitle={laneSubtitle}
+              views={laneViews}
+              selectedId={selectedId}
+              archived={archivedLane}
+              onSelect={setSelectedId}
+              onArchive={(id) => void archiveById(id)}
+              onUnarchive={(id) => void unarchiveById(id)}
+              onArchiveMany={(ids) => void archiveManyIds(ids)}
+            />
+          )}
         </div>
         {showRegister && <RegistrationForm onClose={() => setShowRegister(false)} onSaved={refresh} />}
       </div>

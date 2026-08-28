@@ -7,6 +7,7 @@ import { ApiContext } from '../components/ApiContext';
 import { App } from '../App';
 import { buildView, fixtureByName, gate, run, snapshot } from '../fixtures/workspaces';
 import { stubApi } from '../harness/StubApi';
+import { openWorktree } from './helpers';
 import { GatesPanel } from '../features/gates/GatesPanel';
 import { ReviewSummary } from '../features/review/ReviewSummary';
 
@@ -173,12 +174,16 @@ describe('merge readiness is evidence-backed', () => {
   });
 
   it('shows Merge ready for a healthy unit', async () => {
+    const user = userEvent.setup();
     render(<App api={stubApi(fixtureByName('One healthy work unit'))} />);
+    await openWorktree(user, 'feature/api-retry');
     expect((await screen.findAllByText('Merge ready')).length).toBeGreaterThan(0);
   });
 
   it('never renders internal numeric risk scores', async () => {
+    const user = userEvent.setup();
     render(<App api={stubApi(fixtureByName('Blocked work unit'))} />);
+    await openWorktree(user, 'feature/api-retry');
     await screen.findByText('Conflicts with the base branch');
     expect(screen.getByText('high')).toBeInTheDocument();
     expect(screen.queryByText('85')).not.toBeInTheDocument();

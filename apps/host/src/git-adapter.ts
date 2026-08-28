@@ -175,6 +175,23 @@ async function latestChangedAt(worktreePath: string, files: readonly ChangeFile[
   return new Date(latest).toISOString();
 }
 
+/**
+ * The root of the repository a worktree belongs to, rather than the worktree's
+ * own top level.
+ *
+ * `git worktree add` gives every linked worktree its own top level, so twelve
+ * worktrees of one repository previously reported twelve different
+ * `repositoryRoot` values and the interface had no correct name to group them
+ * under — it borrowed whichever worktree happened to sort first. The common
+ * directory is shared by the whole family, and its parent is the main checkout.
+ *
+ * A bare or unusual layout falls back to the worktree's own top level, which is
+ * the previous behaviour and never worse than it.
+ */
+export function mainRepositoryRoot(commonDir: string, worktreeTopLevel: string): string {
+  return path.basename(commonDir) === '.git' ? path.dirname(commonDir) : worktreeTopLevel;
+}
+
 export class GitCliRepositoryAdapter implements RepositoryAdapter {
   private readonly diffCache = new Map<string, string>();
 
@@ -191,7 +208,7 @@ export class GitCliRepositoryAdapter implements RepositoryAdapter {
     const baseRef = requestedBaseRef || await this.detectBaseRef(worktreePath);
     return {
       repositoryId: sha256(commonDir.toLowerCase()).slice(0, 24),
-      repositoryRoot,
+      repositoryRoot: mainRepositoryRoot(commonDir, repositoryRoot),
       worktreePath: repositoryRoot,
       branch,
       headCommit,

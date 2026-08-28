@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { WorkUnit } from '@review-workspace/schema';
 import { GitCliRepositoryAdapter } from './git-adapter.js';
+import { canonicalPath } from './paths.js';
 import { runGit } from './process.js';
 
 const temporary: string[] = [];
@@ -29,6 +30,28 @@ async function fixture(): Promise<string> {
 
 afterEach(async () => {
   for (const directory of temporary.splice(0)) await rm(directory, { recursive: true, force: true });
+});
+
+describe('Repository identity across linked worktrees', () => {
+  it('reports the main repository root for a linked worktree, not the worktree top level', async () => {
+    const main = await fixture();
+    await git(main, 'switch', 'main');
+    const linked = path.join(path.dirname(main), `${path.basename(main)}-wt-a`);
+    temporary.push(linked);
+    await git(main, 'worktree', 'add', '-b', 'agent-a', linked);
+
+    const adapter = new GitCliRepositoryAdapter();
+    const mainIdentity = await adapter.resolveIdentity(main);
+    const linkedIdentity = await adapter.resolveIdentity(linked);
+
+    // One repository, so the interface can group and name them together...
+    expect(linkedIdentity.repositoryId).toBe(mainIdentity.repositoryId);
+    expect(canonicalPath(linkedIdentity.repositoryRoot)).toBe(canonicalPath(mainIdentity.repositoryRoot));
+    // ...while each worktree keeps its own location and branch.
+    expect(canonicalPath(linkedIdentity.worktreePath)).toBe(canonicalPath(linked));
+    expect(linkedIdentity.worktreePath).not.toBe(linkedIdentity.repositoryRoot);
+    expect(linkedIdentity.branch).toBe('agent-a');
+  });
 });
 
 describe('Git CLI repository adapter', () => {

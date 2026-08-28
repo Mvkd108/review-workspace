@@ -25,8 +25,17 @@ import { isWithinPath } from './paths.js';
  * conservative so a long tool call is reported rather than missed.
  */
 const WORKING_WINDOW_MS = 180_000;
-/** Transcripts untouched for longer than this are too old to be worth reading. */
-const DISCOVERY_WINDOW_MS = 24 * 60 * 60 * 1000;
+/**
+ * Transcripts untouched for longer than this are too old to be worth reading.
+ *
+ * Seven days rather than one: at twenty-four hours most registered worktrees
+ * reported no signal simply because their last session predated the window, and
+ * an operator reads an empty column as "nothing here" rather than "outside the
+ * window". A session this old is still only ever reported as `idle`, since
+ * `working` additionally requires recent writes, so widening the window adds
+ * history without letting a stale session masquerade as live work.
+ */
+const DISCOVERY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 /** Only the end of a transcript is needed to find the most recent turn boundary. */
 const TAIL_BYTES = 256 * 1024;
 /** Used only when the tail carries no working directory of its own. */

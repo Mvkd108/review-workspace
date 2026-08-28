@@ -11,11 +11,27 @@
 .connection.online i { background: #4c8b62; box-shadow: 0 0 0 3px #e3eee6; }
 
 .workspace-layout { flex: 1; height: calc(100vh - 68px); min-height: 680px; display: grid; grid-template-columns: 350px 1fr; }
+/* Project-first navigation needs a narrower rail: it holds repository names, not work-unit cards. */
+.workspace-layout.project-first { grid-template-columns: 248px 1fr; }
 
 .detail-pane { min-width: 0; background: var(--paper); overflow: auto; }
 
 @media (max-width: 1250px) {
   .workspace-layout { grid-template-columns: 320px 1fr; }
+  .workspace-layout.project-first { grid-template-columns: 210px 1fr; }
+  .worktree-pane { padding-left: 22px; padding-right: 22px; }
   .detail-header, .detail-content { padding-left: 25px; padding-right: 25px; }
   .tabs { padding-left: 25px; }
 }
+
+/* Search moved to the topbar: it now spans projects rather than one queue. */
+.workspace-search {
+  width: 230px;
+  height: 34px;
+  padding: 0 11px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.workspace-search:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }

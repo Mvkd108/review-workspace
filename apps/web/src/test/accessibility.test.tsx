@@ -5,6 +5,7 @@ import axe from 'axe-core';
 import { App } from '../App';
 import { buildView, fixtureByName, fixtures, snapshot } from '../fixtures/workspaces';
 import { stubApi } from '../harness/StubApi';
+import { openWorktree } from './helpers';
 
 // jsdom cannot compute colors, layout metrics, or scrolling, so the rules that
 // depend on them are disabled; everything else is judged.
@@ -55,42 +56,45 @@ describe('accessibility', () => {
     expect(blockers.map((item) => item.id)).toEqual([]);
   });
 
-  it('labels every interactive control semantically', () => {
+  it('labels every interactive control semantically', async () => {
     renderFixture('19 work units across repositories');
-    expect(screen.getByRole('searchbox', { name: 'Search work units' })).toBeInTheDocument();
-    for (const label of ['Needs attention', 'In progress', 'Ready', 'All active', 'Archived']) {
-      expect(screen.getByRole('button', { name: new RegExp(`^${label}`) })).toHaveAttribute('aria-pressed');
+    expect(screen.getByRole('searchbox', { name: 'Search worktrees' })).toBeInTheDocument();
+    expect(await screen.findByRole('navigation', { name: 'Projects' })).toBeInTheDocument();
+    // The rail marks its selected lane, so a screen reader can say where it is.
+    for (const label of ['Needs attention', 'api-gateway', 'Archived']) {
+      expect(screen.getByRole('button', { name: new RegExp(`^${label}`) })).toBeInTheDocument();
     }
+    expect(screen.getByRole('button', { name: /^api-gateway/ })).toHaveAttribute('aria-current', 'true');
     expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
   });
 });
 
 describe('keyboard flow', () => {
-  it('reaches the search box, filters, and activates a queue row with Enter', async () => {
+  it('searches from the keyboard and opens a worktree with Enter', async () => {
     const user = userEvent.setup();
     renderFixture('19 work units across repositories');
-    const search = screen.getByRole('searchbox', { name: 'Search work units' });
+    const search = screen.getByRole('searchbox', { name: 'Search worktrees' });
     search.focus();
-    await user.keyboard('rate limit');
-    await user.click(screen.getByRole('button', { name: /All active/ }));
-    const row = (await screen.findAllByRole('button', { name: /Rate limiting middleware/ }))[0]!;
+    await user.keyboard('rate-limit');
+    const row = await screen.findByRole('button', { name: 'feature/rate-limit' });
     row.focus();
     await user.keyboard('{Enter}');
     expect(await screen.findByRole('heading', { level: 1, name: 'Rate limiting middleware' })).toBeInTheDocument();
   });
 
-  it('switches queue views with the keyboard', async () => {
+  it('switches rail lanes with the keyboard', async () => {
     const user = userEvent.setup();
     renderFixture('19 work units across repositories');
     const archived = screen.getByRole('button', { name: /^Archived/ });
     archived.focus();
     await user.keyboard('{Enter}');
-    expect(await screen.findByText('Retired emoji flag spike')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Archived' })).toBeInTheDocument();
   });
 
   it('switches detail tabs with the keyboard', async () => {
     const user = userEvent.setup();
     renderFixture('500 changed files');
+    await openWorktree(user, 'feature/api-retry');
     const diffTab = await screen.findByRole('button', { name: 'Diff' });
     diffTab.focus();
     await user.keyboard('{Enter}');
@@ -133,12 +137,11 @@ describe('keyboard flow', () => {
   it('toggles bulk-archive selection with the spacebar', async () => {
     const user = userEvent.setup();
     renderFixture('19 work units across repositories');
-    await user.click(screen.getByRole('button', { name: /All active/ }));
     const checkbox = await screen.findByRole('checkbox', { name: 'Select Conflicting route refactor' });
     checkbox.focus();
     await user.keyboard(' ');
     expect(checkbox).toBeChecked();
-    expect(await screen.findByText('1 selected')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Archive selected (1)' })).toBeInTheDocument();
   });
 
   it('keeps every fixture free of name collisions for assistive labels', () => {
@@ -153,7 +156,7 @@ describe('keyboard flow', () => {
 });
 
 describe('semantic structure', () => {
-  it('builds a view with correct heading hierarchy and landmark structure', () => {
+  it('builds a view with correct heading hierarchy and landmark structure', async () => {
     const twoUnits = snapshot([
       buildView({ id: 'unit-a', task: 'First task' }),
       buildView({ id: 'unit-b', task: 'Second task' }),
@@ -163,9 +166,11 @@ describe('semantic structure', () => {
     // sectioning content; axe (the arbiter) counts only the top bar, so the
     // landmark assertions below use the semantic markup directly.
     expect(container.querySelector('header.topbar')).toBeInTheDocument();
-    expect(screen.getByRole('complementary')).toBeInTheDocument();
-    expect(screen.getByRole('main')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2 })).toBeInTheDocument();
+    // The rail is the primary navigation, so it is a nav landmark rather than
+    // a complementary one: it is how the operator moves through the workspace.
+    expect(screen.getByRole('navigation', { name: 'Projects' })).toBeInTheDocument();
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Projects' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
   });
 });

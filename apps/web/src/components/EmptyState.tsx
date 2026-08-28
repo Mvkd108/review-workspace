@@ -12,12 +12,22 @@ export function EmptyState({ icon = 'branch', title, copy, action }: { icon?: Ic
   );
 }
 
-export function Placeholder({ title, copy }: { title: string; copy?: string }) {
+export function Placeholder({ title, copy, action }: {
+  title: string;
+  copy?: string;
+  /** Onboarding needs a way out of the empty state, not just an explanation. */
+  action?: { label: string; onClick: () => void };
+}) {
   return (
     <main className="detail-placeholder">
       <div className="empty-symbol large"><Icon name="check" /></div>
       <h1>{title}</h1>
       {copy && <p>{copy}</p>}
+      {action && (
+        <button type="button" className="button primary" onClick={action.onClick}>
+          <Icon name="plus" />{action.label}
+        </button>
+      )}
     </main>
   );
 }

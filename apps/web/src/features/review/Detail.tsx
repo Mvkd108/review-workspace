@@ -5,7 +5,7 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { StatusPill } from '../../components/Pill';
 import { Tabs, type Tab } from '../../components/Tabs';
-import { isArchived } from '../workspace-queue/queueMeta';
+import { isArchived } from '../projects/projectModel';
 import { AgentPanel } from '../activity/AgentPanel';
 import { AgentPill } from '../activity/AgentPill';
 import { GatesPanel } from '../gates/GatesPanel';
@@ -26,12 +26,15 @@ type TabId = 'summary' | 'files' | 'diff' | 'checks' | 'activity';
 
 export function Detail({
   view,
+  onBack,
   onRefresh,
   onUnregister,
   onArchive,
   onUnarchive,
 }: {
   view: WorkUnitView;
+  /** Returns to the worktree table. Absent when the detail is the whole surface. */
+  onBack?: () => void;
   onRefresh: () => Promise<void>;
   onUnregister: () => Promise<void>;
   onArchive: () => void;
@@ -56,6 +59,11 @@ export function Detail({
   return <main className="detail-pane">
     <header className="detail-header">
       <div>
+        {onBack && (
+          <button type="button" className="detail-back" onClick={onBack}>
+            <Icon name="branch" />Back to worktrees
+          </button>
+        )}
         <p className="eyebrow">{view.workUnit.agentDisplayName || view.workUnit.agentLabel || 'Unmanaged worktree'}</p>
         <h1>{view.workUnit.task}</h1>
         <div className="detail-sub">

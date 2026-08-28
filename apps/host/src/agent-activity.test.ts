@@ -148,12 +148,23 @@ describe('Agent activity observation', () => {
     expect(byCwd.get(path.resolve('C:/work/silent'))?.state).toBe('stalled');
   });
 
-  it('ignores transcripts older than the discovery window', async () => {
+  it('ignores transcripts older than the seven-day discovery window', async () => {
     const { claudeCodeProjects, codexSessions } = await sources();
     const day = path.join(codexSessions, '2026', '08', '20');
-    await writeTranscript(path.join(day, 'rollout-ancient.jsonl'), codexTurn('C:/work/zeta', true), 48 * 60 * 60_000);
+    await writeTranscript(path.join(day, 'rollout-ancient.jsonl'), codexTurn('C:/work/zeta', true), 8 * 24 * 60 * 60_000);
 
     expect(await new AgentActivityObserver({ claudeCodeProjects, codexSessions }).collect()).toEqual([]);
+  });
+
+  it('keeps a session from days ago, and reports it as idle rather than working', async () => {
+    const { claudeCodeProjects, codexSessions } = await sources();
+    const day = path.join(codexSessions, '2026', '08', '20');
+    // Inside the widened window. An open turn this old decays to stalled, and a
+    // completed one stays idle: age alone never promotes a session to working.
+    await writeTranscript(path.join(day, 'rollout-old-done.jsonl'), codexTurn('C:/work/eta', true), 3 * 24 * 60 * 60_000);
+
+    const [session] = await new AgentActivityObserver({ claudeCodeProjects, codexSessions }).collect();
+    expect(session?.state).toBe('idle');
   });
 
   it('degrades an unrecognized transcript format to no signal', async () => {
