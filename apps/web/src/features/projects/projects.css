@@ -183,3 +183,15 @@
   text-underline-offset: 3px;
 }
 .row-action:hover { color: var(--accent); }
+
+/* A locally generated summary of what the agent is doing. Advisory, so it reads
+   as supporting detail rather than as a claim about the change itself. */
+.branch-summary {
+  display: block;
+  margin-top: 3px;
+  max-width: 46ch;
+  color: var(--blue);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+}

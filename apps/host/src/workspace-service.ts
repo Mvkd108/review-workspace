@@ -22,6 +22,7 @@ import type {
 import { WORKSPACE_SCHEMA_VERSION } from '@review-workspace/schema';
 import type { RepositoryInspection } from '@review-workspace/adapter-api';
 import { AgentActivityObserver, summarize } from './agent-activity.js';
+import { AgentSummarizer } from './agent-summary.js';
 import { sha256, stableJson } from './hash.js';
 import { GitCliRepositoryAdapter } from './git-adapter.js';
 import { LocalProcessGateProvider } from './gate-provider.js';
@@ -163,8 +164,49 @@ export class WorkspaceService {
   /** Paths whose last Git inspection failed. */
   private readonly inspectionFailures = new Set<string>();
 
+  /** Present only when the operator opted into local summarisation. */
+  private summarizer: AgentSummarizer | undefined;
+
   constructor(readonly store: WorkspaceStore, deps: { git?: GitCliRepositoryAdapter } = {}) {
     this.git = deps.git ?? new GitCliRepositoryAdapter();
+  }
+
+  /**
+   * Turns on transcript summarisation against a model on this machine. Results
+   * arrive in later snapshots; nothing here blocks Git inspection.
+   */
+  enableSummaries(options: { endpoint: string; model: string }): void {
+    // A finished summary republishes agent activity only: it must never trigger
+    // Git inspection, which is both slower and unrelated to what changed.
+    //
+    // The rejection handler is load-bearing rather than defensive. This callback
+    // is invoked from the summary queue, outside any request or timer, so an
+    // unhandled rejection here terminates the process under Node's default
+    // policy — a failed summary must degrade to no summary, never take the
+    // daemon down with it.
+    this.summarizer = new AgentSummarizer(options, () => {
+      this.refreshAgentActivity().catch((error: unknown) => {
+        process.stderr.write(`Agent activity refresh after a summary failed: ${error instanceof Error ? error.message : String(error)}\n`);
+      });
+    });
+  }
+
+  /**
+   * Attaches a cached summary and queues one when it is missing or stale. The
+   * summary describes the session that reported activity most recently, since
+   * that is the work the operator is being told about.
+   */
+  private withSummary(activity: AgentActivity): AgentActivity {
+    const summarizer = this.summarizer;
+    const session = activity.sessions[0];
+    if (!summarizer || !session) return activity;
+    // The transcript path is host-internal and never reaches the public session.
+    const transcriptPath = this.agents.transcriptPathFor(session.sessionId);
+    if (!transcriptPath) return activity;
+    const mtimeMs = Date.parse(session.lastActivityAt);
+    summarizer.request(transcriptPath, mtimeMs, session.agentLabel);
+    const summary = summarizer.get(transcriptPath, mtimeMs);
+    return summary ? { ...activity, summary } : activity;
   }
 
   current(): WorkspaceSnapshot {
@@ -546,7 +588,7 @@ export class WorkspaceService {
     const byWorktree = this.agents.index(sessions, units.map((unit) => unit.worktreePath));
     const multiUnit = targets.length > 1;
     await mapBounded(targets, INSPECTION_CONCURRENCY, async (unit) => {
-      const activity = summarize(byWorktree.get(unit.worktreePath) ?? []);
+      const activity = this.withSummary(summarize(byWorktree.get(unit.worktreePath) ?? []));
       try {
         const inspection = await this.git.inspect(unit, this.store.reviewedFiles(unit.id));
         // A reviewed marker is only valid while the patch it reviewed is unchanged.
@@ -575,7 +617,7 @@ export class WorkspaceService {
       const inspection = this.inspections.get(unit.id);
       const existing = this.views.get(unit.id);
       if (!inspection || !existing) continue;
-      const activity = summarize(byWorktree.get(unit.worktreePath) ?? []);
+      const activity = this.withSummary(summarize(byWorktree.get(unit.worktreePath) ?? []));
       if (stableJson(activity) === stableJson(existing.agentActivity)) continue;
       this.views.set(unit.id, await this.buildView(unit, inspection, activity));
     }

@@ -24,6 +24,9 @@ async function main(): Promise<void> {
   ]);
 
   const service = new WorkspaceService(new WorkspaceStore(options.dataDirectory));
+  if (options.summarize) {
+    service.enableSummaries({ endpoint: options.summaryEndpoint, model: options.summaryModel });
+  }
   // Serve the shell before the first Git pass so the UI is available within the
   // contract's two-second target; reconciliation publishes partial snapshots.
   const server = await startServer(service, '127.0.0.1', options.port);

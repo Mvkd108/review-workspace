@@ -1,5 +1,47 @@
 # Decisions
 
+## 2026-08-29 — Project-first navigation, replacing the ranked queue
+
+`PRODUCT.md` makes attention-first the thesis: the queue ranks by review reason
+and the operator reads it top-down. In real use the operator could not find their
+projects — twelve worktrees of one repository filled the queue under a mislabeled
+group and the other seven repositories fell below the fold.
+
+Navigation is now project-first. A rail of repositories is the primary surface;
+attention survives as one lane rather than the landing page. This contradicts the
+thesis in `PRODUCT.md` and is an explicit owner decision, not a drift.
+
+The mislabeling was a real defect underneath the complaint: `repositoryRoot` held
+each worktree's own top level, so a repository had no correct name to group
+under. Identity now derives the main repository root from the shared Git common
+directory. That fix stands regardless of the navigation decision.
+
+## 2026-08-29 — Local-only transcript summarisation, opt-in
+
+The workspace can say whether an agent is working but not what it is working on.
+Branch names and turn boundaries do not carry that; the messages do.
+
+`--summarize` reads transcript messages and summarises them with a model on the
+operator's own machine. Three properties are the decision:
+
+- **Off by default.** Without the flag the workspace reads no message content at
+  all, and `SECURITY.md`'s original promise holds unchanged.
+- **Loopback only.** A remote endpoint is refused at startup. Transcripts can
+  contain pasted credentials, and a hosted API would move exactly that content
+  off the machine — the opposite of why a local model was chosen.
+- **Only the derived sentence is published.** The excerpt stays in memory. The
+  API exposes a short string and the model that produced it, never the messages,
+  the excerpt, or the transcript path.
+
+A generative summary was chosen over the extractive alternatives after seeing
+both: commit subjects are honest and free but silent on uncommitted work, and the
+first user prompt is raw pasted text. A local model reads better than either and
+keeps the privacy boundary the extractive options were protecting.
+
+No progress percentage is derived. A transcript records turn boundaries, not
+completion, so a percentage would be invented. Commits ahead and behind base is
+the closest signal Git can actually support, and it is shown instead.
+
 ## 2026-08-17 — TypeScript end to end
 
 Use TypeScript for the host, web app, schema, and adapters. The later ACP/AHP

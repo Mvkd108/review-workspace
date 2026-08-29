@@ -271,8 +271,21 @@ export function summarize(sessions: readonly AgentSession[]): AgentActivity {
 export class AgentActivityObserver {
   /** Parsed transcripts keyed by path, reused until the file's mtime moves. */
   private readonly cache = new Map<string, { mtimeMs: number; session: AgentSession }>();
+  /**
+   * Session id to the transcript it came from, kept inside the host only.
+   *
+   * The public `AgentSession` deliberately carries no transcript path (M7), so
+   * nothing downstream can read or render the file. Summarisation still needs to
+   * open it, so the mapping lives here rather than travelling through the API.
+   */
+  private readonly transcriptPaths = new Map<string, string>();
 
   constructor(private readonly sources: AgentActivitySources = defaultActivitySources()) {}
+
+  /** The transcript behind a session id. Host-internal; never serialised. */
+  transcriptPathFor(sessionId: string): string | undefined {
+    return this.transcriptPaths.get(sessionId);
+  }
 
   watchPaths(): string[] {
     return [this.sources.claudeCodeProjects, this.sources.codexSessions];
@@ -302,7 +315,12 @@ export class AgentActivityObserver {
     const live = new Set(transcripts.map((transcript) => transcript.filePath));
     for (const key of this.cache.keys()) if (!live.has(key)) this.cache.delete(key);
 
-    return sessions.filter((session): session is AgentSession => session !== undefined);
+    const found = sessions.filter((session): session is AgentSession => session !== undefined);
+    this.transcriptPaths.clear();
+    for (const transcript of transcripts) {
+      this.transcriptPaths.set(path.basename(transcript.filePath, '.jsonl'), transcript.filePath);
+    }
+    return found;
   }
 
   /** Groups sessions under the most specific worktree that contains their cwd. */

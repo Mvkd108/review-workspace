@@ -28,10 +28,28 @@ malicious branch from running code by being cloned.
 
 **It reads agent transcript files.** Those files can contain whatever was said to
 or by an agent, including secrets a user pasted into a chat and credentials that
-appeared in tool output. Review Workspace reads only the working directory and
-turn-boundary markers, and puts neither message content, tool output, nor the raw
-transcript path into its snapshots or its API. Treat any change that widens what
-the agent channel reads or exposes as security-relevant.
+appeared in tool output. By default Review Workspace reads only the working
+directory and turn-boundary markers, and puts neither message content, tool
+output, nor the raw transcript path into its snapshots or its API. Treat any
+change that widens what the agent channel reads or exposes as security-relevant.
+
+**With `--summarize`, and only then, it reads message content.** This is the one
+feature that does, and it exists to answer "what is this agent working on?".
+Three properties bound it:
+
+- It is **off by default**. Without the flag the paragraph above holds exactly.
+- The model must run on **this machine**. The endpoint is required to be a
+  loopback address and a remote one is refused at startup, so transcript content
+  is never sent over a network. A summariser configured against a hosted API is
+  a rejected configuration, not a supported one.
+- Only the **derived sentence** is published. The excerpt sent to the model stays
+  in memory; the API exposes a short summary string and the model that produced
+  it, never the excerpt, the raw messages, or the transcript path.
+
+The summary is advisory in the same way agent state is: it reports what an agent
+said it was doing, and it never affects merge readiness. If you review other
+people's transcripts, or your sessions routinely contain credentials, leave the
+flag off — the rest of the workspace is unchanged without it.
 
 **It runs Git against your repositories.** Inspection is read-only and
 non-mutating, including conflict detection, which uses `merge-tree` rather than
@@ -49,7 +67,9 @@ of that is implemented.
   differs from the approved one.
 - Escaping the argument vector into a shell.
 - Message content, tool output, or other transcript payload leaking into the
-  API, the snapshot, or the UI.
+  API, the snapshot, or the UI. With `--summarize` the derived one-line summary
+  is intended; the excerpt behind it and the raw messages are not.
+- Transcript content reaching any address that is not loopback, by any path.
 - Path traversal out of the static asset root or an observed worktree.
 - Any mutation of an observed repository, including a stray commit, checkout,
   reset, or worktree removal.

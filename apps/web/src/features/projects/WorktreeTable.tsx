@@ -16,6 +16,24 @@ function describedTask(view: WorkUnitView): string | null {
   return unit.task === `Observe ${folder}` ? null : unit.task;
 }
 
+/**
+ * What the agent says it is doing, when a local model has summarised the
+ * transcript. It outranks the registration task, which is a label the operator
+ * typed once; the summary describes the work as it stands now.
+ */
+function WorkLine({ view }: { view: WorkUnitView }) {
+  const summary = view.agentActivity.summary;
+  if (summary) {
+    return (
+      <span className="branch-summary" title={`Summarised locally by ${summary.model}. Advisory — it reports what the agent said, not what changed.`}>
+        {summary.text}
+      </span>
+    );
+  }
+  const task = describedTask(view);
+  return task ? <span className="branch-task">{task}</span> : null;
+}
+
 function agentName(view: WorkUnitView): string {
   const unit = view.workUnit;
   const observed = [...new Set(view.agentActivity.sessions.map((session) => session.agentLabel))];
@@ -149,7 +167,7 @@ export function WorktreeTable({
                     <button type="button" className="branch-button" onClick={() => onSelect(unit.id)} title={unit.worktreePath}>
                       {unit.branch}
                     </button>
-                    {describedTask(view) && <span className="branch-task">{describedTask(view)}</span>}
+                    <WorkLine view={view} />
                   </th>
                   <td className="agent-name">{agentName(view)}</td>
                   <td><ActivityCell view={view} /></td>

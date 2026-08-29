@@ -1,13 +1,21 @@
 import os from 'node:os';
 import path from 'node:path';
 import { WORKSPACE_SCHEMA_VERSION } from '@review-workspace/schema';
+import { isLoopbackEndpoint } from './agent-summary.js';
 
 export interface CliOptions {
   dataDirectory: string;
   port: number;
   open: boolean;
   lan: boolean;
+  /** Off unless asked for: it is the only feature that reads message content. */
+  summarize: boolean;
+  summaryEndpoint: string;
+  summaryModel: string;
 }
+
+export const DEFAULT_SUMMARY_ENDPOINT = 'http://127.0.0.1:11434';
+export const DEFAULT_SUMMARY_MODEL = 'qwen3:14b';
 
 export function defaultDataDirectory(): string {
   const home = os.homedir();
@@ -30,6 +38,14 @@ Options
                     (default: ${defaultDataDirectory()})
   --port PORT       Port to listen on (default: 4317)
   --open            Open the workspace in your browser once it is ready
+  --summarize       Describe what each agent is working on, by summarising its
+                    transcript with a model on this machine. Off by default:
+                    this is the only feature that reads message content.
+  --summary-endpoint URL
+                    Local model API (default: ${DEFAULT_SUMMARY_ENDPOINT}).
+                    Must be loopback, so transcripts never leave this machine.
+  --summary-model NAME
+                    Model to summarise with (default: ${DEFAULT_SUMMARY_MODEL}).
   --version         Print the workspace schema version
   -h, --help        Show this message
 
@@ -48,6 +64,9 @@ export function parseArgs(args: readonly string[], cwd = process.env.INIT_CWD ??
     port: 4317,
     open: false,
     lan: false,
+    summarize: false,
+    summaryEndpoint: DEFAULT_SUMMARY_ENDPOINT,
+    summaryModel: DEFAULT_SUMMARY_MODEL,
   };
 
   for (let index = 0; index < args.length; index += 1) {
@@ -59,6 +78,9 @@ export function parseArgs(args: readonly string[], cwd = process.env.INIT_CWD ??
     } else if (argument === '--port') options.port = Number.parseInt(args[++index] ?? '', 10);
     else if (argument === '--open') options.open = true;
     else if (argument === '--lan') options.lan = true;
+    else if (argument === '--summarize' || argument === '--summarise') options.summarize = true;
+    else if (argument === '--summary-endpoint') options.summaryEndpoint = args[++index] ?? '';
+    else if (argument === '--summary-model') options.summaryModel = args[++index] ?? '';
     else if (argument === '--help' || argument === '-h') {
       console.log(HELP);
       process.exit(0);
@@ -70,5 +92,10 @@ export function parseArgs(args: readonly string[], cwd = process.env.INIT_CWD ??
 
   if (!Number.isInteger(options.port) || options.port < 0 || options.port > 65535) throw new Error('Port must be between 0 and 65535.');
   if (options.lan) throw new Error('LAN binding is disabled until Phase 0b pairing, lockout, and device revocation are implemented.');
+  // Summarising reads message content. A non-loopback endpoint would send that
+  // content off the machine, which is the one thing this feature must not do.
+  if (options.summarize && !isLoopbackEndpoint(options.summaryEndpoint)) {
+    throw new Error(`--summary-endpoint must be a loopback address so transcripts stay on this machine. Received: ${options.summaryEndpoint || '(empty)'}`);
+  }
   return options;
 }

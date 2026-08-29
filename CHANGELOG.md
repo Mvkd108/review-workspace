@@ -7,6 +7,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project uses [semantic versioning](https://semver.org/spec/v2.0.0.html).
 While the project is pre-1.0, minor versions may change the schema.
 
+## [Unreleased]
+
+### Added
+
+- **Project-first navigation.** A rail of repositories replaces the flat review
+  queue: pick a project, then read a table of its worktrees showing branch, the
+  agent, agent state with last activity, change size, commits ahead and behind
+  base, and the single thing that worktree needs. Attention and Archived remain
+  as lanes. Opening a branch shows the review detail, with a way back.
+- **Local transcript summaries, behind `--summarize`.** Answers "what is this
+  agent working on?" by summarising the session with a model running on the
+  operator's own machine. Off by default, because it is the only feature that
+  reads message content. The endpoint must be loopback and a remote one is
+  refused at startup, so transcripts never leave the machine; only the derived
+  sentence reaches the API, never the excerpt or the raw messages. Summaries are
+  cached per transcript, recomputed only when the session writes again, and
+  never block a snapshot. `--summary-endpoint` and `--summary-model` configure
+  it. Advisory like all agent activity: it never affects merge readiness.
+- The agent discovery window widens from one day to seven, so a worktree whose
+  last session was earlier in the week reports its state instead of no signal.
+
+### Fixed
+
+- **Worktrees of one repository were grouped under the wrong name.**
+  `repositoryRoot` held each worktree's own top level rather than the
+  repository's, so twelve worktrees of one repository appeared as a project
+  named after whichever sorted first, burying every other repository below it.
+  Identity now derives the main repository root from the Git common directory
+  the whole worktree family shares.
+
 ## [0.4.0-beta.0] — 2026-08-25
 
 First public release. This is a **beta**: the software is used daily against

@@ -1,4 +1,4 @@
-export const WORKSPACE_SCHEMA_VERSION = '0.4.0-beta.0' as const;
+export const WORKSPACE_SCHEMA_VERSION = '0.4.1-beta.0' as const;
 
 /**
  * How current the evidence in a snapshot is. `fresh` means every active work
@@ -74,6 +74,22 @@ export interface AgentSession {
 }
 
 /**
+ * A one-line description of what an agent is working on, produced by summarising
+ * transcript messages with a model running on the operator's own machine.
+ *
+ * Absent unless summarisation is explicitly enabled: it is the only part of the
+ * workspace that reads message content, so it stays opt-in and off by default.
+ * Like all agent activity it is advisory — it reports what an agent said it was
+ * doing and never affects merge readiness.
+ */
+export interface AgentSummary {
+  text: string;
+  /** The local model that produced it, so a stale or poor summary is traceable. */
+  model: string;
+  generatedAt: string;
+}
+
+/**
  * Advisory agent state for a worktree, derived from agent-owned transcripts.
  * It describes what an agent reports it is doing; only Git says what changed,
  * so this never feeds merge readiness.
@@ -81,6 +97,8 @@ export interface AgentSession {
 export interface AgentActivity {
   state: AgentActivityState;
   lastActivityAt?: string;
+  /** Present only when local summarisation is enabled and has completed a pass. */
+  summary?: AgentSummary;
   /** Sessions bound to this worktree, most recently active first. */
   sessions: AgentSession[];
 }
