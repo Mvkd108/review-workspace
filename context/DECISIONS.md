@@ -1,6 +1,6 @@
 # Decisions
 
-## 2026-08-29 — Project-first navigation, replacing the ranked queue
+## 2026-09-01 — Project-first navigation, replacing the ranked queue
 
 `PRODUCT.md` makes attention-first the thesis: the queue ranks by review reason
 and the operator reads it top-down. In real use the operator could not find their
@@ -16,7 +16,7 @@ each worktree's own top level, so a repository had no correct name to group
 under. Identity now derives the main repository root from the shared Git common
 directory. That fix stands regardless of the navigation decision.
 
-## 2026-08-29 — Local-only transcript summarisation, opt-in
+## 2026-09-01 — Local-only transcript summarisation, opt-in
 
 The workspace can say whether an agent is working but not what it is working on.
 Branch names and turn boundaries do not carry that; the messages do.
