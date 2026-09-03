@@ -12,9 +12,31 @@ This log records the Phase 0a/0b kill test. It follows `context/PHASE0A_KILL_TES
 ## Status
 
 - **Start date:** 2026-08-24 (first recorded day).
-- **End date:** not reached.
-- **Decision:** pending.
+- **End date:** 2026-09-01, closed early.
+- **Decision:** **superseded by the pivot.** Not passed, not failed.
 - **Days recorded:** 1 of 7.
+
+This test measured an observation-only product that no longer exists. The
+consecutive-day chain broke on 2026-08-25, and the 2026-09-01 pivot freeze
+replaced the contract this test was written against. Continuing it would produce
+evidence about the wrong product.
+
+### What day 1 established, and what it did not
+
+Across nineteen real worktrees: no incorrect merge-ready claim occurred, no unit
+was ever wrongly reported ready, readiness explanations agreed with manual Git
+inspection in every case checked, and the queue was the first surface consulted
+before any agent window. Three issues were recorded, all P2.
+
+Not established: gate behaviour. No repository had checks configured, so the
+missing/running/passed/failed/stale states were never exercised against real use.
+That gap carries forward into the pivot test.
+
+### Replacement
+
+The real-use pivot test in `../LAUNCH_CONTRACT.md` supersedes this, and covers
+what this test structurally could not: agent routing, duplicate execution, lost
+resumes, unsafe permissions, and disagreement between agent claims and Git.
 
 ## Anti-fabrication rule (binding)
 

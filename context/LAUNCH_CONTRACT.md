@@ -1,180 +1,214 @@
-# Launch contract
+# Launch contract — pivot freeze
 
-Freeze date: 2026-08-22
+Freeze date: 2026-09-01
+Supersedes: the observation-only freeze of 2026-08-22
+Pre-pivot checkpoint: tag `pre-pivot-checkpoint` at commit `29ca8d1`
 
-This document is the architecture freeze and scope guard for Review Workspace.
-Every subsequent model must work from these definitions. Changing this contract
-requires an explicit owner decision and a new dated freeze.
+This document is the architecture freeze and scope guard for the multi-agent
+command center. Every subsequent model must work from these definitions.
+Changing this contract requires an explicit owner decision and a new dated
+freeze.
+
+## What changed, and why the previous freeze was replaced
+
+The 2026-08-22 freeze defined a **local-only review workspace for unmanaged Git
+worktrees** and listed agent control — launching, steering, approving,
+cancelling, holding sessions — under explicit exclusions.
+
+The product pivoted. The command center drives agent sessions by design, so that
+exclusion is no longer a boundary the product respects; it is the product. Rather
+than quietly building past a frozen contract, the contract is replaced.
+
+What the old freeze got right is kept verbatim: Git as the only completion
+authority, host-owned checks, worktree preservation, no numeric risk score, and
+the refusal to automate vendor chat UIs. What it forbade about agent control is
+lifted, deliberately and on the record.
+
+The seven-day kill test from the previous freeze is **closed as superseded**. It
+recorded one real day (2026-08-24) against a product that no longer exists, and
+the consecutive-day chain broke on 2026-08-25. What it proved is preserved in
+`kill-test/README.md`; the pivot test in this contract replaces it.
 
 ## Product identity
 
-- **Product name:** Review Workspace.
-- **Repository name:** `review-workspace`. The GitHub repository lives at
-  `https://github.com/Mvkd108/review-workspace` and was renamed from
-  `GenUI-Harness` on 2026-08-22.
-- **Package name:** the public npm scope is `@review-workspace`, with packages
-  `@review-workspace/schema`, `@review-workspace/adapter-api`,
-  `@review-workspace/host`, and `@review-workspace/web`. The root package is the
-  private `review-workspace-monorepo`.
-- **Versioning policy:** semver, schema-locked.
-  - During beta all packages stay `0.x`. Breaking changes bump the minor
-    version; new backward-compatible behavior bumps the patch version.
-  - A schema change bumps `WORKSPACE_SCHEMA_VERSION` and the JSON Schema,
-    OpenAPI document, and schema/OpenAPI contract test in the same commit.
-    Nothing may release with the schema, OpenAPI, and schema version out of
-    step.
-  - `1.0.0` is the stable contract boundary. After it, the public schema is
-    governed by strict semver; nothing less than a new major may break it.
+- **Product name:** Review Workspace remains the name of the review half. The
+  product as a whole is the **command center**; a public product name is not
+  frozen yet and must be chosen before any rename.
+- **Repository:** `review-workspace`, at `https://github.com/Mvkd108/review-workspace`.
+- **Packages:** `@review-workspace/schema` and `@review-workspace/adapter-api`
+  keep the review contract. `@review-workspace/conductor-schema` and
+  `@review-workspace/conductor-core` carry the control contract and are versioned
+  **independently**, so the review contract does not move every time
+  orchestration does.
+- **Versioning:** semver, schema-locked, `0.x` during beta. A schema change bumps
+  its own package version, JSON Schema, OpenAPI, and contract test in the same
+  commit. The workspace schema moves to `0.5.0-beta.0` at this freeze;
+  `conductor-schema` starts at `0.1.0`.
 
-## Beta definition
+## Scope
 
-The beta is a **local-only review workspace for unmanaged Git worktrees**.
+**Personal and local-first.** One operator, one machine. The server binds to
+`127.0.0.1`. There is no multi-user model, no hosted control plane, and no
+remote access. `--lan` stays refused.
 
-- **Local-only:** the server binds to `127.0.0.1` and serves a single operator
-  on the same machine. `--lan` is refused. There is no pairing, no multi-user,
-  no mobile client.
-- **Unmanaged:** work units are registered worktrees that the workspace observes
-  through Git and, where possible, through agent-owned transcript files. The
-  workspace never launches, steers, cancels, or holds an agent session.
-- **Review surface:** the operator decides what needs attention, what to review,
-  and what to merge. The workspace ranks, evidences, and gates; it never decides
-  for the operator and never mutates the worktree beyond reading it.
+**Project-first.** Navigation is by repository, then worktree. A work unit is
+bound to a repository and worktree, never to a chat thread.
+
+**Managed and unmanaged sessions.** A managed session is created and driven by
+this product through a vendor-supported programmatic surface. An unmanaged
+session is observed only, through transcripts and Git. Both are reviewed
+identically; neither is trusted to report its own completion.
+
+**Explicit plan and review gates.** Interpretation is separate from execution. A
+model may propose a typed action plan; only the deterministic policy engine may
+execute one, and only after the required approval.
 
 ## Authoritative states
 
-These four vocabularies are the contract's definitions of truth. Every UI label,
-schema value, and code path must map to exactly one state per vocabulary. When
-schema type names differ from this vocabulary, the contract names are
-authoritative and the schema names are the current implementation mapping.
+The four review vocabularies from the previous freeze — agent, work unit, review,
+checks — carry over unchanged and remain authoritative for the review half. The
+control half adds:
 
-### Agent — state of the agent in a worktree
-
-| State | Definition |
-| --- | --- |
-| `working` | The agent is actively working right now: an open turn or tool call is in progress and there is recent transcript activity. |
-| `stalled` | The agent stopped without completing its turn or tool call: the transcript shows no completion record and has been silent past the staleness threshold (three minutes). This does not explain *why* it stopped; an interrupted agent and one inside a long tool call look identical. |
-| `idle` | The agent completed its last turn and is not working. An explicit end-of-turn record exists and there is no newer activity. |
-| `no signal` | The workspace cannot determine the agent's state: no transcript exists, the transcript format is unrecognized, or no session binds to the worktree. An absent agent and an unrecognized format look identical on purpose; the workspace never guesses. |
-
-Schema mapping: `working`, `stalled`, `idle`, and `no signal` correspond to the
-`AgentActivityState` values `working`, `stalled`, `idle`, and `unknown`.
-
-Activity never feeds merge readiness. A transcript reports what an agent
-believes it did; only Git says what changed.
-
-### Work unit — lifecycle of a registered worktree
+### Run — lifecycle of an approved pipeline
 
 | State | Definition |
 | --- | --- |
-| `active` | Registered and being observed. Both channels (Git and agent, where possible) are live, and new activity updates the work unit. |
-| `archived` | The operator explicitly archived the work unit. It is retained in the workspace but no longer observed for new activity. **Archived worktrees are never deleted, implicitly or otherwise.** |
-| `unavailable` | The worktree cannot currently be observed: its path is unreadable, its repository is missing, or its registration is invalid. The work unit stays registered and degrades rather than disappears; interval polling and Git inspection still attempt it. |
+| `planned` | A typed action plan exists and is rendered, but nothing has executed. |
+| `awaiting-approval` | The plan requires an approval the operator has not given. |
+| `running` | Approved and executing. |
+| `blocked` | Halted on a question, a denied permission, or a material scope change. Requires an operator or planner decision. |
+| `cancelled` | Stopped by the operator. Side effects already committed are not undone. |
+| `failed` | An adapter or step failed terminally. |
+| `complete` | Every step finished. This says nothing about whether the work is correct or acceptable. |
 
-Schema mapping: `active` and `unavailable` correspond to the
-`WorkUnitLifecycle` values `observing` and `unavailable`. The current `lifecycle`
-values `ready-for-review` and `blocked` belong to the **Review** vocabulary
-below, not the lifecycle; aligning the schema names with this contract is an
-outstanding follow-up.
+`complete` is a statement about the pipeline, never about the change. Only Git
+evidence and current checks move work to review-ready.
 
-A work unit is bound to a repository and a worktree, never to a chat thread.
-Unregistered worktrees are outside the workspace entirely and are likewise never
-deleted by it.
+### Approval — what requires the operator
 
-### Review — what the operator must do with a work unit
+Protected side effects, each individually gateable by standing policy:
 
-| State | Definition |
-| --- | --- |
-| `needs attention` | Something requires the operator now: a merge conflict, a failed required gate, a stalled agent, or another raised attention item. |
-| `needs review` | The work unit has changes that have not been reviewed yet. Review is required before a merge-readiness claim. |
-| `blocked` | The work unit cannot be merged: merge conflicts exist, or a required gate failed. Blocking is caused by Git or gate truth, never by agent activity. |
-| `ready` | Reviewed and all required checks pass for the current diff fingerprint. This is the only state that authorizes a merge-readiness claim of ready. |
-| `clean` | No changes exist since the last checkpoint or merge. There is nothing to review or merge. |
+planning decisions · writes to a worktree · running commands · creating a
+worktree · fan-out to multiple agents · elevated tool permissions · cancellation
+· final acceptance.
 
-Schema mapping: `ready` and `blocked` correspond to the `MergeReadinessStatus`
-values `ready` and `blocked`; `needs attention` corresponds to the presence of
-raised `AttentionItem` records. `needs review` and `clean` currently have no
-single schema value and must be derivable from review state, change presence,
-and gate results.
+A standing policy may pre-approve a category. It may never pre-approve final
+acceptance, and it may never widen a global denial.
 
-### Checks — the state of a gate result
+## Control model
 
-| State | Definition |
-| --- | --- |
-| `missing` | No gate definition and no run exist for the checks that back the merge-readiness claim. A claim of ready is impossible while a required check is missing. |
-| `running` | A gate is executing right now. The result is not yet truth. |
-| `passed` | The gate ran and exited successfully against the current diff fingerprint. |
-| `failed` | The gate ran and did not pass against the current diff fingerprint: non-zero exit or execution error (crash, timeout, missing command, environment failure). |
-| `stale` | A run exists but its fingerprint no longer matches the current diff, so its result proves nothing about the current change. |
+**The general-purpose agent is a controller, not a supervisor.** It converts a
+command into a typed action plan containing targets, messages, dependencies,
+permissions, and review steps. It does not execute.
 
-Schema mapping: `running`, `passed`, `failed`, and `stale` correspond to the
-`GateRunStatus` values of the same name. The schema's separate `error` value is
-a subcase of the contract's `failed`.
+**The deterministic policy engine is the only executor.** It validates the typed
+plan against global policy and framework policy, requests the required
+approvals, and runs the approved pipeline. Every run is reproducible from its
+plan and its pinned framework version.
 
-## Worktree preservation
+**Routing is explicit when the operator is explicit.** A named agent is always
+routed to that agent. When no target is named, the controller may select from
+declared capabilities and must explain the choice in the approval preview. It
+must never silently substitute an agent.
 
-Archived and unregistered worktrees are **never deleted**. The workspace may
-read, fingerprint, and register them, but no code path may remove a worktree,
-check out over it, or clean its working directory. Delete is an explicit
-operator action taken with Git directly, and the workspace never performs it
-implicitly.
+**Autonomy after approval.** Once approved, a run proceeds without further
+prompting until completion, a material scope change, a denied or risky
+permission, or review. Implementation-agent questions route first to the
+framework's designated planner or reviewer; only unresolved scope decisions
+interrupt the operator.
+
+## Frameworks
+
+A framework is a named, versioned workflow template: role stages, agent and model
+selectors, prompt instructions, dependencies, executor count, concurrency,
+session reuse policy, tool permissions, approval gates, review and rework
+routing, timeout and retry policy, and fallbacks.
+
+Frameworks are global with per-project overrides. Every run pins the framework
+version it started with, so editing a framework creates a new version and old
+runs stay reproducible. Framework permissions may narrow global policy and may
+never bypass a global denial or a worktree-safety rule. A missing model or
+capability stops at approval with an explicit substitution choice.
+
+Frameworks persist in host-owned SQLite and export and import as validated JSON
+carrying no credentials or vendor session tokens.
+
+## Worktree safety
+
+One writer lease per worktree, enforced. Parallel implementers require separate
+explicit worktrees and branches.
+
+Under this contract the product **may create** worktrees, which the previous
+freeze forbade. It still **never** deletes, resets, cleans, or overwrites one,
+implicitly or otherwise. Removal remains an explicit operator action taken with
+Git directly.
+
+## Credentials and data
+
+Vendor credentials stay in vendor-owned auth stores or user-supplied API keys.
+This product does not store them.
+
+Stored locally: session identifiers, normalized events, prompts, decisions, and
+final replies. Not stored by default: raw tool output and secrets. Adapter
+credentials and raw transcript or tool secrets never enter the public snapshot.
 
 ## Frozen performance targets
 
+Carried over unchanged: UI shell within two seconds; a useful workspace within
+five seconds against a warm daemon at roughly twenty work units; no diff row
+explosion. Added:
+
 | Target | Definition |
 | --- | --- |
-| UI shell within two seconds | The web application shell renders and is interactive within two seconds of opening the page. This covers the static bundle and shell, not the first data. |
-| Useful workspace within five seconds | With approximately 20 registered work units, a useful workspace — a populated, ranked queue plus its attention and state — is available within five seconds of the page loading against a warm daemon. |
-| No diff row explosion | A 500-file change must not create hundreds of simultaneous DOM rows. Diff views render a bounded window (paged or virtualized); the DOM never materializes one row per changed file at once. |
-
-These are load-bearing design constraints. A change that trades any of them away
-without an owner decision is a contract violation.
+| Plan preview is immediate | Rendering a typed action plan for approval performs no vendor calls and completes without a spinner. |
+| A run survives restart | Every approved run is resumable and auditable after a daemon restart, with duplicate-send protection. |
 
 ## Explicit exclusions
 
-The following are out of scope for the beta and must not be built without a new
-owner decision:
+Out of scope without a new owner decision and freeze:
 
-- **Agent control:** launching, steering, approving, cancelling, or holding
-  agent sessions. The agent channel observes transcripts and nothing else.
-- **LAN access:** any binding beyond `127.0.0.1`, pairing, or remote use.
-- **Phone access:** any mobile or non-desktop client surface.
-- **Cursor transcript reading:** Cursor stores chat in a VS Code SQLite database,
-  not transcript files. Its activity is not observable through the agent
-  channel, and the database is not a supported source.
-- **Generated UI:** the review surfaces — navigation, diff, approval, and stop —
-  stay hand-built. Declarative generated views are deferred behind the managed
-  workflow gate in `PRODUCT.md`.
+- **Vendor chat UI automation.** Backends are driven only through surfaces their
+  vendors ship for programmatic use. A backend without one is a manual
+  participant, not a target for scripted clicking.
+- **Multi-user, hosted, or remote operation.** Including LAN.
+- **Implicit worktree destruction.** Creation is now allowed; removal is not.
+- **Autonomous final acceptance.** No policy may pre-approve it.
+- **Silent agent substitution.** A missing target stops at approval.
+- **Generated UI.** Review surfaces stay hand-built.
+- **Storing vendor credentials.**
 
-## Beta completion criteria
+## Pivot completion criteria
 
-The beta is complete only when all of the following hold with recorded evidence:
+The pivot is complete only when all hold with recorded evidence:
 
-1. The seven-day kill test passes with its required exposure: seven consecutive
-   days, at least ten real work units, at least three concurrently active
-   worktrees, and both Codex and Claude Code work included.
-2. The performance targets above are met in daily use.
-3. Every state in this contract has a schema value or a deterministic derivation
-   that the web application renders, and the schema names no longer conflict
-   with this vocabulary.
-4. The GitHub repository is named `review-workspace`. (Met on 2026-08-22.)
-5. The strict context check passes from a clean checkout.
-6. Merge-readiness claims have agreed with manual Git inspection throughout the
-   test period.
+1. The real-use pivot test passes: at least two projects, at least three
+   backends, recording incorrect routing, duplicate execution, lost resumes,
+   unsafe permissions, and any disagreement with Git truth.
+2. `ask Sol for status` resolves to the registered GPT-5.6 Sol entry, and
+   equivalent commands naming other registered agents route to those agents with
+   conversation context preserved.
+3. `run Framework-1 on project X` expands a version-pinned framework, and two
+   frameworks with entirely different prompter, executor, and reviewer models
+   both run.
+4. One approval launches and monitors multiple isolated agents without further
+   prompting except at a defined escalation.
+5. No two writers occupy one worktree, and no worktree is implicitly removed.
+6. Every run resumes and audits correctly after a daemon restart.
+7. Agent claims never advance work; only Git evidence and current checks do.
+8. Performance targets above are met in daily use.
 
-## Beta failure criteria
+## Pivot failure criteria
 
-The beta fails — and the AHP spike, managed sessions, and control surfaces do
-**not** proceed — if any of the following is recorded:
+The pivot fails — and autonomy is narrowed rather than broadened — if any is
+recorded:
 
-- The queue stops being the first place checked when deciding what needs
-  attention.
-- Merge-readiness claims disagree with manual Git inspection, or gate results
-  are current, stale, or failed at the wrong times.
-- A transcript format change degrades agent state to `no signal` while an agent
-  is clearly running, without a repair path within the test period.
-- A performance target above is missed and not restored by a contract-approved
-  change.
-- Any code path deletes, overwrites, or cleans an archived or unregistered
-  worktree.
-- The operator abandons the test because the workspace is slower to use than
-  the terminal it replaces.
+- A command routes to an agent the operator did not intend, without the
+  approval preview making that visible first.
+- A run executes a protected side effect without its required approval.
+- A restart loses a run, or replays one, causing duplicate execution.
+- Two writers occupy one worktree, or a worktree is removed, reset, or cleaned
+  by the product.
+- Work reaches review-ready on an agent's claim rather than Git evidence.
+- A credential or raw tool secret reaches the snapshot, the UI, or an export.
+- The operator returns to opening vendor chat windows directly because the
+  command center is slower than the apps it replaces.

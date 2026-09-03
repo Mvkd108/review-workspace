@@ -1,25 +1,22 @@
 # Current state
 
-Last updated: 2026-08-22
+Last updated: 2026-09-01
 
-The architecture is frozen by `LAUNCH_CONTRACT.md`, which defines the product
-identity, the four authoritative state vocabularies, the worktree-preservation
-rule, the performance targets, the exclusions, and the beta completion and
-failure criteria. The schema now matches the contract's work-unit vocabulary:
-`visibility` (`active`/`archived`) is persisted and operator-controlled, while
-`lifecycle` (`observing`/`unavailable`) is derived observability. Review state
-lives in `mergeReadiness` and attention, never in lifecycle.
+The product pivoted to a **multi-agent command center** on 2026-09-01. The
+architecture is frozen by `LAUNCH_CONTRACT.md` (pivot freeze), the control
+design is in `CONDUCTOR.md`, and the reasoning is in `DECISIONS.md`.
 
-Phase 0a is implemented as a usable local review workspace. The canonical
-repository is published on `main` at
-`https://github.com/Mvkd108/review-workspace`; the initial source checkpoint is
-commit `bebd094`. The repository was renamed from `GenUI-Harness` to
-`review-workspace` on 2026-08-22, and the local `origin` remote tracks it.
+**Everything below is the review half, and all of it still works.** It is now
+the verification side of a two-half product rather than the whole of it. The
+control half — conductor schema, core, adapters, command interface — is
+**designed and frozen but not implemented**. No conductor code exists yet.
 
-The first Phase 0b slice, the read-only agent channel, is also implemented. It
-was started before its two gates were met, by owner decision recorded in
-`DECISIONS.md`. The seven-day kill test still has no recorded days and the AHP
-reducer spike has not run.
+The pre-pivot product is preserved at tag `pre-pivot-checkpoint` (`29ca8d1`) and
+remains independently buildable.
+
+Published at `https://github.com/Mvkd108/review-workspace`. The GitHub prerelease
+`v0.4.0-beta.0` is the last published artifact; nothing is on npm, and the
+`@review-workspace` scope is still unreserved.
 
 ## Working behavior
 

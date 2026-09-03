@@ -1,4 +1,4 @@
-export const WORKSPACE_SCHEMA_VERSION = '0.4.1-beta.0' as const;
+export const WORKSPACE_SCHEMA_VERSION = '0.5.0-beta.0' as const;
 
 /**
  * How current the evidence in a snapshot is. `fresh` means every active work

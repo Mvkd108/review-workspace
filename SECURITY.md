@@ -15,8 +15,15 @@ time before public disclosure.
 
 ## What this software does on your machine
 
-Review Workspace is a local daemon. Understanding its four points of contact
-with your system is the fastest way to judge whether a report matters.
+This is a local daemon with two halves: a **review** half that observes Git and
+agent transcripts, and a **command center** half that drives agent sessions on
+your behalf. Understanding its points of contact with your system is the fastest
+way to judge whether a report matters.
+
+The two halves make different promises about your data, and the difference is
+deliberate. The review half is observation-only and reads message content **only**
+behind an explicit flag. The command center relays messages by construction — it
+cannot do its job otherwise. Neither promise is weakened to simplify the other.
 
 **It executes processes you approved.** Trusted gates run real commands. They
 are spawned with `shell: false` and an explicit argument vector, so there is no
@@ -51,9 +58,30 @@ said it was doing, and it never affects merge readiness. If you review other
 people's transcripts, or your sessions routinely contain credentials, leave the
 flag off — the rest of the workspace is unchanged without it.
 
+**It drives agent sessions you registered, and stores what passes through.** The
+command center sends prompts to agents and records the exchange, so relayed
+message content is stored by design — this is the one place the product holds
+conversation text as a matter of course rather than by exception. Four rules
+bound it:
+
+- **Vendor credentials are never stored here.** Authentication stays in the
+  vendor's own auth store or a user-supplied API key. A credential reaching this
+  product's storage, snapshot, or export is a vulnerability.
+- **Raw tool output and secrets are not persisted by default.** What is kept is
+  session identifiers, normalized events, prompts, decisions, and final replies.
+- **Only vendor-supported programmatic surfaces are used.** No vendor chat UI is
+  automated, scraped, or clicked. A backend without a supported surface is a
+  manual participant.
+- **Interpretation cannot execute.** A model may propose a typed action plan;
+  only the deterministic policy engine acts on one, and protected side effects
+  require approval. A run that performs a protected side effect without its
+  approval is a vulnerability, not a bug.
+
 **It runs Git against your repositories.** Inspection is read-only and
 non-mutating, including conflict detection, which uses `merge-tree` rather than
-an actual merge. Worktrees are never deleted implicitly.
+an actual merge. The command center **may create** worktrees under the pivot
+contract. It never deletes, resets, cleans, or overwrites one, and only one
+writer may hold a worktree at a time.
 
 **It serves a local HTTP API.** The server binds to `127.0.0.1` only. There is no
 authentication, because the trust boundary is the loopback interface. CORS is
@@ -70,6 +98,13 @@ of that is implemented.
   API, the snapshot, or the UI. With `--summarize` the derived one-line summary
   is intended; the excerpt behind it and the raw messages are not.
 - Transcript content reaching any address that is not loopback, by any path.
+- A vendor credential, API key, or session token reaching this product's storage,
+  its snapshot, its interface, or a framework export.
+- A protected side effect — a write, a command, a new worktree, fan-out, elevated
+  permissions, or final acceptance — executing without its required approval.
+- Two writers holding one worktree, or a worktree being removed, reset, or
+  cleaned by the product.
+- A run replaying after a restart and executing an action twice.
 - Path traversal out of the static asset root or an observed worktree.
 - Any mutation of an observed repository, including a stray commit, checkout,
   reset, or worktree removal.
@@ -86,6 +121,11 @@ of that is implemented.
 - Reading transcripts from your own home directory. That is the feature.
 - `unknown` agent state when a transcript format changes. Declining to guess is
   intended behaviour.
+- The command center storing prompts, decisions, and final replies. That is its
+  documented purpose; the bounds above are what make it reportable.
+- An agent producing wrong or harmful code. The product's claim is that nothing
+  reaches review-ready without Git evidence and current checks, not that a model
+  is correct.
 
 ## Supported versions
 

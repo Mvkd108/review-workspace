@@ -1,84 +1,93 @@
 # Next steps
 
-1. Use the agent channel during ordinary work and judge one question: does the
-   queue now tell you whether an agent is still working without opening its
-   terminal? That was the gap that justified starting Phase 0b early.
-2. Record every disagreement between the reported state and reality. The two
-   expected failure modes are a long tool call reported as `stalled`, and a
-   transcript format change reported as `no signal` while an agent is running.
-3. Continue the seven-day kill test described in `PHASE0A_KILL_TEST.md`. It
-   started 2026-08-24 with day 1 recorded in `kill-test/2026-08-24.md` against
-   nineteen real worktrees; six days remain. Days 2–7 must be recorded from real
-   daily usage by the operator — an agent may maintain the log and analyze
-   failures but must never synthesize a day. The beta completion and failure
-   criteria in `LAUNCH_CONTRACT.md` govern the verdict.
-4. M5 (scalable review detail, file navigation, and diffs) is implemented: the
-   five review tabs, fixed header with scrolling content, paginated and
-   filterable file lists, on-demand per-file diffs with previous/next, the
-   unified diff as a secondary view, traversal-safe per-file endpoints, and
-   reviewed markers that reset when the patch changes. The next implementation
-   milestone is owner-queued; run the seven-day kill test as the primary
-   activity in the meantime.
-5. Decide from usage whether the agent channel should stay observational.
-   Control surfaces such as steering, approval, and cancellation require the AHP
-   reducer spike first; that spike still has no definition in this repository.
-6. Do not add managed sessions, phone access, or generated UI before step 3
-   records real evidence. Starting Phase 0b early already spent the plan's
-   margin once.
+The pivot freeze of 2026-09-01 is recorded. Implementation has not started.
+`LAUNCH_CONTRACT.md` governs; `CONDUCTOR.md` is the design.
+
+## Stage 1 — mechanism first, with a fake adapter
+
+Build `packages/conductor-schema` and `packages/conductor-core`, and prove the
+mechanism against a fake adapter before any vendor call:
+
+- Framework versioning and compilation into a typed action plan.
+- Plan approval, including which side effects are protected and which standing
+  policies may pre-approve them. Final acceptance can never be pre-approved.
+- Agent routing: a named target always wins; an unnamed one is selected from
+  declared capabilities and justified in the preview; substitution never happens
+  silently.
+- Worktree writer leases — one writer, enforced.
+- Restart recovery with duplicate-send protection.
+- Cancellation.
+- The question policy: implementation-agent questions route to the framework's
+  planner or reviewer first; only unresolved scope decisions reach the operator.
+
+Deterministic tests throughout. A fake adapter is used deliberately: the
+mechanism must be provably correct before a real vendor call makes failures
+expensive and non-deterministic to reproduce.
+
+## Stage 2 — Codex and Cursor vertical slices
+
+Interpret a natural-language command, address either a named agent such as
+GPT-5.6 Sol or a controller-selected one, relay the exact reply, send follow-ups,
+stream activity, and resume after a host restart.
+
+Codex first, through `codex app-server` JSON-RPC. Generate the protocol bindings
+with `codex app-server generate-ts` rather than hand-writing them.
+
+**Verify `@cursor/sdk` before building against it.** The earlier claim that Cursor
+could not be driven came from the editor launcher's `--help` and could not have
+shown an SDK either way. It is unproven in both directions.
+
+## Stage 3 — approved fan-out
+
+Fan out to two isolated implementer worktrees from one approval. When runs
+finish, trigger Git inspection and trusted checks rather than trusting completion
+text.
+
+## Stage 4 — framework builder and review loop
+
+Route Git, diff, and check evidence to the framework's reviewer. Its advice is
+advisory; the operator accepts or requests rework.
+
+## Stage 5 — remaining adapters
+
+Claude Code, then OpenCode, then Copilot, behind the same contract. Unsupported
+capabilities degrade visibly rather than being emulated.
+
+## Stage 6 — real-use pivot test
+
+At least two projects, at least three backends. Record incorrect routing,
+duplicate execution, lost resumes, unsafe permissions, and any disagreement
+between an agent's claim and Git. The completion and failure criteria in
+`LAUNCH_CONTRACT.md` decide the verdict.
+
+## Carried over from the review half
+
+- **Trusted checks were never exercised in real use.** Kill-test day 1 had no
+  repository with checks configured, so missing/running/passed/failed/stale
+  states are unproven against real work. Configure one real check early in the
+  pivot test.
+- **The `stalled` threshold is a fixed three minutes** and cannot distinguish an
+  interrupted agent from a long tool call. Record false positives before tuning.
+- **Transcript formats are undocumented.** The reader degrades to no signal
+  rather than guessing, so a format change looks like an absent agent.
+- **Cold start against real data is slower than the benchmark suggests.** Roughly
+  40 seconds to first units and around 70 to fully populate nineteen worktrees,
+  against a benchmark figure of 4.4 seconds on synthetic data. Warm response is
+  ~4ms and well inside the contract target, which scopes to a warm daemon.
+- **The npm scope `@review-workspace` is unreserved and nothing is published.**
+  The README's `npx` instruction does not resolve. Owner account action.
+- **The GitHub release is `v0.4.0-beta.0` while the schema is ahead of it.**
+  Resolve before anyone installs from either.
 
 ## Smaller follow-ups
 
-- The GitHub repository was renamed to `Mvkd108/review-workspace` on 2026-08-22,
-  matching the frozen product identity. The remaining publication action is
-  reserving the `@review-workspace` npm scope, which is an owner account action.
-  Once the scope is reserved and the schema/adapter packages are published, the
-  packed-install smoke should install the host tarball in a clean directory and
-  run its bin, instead of invoking the built `dist/cli.js` directly.
-- M8 (integration, accessibility, security, and release hardening) is
-  implemented: eleven end-to-end scenarios, nine negative-security tests, axe
-  scans plus keyboard-flow tests, a `pnpm smoke` step in CI, and a host build
-  that excludes tests and stale assets. `WorkspaceService.stop()` now awaits an
-  in-flight reconciliation before closing the store. The end-to-end suites run
-  inside `pnpm test`; the smoke step runs after `pnpm build` in CI.
-- Unknown GET routes fall through to the SPA shell by design (the app has no
-  client-side router yet). If a router is added, keep that fallback and make the
-  API path prefix explicit first so `/api/*` never serves the shell.
-- Cursor has no transcript to read. If its activity matters, the only observable
-  surface found so far is the VS Code SQLite database, which is undocumented and
-  version-fragile. Treat it as a separate spike, not a quick addition.
-- M7 (agent activity reliability, UX, and privacy) is implemented: the public
-  `AgentSession` no longer carries `sourcePath` (schema is now `0.4.0-beta.0`),
-  the UI renders working/stalled/idle/no-signal as four distinct states with
-  advisory copy, and the reader degrades to no signal on changed or unreadable
-  formats. Record the stalled-threshold behavior during the kill test before
-  tuning the three minutes.
-- First-snapshot latency is eliminated by M2: on the reference benchmark
-  dataset (twenty worktrees, five with five-hundred-file diffs) a cold start
-  serves the shell in about 130 ms, the first partial in about 1.6 s, and a
-  fully fresh snapshot in about 4.4 s. Re-measure with `pnpm benchmark:startup`.
-- The "no diff row explosion" contract target is met by M5: the Files tab
-  paginates at 100 rows and per-file diffs load on demand, so a 500-file change
-  never materializes hundreds of DOM rows at once.
-- New UI modules should own a directory under `apps/web/src/features/` and be
-  registered in `App.tsx`, extending `src/fixtures/workspaces.ts` when a new
-  contract state needs a development surface. Shared styling lives in
-  `src/styles/`; feature styles stay inside their feature directory.
-- The queue is attention-first by default (Needs attention). Judge in real use
-  whether that default or the per-view counts need tuning; the derivation lives
-  in `apps/web/src/features/workspace-queue/queueMeta.ts`.
-- Bulk unarchive is not exposed: the host has single-unit unarchive only. Add it
-  behind the existing `setVisibilityMany` store helper if the archived view needs
-  it in practice.
-- Archived units are browsable via `GET /api/v1/work-units/archived`, which
-  synthesizes lightweight views without Git inspection. If an archived unit later
-  needs full review evidence again, restore it first — the archived view is
-  intentionally read-only and cheap.
-- The "Run required checks" workflow loops over approved required gates
-  client-side. If a repository carries many gates, add a host batch-run endpoint
-  instead of extending the loop.
-- Advisory (non-required) checks render and run, but merge readiness only reflects
-  required ones. Decide from usage whether advisory failures should surface in the
-  review summary's attention panel.
-- Check-state and readiness derivations live in
-  `apps/web/src/features/gates/gateStatus.ts`; future UI surfaces (diff gate
-  badges, approval summaries) should reuse them rather than re-derive states.
+- Unknown GET routes fall through to the SPA shell by design. If a router is
+  added, make the `/api/*` prefix explicit first so it never serves the shell.
+- Cursor has no readable transcript. Its VS Code SQLite store is undocumented and
+  version-fragile; treat reading it as a separate spike from driving it.
+- Bulk unarchive is not exposed; the host has single-unit unarchive only.
+- Advisory checks render and run, but merge readiness reflects only required
+  ones. Decide from usage whether advisory failures belong in the attention panel.
+- New UI modules own a directory under `apps/web/src/features/` and register in
+  `App.tsx`, extending `src/fixtures/workspaces.ts` when a new contract state
+  needs a development surface.

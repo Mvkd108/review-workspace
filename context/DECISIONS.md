@@ -1,5 +1,63 @@
 # Decisions
 
+## 2026-09-01 — Pivot to a multi-agent command center
+
+The review workspace solved verification. It did not solve the larger cost: the
+operator was still the router between Codex, Claude Code, Cursor, OpenCode, and
+Copilot, hand-carrying context between chat windows.
+
+The product becomes a command center that drives those agents, with the review
+workspace as its verification half. Nothing built is discarded — transcripts,
+worktrees, Git truth, trusted checks, the local summariser, and the project-first
+interface all keep their roles.
+
+The 2026-08-22 launch contract listed agent control under explicit exclusions.
+That contract is **replaced**, not bypassed, by a dated pivot freeze. Phase 0b was
+once started early against a frozen contract; this time the contract moves first
+and the record says so.
+
+The three commits preceding the pivot are preserved under the tag
+`pre-pivot-checkpoint` at `29ca8d1`, so the observation-only product remains
+buildable and reviewable independently of conductor work.
+
+## 2026-09-01 — The orchestrator is controlled, not free-running
+
+A model may interpret a command into a typed action plan. Only the deterministic
+policy engine may execute one, and protected side effects require approval.
+
+The reason is not caution for its own sake. A free-running supervisor decides who
+does what — the judgement the operator is explicitly keeping — and is equally free
+to route around a review gate, which would make the gate decorative. A controlled
+orchestrator also yields runs reproducible from a plan plus a pinned framework
+version, which a supervisor's runs would not be.
+
+The model earns its place in interpretation, not authority.
+
+## 2026-09-01 — Seven-day kill test closed as superseded
+
+The kill test recorded one real day, 2026-08-24, and the consecutive-day chain
+broke on 2026-08-25. It was measuring an observation-only product that no longer
+exists, so continuing it would produce evidence about the wrong thing.
+
+What day 1 proved is kept: across nineteen real worktrees, no incorrect
+merge-ready claim occurred, readiness explanations agreed with manual Git
+inspection in every case checked, and the queue was the first surface consulted.
+Gate states were never exercised, so that part stayed unproven.
+
+The pivot test in the new contract replaces it, and covers agent routing,
+duplicate execution, lost resumes, and unsafe permissions, which the old test
+could not have covered.
+
+## 2026-09-01 — Control and review contracts version independently
+
+`conductor-schema` starts at `0.1.0` and moves on its own cadence.
+`workspace-schema` moves to `0.5.0-beta.0` at the pivot freeze.
+
+Orchestration will churn far faster than the review contract, and a consumer of
+review types should not face a breaking version every time a pipeline state is
+added. Keeping them separate also preserves the review half as something that can
+still stand alone.
+
 ## 2026-09-01 — Project-first navigation, replacing the ranked queue
 
 `PRODUCT.md` makes attention-first the thesis: the queue ranks by review reason
