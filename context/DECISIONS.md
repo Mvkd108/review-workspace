@@ -1,5 +1,50 @@
 # Decisions
 
+## 2026-09-03 — Framework versions are immutable and the store enforces it
+
+`ConductorStore.putFramework` keys frameworks by `(id, version)` and refuses to
+write a version that already exists. Editing therefore means writing a new
+version, and the refusal lives in the store, not the caller, because the
+reproducibility promise is about the registry itself: a historical run pins a
+framework version and that pinned configuration must never silently change
+under it. `listFrameworks` returns the most recently written version per id,
+the surface routing consults when a run pins no version.
+
+The store copies the host's storage conventions verbatim — `node:sqlite`
+`DatabaseSync`, a `DATABASE_SCHEMA_VERSION` constant, an ordered `MIGRATIONS`
+array applied under `PRAGMA user_version` in transactions, prepared statements,
+and synchronous methods — so the two stores stay readable side by side.
+
+## 2026-09-03 — The fake adapter is scripted, deterministic, and cancellable
+
+`FakeAdapter` in `packages/conductor-core` turns a construction-time script into
+exactly the events a session emits: replies are keyed by the message, each event
+waits a configurable delay (default 0), and the terminal behavior is one of
+`finished`, `question`, `failed`, or `never-finishes`. The terminal event is
+synthesized by the adapter rather than scripted, because it is the adapter's own
+statement about completion, not content a test should have to fabricate. An
+unscripted message throws, so a test that forgets to script a message fails
+loudly instead of silently emitting nothing.
+
+Cancellation works through a per-session `AbortController`: `cancel()` aborts
+the session, an in-flight delay resolves immediately, and the `send()` iterator
+returns without throwing. That is the mechanism orchestration tests need — a
+real adapter could just as easily hang forever on cancel, so the fake must be
+provably interruptible first.
+
+The tests live in `src/` with vitest, matching the existing host/web test stack.
+A build-only tsconfig excludes them so `dist` never ships compiled tests, and
+vitest is scoped to `src` so a built tree cannot run every suite twice.
+
+## 2026-09-03 — The conductor schema's version marker is document-level
+
+`conductor.schema.json` carries `schemaVersion` as a root keyword, not as a
+property on `RunRecord`. `RunRecord` is evidence a run produces and has no
+version field; a pinned contract version is metadata about the schema a consumer
+installed, so it belongs beside `$id` rather than inside the data shape. This
+diverges from `workspace.schema.json`, whose snapshot genuinely carries a
+`schemaVersion` field, and keeps the schema a faithful mirror of the type.
+
 ## 2026-09-01 — Pivot to a multi-agent command center
 
 The review workspace solved verification. It did not solve the larger cost: the

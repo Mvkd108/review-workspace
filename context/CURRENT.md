@@ -9,7 +9,14 @@ design is in `CONDUCTOR.md`, and the reasoning is in `DECISIONS.md`.
 **Everything below is the review half, and all of it still works.** It is now
 the verification side of a two-half product rather than the whole of it. The
 control half — conductor schema, core, adapters, command interface — is
-**designed and frozen but not implemented**. No conductor code exists yet.
+**designed and frozen, and three slices are implemented**: the
+`@review-workspace/conductor-schema` package exists at `0.1.0` with its types,
+JSON Schema, and contract tests, and `@review-workspace/conductor-core`
+(0.1.0) defines the `AgentAdapter` contract, a scripted deterministic
+`FakeAdapter` used to test orchestration without a vendor call, and a
+SQLite-backed `ConductorStore` registry for agent entries and immutable
+framework versions. No policy engine, real adapter, or command interface code
+exists yet.
 
 The pre-pivot product is preserved at tag `pre-pivot-checkpoint` (`29ca8d1`) and
 remains independently buildable.
@@ -200,6 +207,22 @@ Published at `https://github.com/Mvkd108/review-workspace`. The GitHub prereleas
 - Shutdown is now race-free (M8 fix): `WorkspaceService.stop()` awaits any
   in-flight reconciliation before closing the store, so a background refresh can
   no longer touch a closed database during shutdown.
+- The `@review-workspace/conductor-schema` package (0.1.0) typechecks, builds,
+  and passes its three contract tests: the JSON Schema const matches the
+  exported `CONDUCTOR_SCHEMA_VERSION`, the npm version matches it, and the
+  approval vocabulary includes `final-acceptance`.
+- The `@review-workspace/conductor-core` package (0.1.0) typechecks, builds,
+  and passes six vitest cases covering the scripted-reply, per-event delay,
+  question, failed, never-finishes, and call-log behaviors of the fake adapter.
+  Its build excludes test files, and vitest is scoped to `src` so compiled test
+  copies never run twice.
+- The `ConductorStore` registry follows the host store's conventions exactly:
+  `node:sqlite` `DatabaseSync`, a `DATABASE_SCHEMA_VERSION` constant, an
+  ordered `MIGRATIONS` array applied with `PRAGMA user_version`, prepared
+  statements, and synchronous methods. Five vitest cases cover migration from
+  an empty database, framework versioning (a new version is written rather than
+  overwriting, an old version stays readable, re-writing a written version is
+  refused as immutable), agent upsert/remove, and close-and-reopen persistence.
 
 ## Run locally
 

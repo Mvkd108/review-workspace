@@ -5,8 +5,11 @@ The pivot freeze of 2026-09-01 is recorded. Implementation has not started.
 
 ## Stage 1 — mechanism first, with a fake adapter
 
-Build `packages/conductor-schema` and `packages/conductor-core`, and prove the
-mechanism against a fake adapter before any vendor call:
+`packages/conductor-schema` (0.1.0) and `packages/conductor-core` (0.1.0) exist.
+The core package defines the `AgentAdapter` contract, a scripted deterministic
+`FakeAdapter` (six vitest cases), and a SQLite-backed `ConductorStore` registry
+for agent entries and immutable framework versions (five vitest cases). Next,
+build the policy engine on the store and prove:
 
 - Framework versioning and compilation into a typed action plan.
 - Plan approval, including which side effects are protected and which standing
@@ -81,6 +84,9 @@ between an agent's claim and Git. The completion and failure criteria in
 
 ## Smaller follow-ups
 
+- The root `pnpm build` script lists packages explicitly and does not yet chain
+  `@review-workspace/conductor-schema` or `@review-workspace/conductor-core`;
+  per-package build and `pnpm -r typecheck`/`pnpm -r test` already cover them.
 - Unknown GET routes fall through to the SPA shell by design. If a router is
   added, make the `/api/*` prefix explicit first so it never serves the shell.
 - Cursor has no readable transcript. Its VS Code SQLite store is undocumented and

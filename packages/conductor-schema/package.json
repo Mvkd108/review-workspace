@@ -1,0 +1,54 @@
+{
+  "name": "@review-workspace/conductor-schema",
+  "version": "0.1.0",
+  "description": "Public schema for the controlled multi-agent conductor",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mvkd108/review-workspace.git",
+    "directory": "packages/conductor-schema"
+  },
+  "bugs": {
+    "url": "https://github.com/Mvkd108/review-workspace/issues"
+  },
+  "homepage": "https://github.com/Mvkd108/review-workspace#readme",
+  "keywords": [
+    "coding-agent",
+    "conductor",
+    "orchestrator",
+    "json-schema",
+    "worktree"
+  ],
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "src/index.ts",
+  "files": [
+    "dist",
+    "src",
+    "schema"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist/index.js"
+    },
+    "./conductor.schema.json": "./schema/conductor.schema.json"
+  },
+  "//publishConfig": "Workspace consumers typecheck against src so the dev loop needs no build step; published consumers get generated declarations instead.",
+  "publishConfig": {
+    "access": "public",
+    "types": "dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./conductor.schema.json": "./schema/conductor.schema.json"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

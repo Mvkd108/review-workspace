@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://review-workspace.dev/schema/0.1.0/conductor.schema.json",
+  "title": "Conductor Run Record",
+  "schemaVersion": { "const": "0.1.0" },
+  "$comment": "The version marker sits at the document level, not on the run, because a pinned contract version is metadata about the schema, not evidence a run produces.",
+  "type": "object",
+  "required": ["id", "plan", "state", "approvals", "events", "startedAt"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "plan": { "$ref": "#/$defs/typedActionPlan" },
+    "state": { "$ref": "#/$defs/runState" },
+    "approvals": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/approvalKind" }
+    },
+    "events": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/normalizedEvent" }
+    },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "finishedAt": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "runState": {
+      "enum": [
+        "planned",
+        "awaiting-approval",
+        "running",
+        "blocked",
+        "cancelled",
+        "failed",
+        "complete"
+      ]
+    },
+    "approvalKind": {
+      "enum": [
+        "planning",
+        "write",
+        "command",
+        "create-worktree",
+        "fan-out",
+        "elevated-permission",
+        "cancellation",
+        "final-acceptance"
+      ]
+    },
+    "agentCapabilities": {
+      "type": "object",
+      "required": [
+        "canCreateSession",
+        "canResumeSession",
+        "canForkSession",
+        "canStream",
+        "canCancel",
+        "handlesPermissions",
+        "runtime",
+        "auth"
+      ],
+      "properties": {
+        "canCreateSession": { "type": "boolean" },
+        "canResumeSession": { "type": "boolean" },
+        "canForkSession": { "type": "boolean" },
+        "canStream": { "type": "boolean" },
+        "canCancel": { "type": "boolean" },
+        "handlesPermissions": { "type": "boolean" },
+        "runtime": { "enum": ["local", "cloud"] },
+        "auth": { "enum": ["subscription", "api-key", "none"] }
+      },
+      "additionalProperties": false
+    },
+    "agentEntry": {
+      "type": "object",
+      "required": ["id", "displayName", "provider", "model", "capabilities", "roles"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "displayName": { "type": "string", "minLength": 1 },
+        "provider": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "vendorSessionId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "worktreePath": { "type": "string" },
+        "capabilities": { "$ref": "#/$defs/agentCapabilities" },
+        "roles": {
+          "type": "array",
+          "items": { "enum": ["prompter", "reviewer", "executor", "controller"] }
+        }
+      },
+      "additionalProperties": false
+    },
+    "planStep": {
+      "type": "object",
+      "required": ["id", "targetAgentId", "message", "dependsOn", "requiredApprovals"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "targetAgentId": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 },
+        "dependsOn": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "requiredApprovals": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/approvalKind" }
+        },
+        "worktreePath": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "typedActionPlan": {
+      "type": "object",
+      "required": ["id", "command", "steps", "createdAt"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "command": { "type": "string", "minLength": 1 },
+        "steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/planStep" }
+        },
+        "frameworkId": { "type": "string" },
+        "frameworkVersion": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "normalizedEvent": {
+      "type": "object",
+      "required": ["id", "runId", "stepId", "at", "kind"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "runId": { "type": "string", "minLength": 1 },
+        "stepId": { "type": "string", "minLength": 1 },
+        "at": { "type": "string", "format": "date-time" },
+        "kind": {
+          "enum": ["started", "output", "question", "permission-request", "finished", "failed"]
+        },
+        "text": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  }
+}
