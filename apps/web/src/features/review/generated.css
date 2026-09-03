@@ -1,0 +1,41 @@
+/* A generated review surface: primary blocks read full width and first,
+   secondary blocks share a row beneath them. */
+.generated-review { display: grid; gap: 16px; }
+.generated-secondary { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
+
+.generated-note {
+  display: flex; align-items: flex-start; gap: 9px;
+  padding: 12px 15px; border-radius: 10px; font-size: 13px; line-height: 1.5;
+}
+.generated-note .icon { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+.note-warn { color: var(--amber); background: var(--amber-soft); }
+.note-info { color: var(--muted); background: var(--canvas); box-shadow: inset 0 0 0 1px var(--line); }
+
+/* The generator explains itself. A surface that cannot say why it is arranged
+   this way gives the operator no way to report that it is wrong. */
+.generated-rationale {
+  display: flex; align-items: flex-start; gap: 7px; margin: 2px 0 0;
+  color: var(--faint); font-size: 11px; line-height: 1.5;
+}
+.generated-rationale .icon { width: 13px; height: 13px; flex: none; margin-top: 1px; }
+
+.shape-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.shape-table thead th {
+  padding: 0 16px 7px; color: var(--muted); font-size: 10px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase; text-align: left; border-bottom: 1px solid #ebe7df;
+}
+.shape-table tbody tr { border-bottom: 1px solid #f2efe9; }
+.shape-table td, .shape-table tbody th { padding: 7px 16px; text-align: left; font-weight: 400; }
+.shape-table tbody th { font-family: 'DM Mono', ui-monospace, monospace; font-weight: 600; }
+.shape-lines { font-family: 'DM Mono', ui-monospace, monospace; }
+.shape-lines b { color: var(--accent); font-weight: 600; }
+.shape-lines i { color: var(--red); font-style: normal; margin-left: 6px; }
+.shape-more { padding: 8px 16px 12px; margin: 0; }
+
+.read-list, .check-list { list-style: none; margin: 0; padding: 10px 16px; display: grid; gap: 8px; }
+.read-list li, .check-list li { display: flex; align-items: center; gap: 9px; font-size: 12px; }
+.check-list li strong { flex: 1; font-weight: 600; }
+.read-list .file-path { flex: 1; font-family: 'DM Mono', ui-monospace, monospace; font-size: 11px; }
+.read-list .diff-stat { font-family: 'DM Mono', ui-monospace, monospace; font-size: 11px; }
+.read-list .diff-stat b { color: var(--accent); }
+.read-list .diff-stat i { color: var(--red); font-style: normal; margin-left: 5px; }

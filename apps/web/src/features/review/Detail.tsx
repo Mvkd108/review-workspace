@@ -11,6 +11,7 @@ import { AgentPill } from '../activity/AgentPill';
 import { GatesPanel } from '../gates/GatesPanel';
 import { FilesPanel } from './FilesPanel';
 import { PerFileDiff } from './PerFileDiff';
+import { GeneratedReview } from './GeneratedReview';
 import { ReviewSummary } from './ReviewSummary';
 import './review.css';
 
@@ -98,7 +99,7 @@ export function Detail({
         <Tabs tabs={TABS} active={tab} onChange={(id) => setTab(id as TabId)} />
         <div className="detail-tab-content">
           {tab === 'summary' && <div className="detail-content">
-            <ReviewSummary view={view} />
+            <GeneratedReview view={view} />
             <AgentPanel view={view} />
           </div>}
           {tab === 'files' && <div className="detail-content"><FilesPanel view={view} onRefresh={onRefresh} onOpenFile={openFile} /></div>}
