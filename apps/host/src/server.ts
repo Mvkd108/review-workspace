@@ -5,6 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { GateDefinitionInput, ReviewedFilesInput, WorkUnitRegistration } from '@review-workspace/schema';
 import type { WorkspaceService } from './workspace-service.js';
+import type { ConductorService } from './conductor-service.js';
+import { handleConductorRoute } from './conductor-routes.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const assetsDirectory = path.resolve(here, 'assets');
@@ -85,7 +87,16 @@ export interface ReviewServer {
   url: string;
 }
 
-export async function startServer(service: WorkspaceService, host: string, port: number): Promise<ReviewServer> {
+/**
+ * The conductor is optional. Review must serve with or without it, since review
+ * is what decides whether the conductor's output is safe to accept.
+ */
+export async function startServer(
+  service: WorkspaceService,
+  host: string,
+  port: number,
+  conductor?: ConductorService,
+): Promise<ReviewServer> {
   const server = createServer(async (request, response) => {
     localCors(request, response);
     if (request.method === 'OPTIONS') return noContent(response);
@@ -93,6 +104,7 @@ export async function startServer(service: WorkspaceService, host: string, port:
     const pathname = url.pathname;
 
     try {
+      if (conductor !== undefined && await handleConductorRoute(request, response, pathname, { conductor, json, readJson, noContent })) return;
       if (request.method === 'GET' && pathname === '/api/v1/workspace') return json(response, 200, service.current());
       if (request.method === 'GET' && pathname === '/api/v1/events') {
         response.writeHead(200, {

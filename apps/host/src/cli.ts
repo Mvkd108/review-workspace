@@ -23,13 +23,19 @@ async function main(): Promise<void> {
     import('./server.js'),
   ]);
 
+  // Composed beside the review service, sharing only a data directory. Loaded
+  // only when asked for, so the default host carries none of its code.
+  const conductor = options.conductor
+    ? new (await import('./conductor-service.js')).ConductorService(options.dataDirectory)
+    : undefined;
+
   const service = new WorkspaceService(new WorkspaceStore(options.dataDirectory));
   if (options.summarize) {
     service.enableSummaries({ endpoint: options.summaryEndpoint, model: options.summaryModel });
   }
   // Serve the shell before the first Git pass so the UI is available within the
   // contract's two-second target; reconciliation publishes partial snapshots.
-  const server = await startServer(service, '127.0.0.1', options.port);
+  const server = await startServer(service, '127.0.0.1', options.port, conductor);
   try {
     await service.start();
   } catch (error) {
@@ -38,6 +44,14 @@ async function main(): Promise<void> {
   }
   console.log(`Review Workspace is ready at ${server.url}`);
   console.log(`Host-owned data: ${options.dataDirectory}`);
+  if (conductor !== undefined) {
+    const recovery = conductor.recover();
+    console.log(`Conductor enabled. ${recovery.resumable.length} run(s) resumable, ${recovery.needsDecision.length} awaiting a decision.`);
+    for (const pending of recovery.needsDecision) {
+      // Surfaced rather than resumed: nothing on disk says whether these landed.
+      console.log(`  Run ${pending.run.id} dispatched ${pending.ambiguousStepIds.join(', ')} without a recorded outcome.`);
+    }
+  }
   if (options.open) openBrowser(server.url);
 
   let stopping = false;
@@ -46,6 +60,7 @@ async function main(): Promise<void> {
     stopping = true;
     await server.close();
     await service.stop();
+    conductor?.close();
   };
   process.once('SIGINT', () => void stop().finally(() => process.exit(0)));
   process.once('SIGTERM', () => void stop().finally(() => process.exit(0)));

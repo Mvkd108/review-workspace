@@ -41,13 +41,23 @@ Also built and proven, 83 tests in the core package:
   authorisation, taking a lease before touching a worktree, recording the
   dispatch before sending, and releasing the lease in a `finally`.
 
+The host API is built, behind `--conductor` and off by default. `ConductorService`
+is composed beside `WorkspaceService`, sharing only a data directory, and the
+routes live in their own module returning `false` for anything they do not own,
+so review is untouched and a host without the flag carries none of the code.
+Routes cover agents, diagnostics, frameworks, preview, runs, cancel, recovery,
+and an SSE stream. Nine end-to-end tests, including that posting a plan is not
+approving it and that review still serves with no conductor composed.
+
 Stage 1 remaining:
 
-- The loopback API and event stream in `apps/host`, composing the conductor
-  beside `WorktreeService` rather than inside it.
-- Resuming a blocked run once its operator question is answered; the state
-  machine allows `blocked -> running` but nothing drives that transition yet.
-- Deciding what a restart does with an ambiguous step, beyond surfacing it.
+- Resuming a blocked run once its operator question is answered. The state
+  machine allows `blocked -> running` but nothing drives that transition, so a
+  blocked run currently stays blocked.
+- Deciding what a restart does with an ambiguous step beyond surfacing it. The
+  options are to ask the agent's own session what it saw, or to ask the
+  operator; this is a product decision, not an engineering one.
+- The command timeline, plan approval, and run cards in `apps/web`.
 
 ## Stage 2 — Codex and Cursor vertical slices
 

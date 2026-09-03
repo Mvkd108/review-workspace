@@ -43,6 +43,8 @@
   },
   "dependencies": {
     "@review-workspace/adapter-api": "workspace:*",
+    "@review-workspace/conductor-core": "workspace:*",
+    "@review-workspace/conductor-schema": "workspace:*",
     "@review-workspace/schema": "workspace:*",
     "chokidar": "^4.0.3",
     "minimatch": "^10.0.3"

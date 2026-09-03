@@ -10,6 +10,11 @@ export interface CliOptions {
   lan: boolean;
   /** Off unless asked for: it is the only feature that reads message content. */
   summarize: boolean;
+  /**
+   * Off unless asked for. The conductor drives agent sessions, so a host started
+   * without it is the observation-only product and cannot cause a side effect.
+   */
+  conductor: boolean;
   summaryEndpoint: string;
   summaryModel: string;
 }
@@ -38,6 +43,9 @@ Options
                     (default: ${defaultDataDirectory()})
   --port PORT       Port to listen on (default: 4317)
   --open            Open the workspace in your browser once it is ready
+  --conductor       Enable the command center, which drives agent sessions
+                    through approved plans. Off by default: without it the host
+                    only observes and cannot cause a side effect.
   --summarize       Describe what each agent is working on, by summarising its
                     transcript with a model on this machine. Off by default:
                     this is the only feature that reads message content.
@@ -65,6 +73,7 @@ export function parseArgs(args: readonly string[], cwd = process.env.INIT_CWD ??
     open: false,
     lan: false,
     summarize: false,
+    conductor: false,
     summaryEndpoint: DEFAULT_SUMMARY_ENDPOINT,
     summaryModel: DEFAULT_SUMMARY_MODEL,
   };
@@ -79,6 +88,7 @@ export function parseArgs(args: readonly string[], cwd = process.env.INIT_CWD ??
     else if (argument === '--open') options.open = true;
     else if (argument === '--lan') options.lan = true;
     else if (argument === '--summarize' || argument === '--summarise') options.summarize = true;
+    else if (argument === '--conductor') options.conductor = true;
     else if (argument === '--summary-endpoint') options.summaryEndpoint = args[++index] ?? '';
     else if (argument === '--summary-model') options.summaryModel = args[++index] ?? '';
     else if (argument === '--help' || argument === '-h') {

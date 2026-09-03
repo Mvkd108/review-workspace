@@ -20,6 +20,12 @@ importers:
       '@review-workspace/adapter-api':
         specifier: workspace:*
         version: link:../../packages/adapter-api
+      '@review-workspace/conductor-core':
+        specifier: workspace:*
+        version: link:../../packages/conductor-core
+      '@review-workspace/conductor-schema':
+        specifier: workspace:*
+        version: link:../../packages/conductor-schema
       '@review-workspace/schema':
         specifier: workspace:*
         version: link:../../packages/workspace-schema
