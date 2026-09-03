@@ -25,16 +25,29 @@ Built and proven against deterministic tests, 54 in the core package:
   and restart recovery that refuses to resend a dispatched step with no recorded
   outcome.
 
-Still to build before stage 2:
+Also built and proven, 83 tests in the core package:
 
-- Durable run records in SQLite, so `planRecovery` reads real persisted state
-  rather than an in-memory `RunProgress`.
-- The framework compiler: a saved definition plus a command becomes a
-  `TypedActionPlan`.
-- The question policy: implementation-agent questions route to the framework's
-  planner or reviewer first; only unresolved scope decisions reach the operator.
-- An executor that drives adapters through the state machine while holding
-  leases, and the loopback API and event stream in `apps/host`.
+- `run-store.ts` — durable runs, steps, and events (migration 3). `recordDispatch`
+  is deliberately separate and synchronous so a caller cannot batch it behind the
+  send it must precede.
+- `compiler.ts` — a saved framework plus a command becomes a `TypedActionPlan`,
+  pinning the version it read. Stages run in order, executors within a stage in
+  parallel, each with its own worktree. An unmatched or ambiguous selector stops
+  compilation rather than substituting an agent.
+- `questions.ts` — implementer questions go to the framework's reviewer, then its
+  prompter; scope changes, escalations, and questions from the planner or
+  reviewer reach the operator. Only an operator question blocks a run.
+- `executor.ts` — drives adapters through the state machine, re-checking
+  authorisation, taking a lease before touching a worktree, recording the
+  dispatch before sending, and releasing the lease in a `finally`.
+
+Stage 1 remaining:
+
+- The loopback API and event stream in `apps/host`, composing the conductor
+  beside `WorktreeService` rather than inside it.
+- Resuming a blocked run once its operator question is answered; the state
+  machine allows `blocked -> running` but nothing drives that transition yet.
+- Deciding what a restart does with an ambiguous step, beyond surfacing it.
 
 ## Stage 2 — Codex and Cursor vertical slices
 

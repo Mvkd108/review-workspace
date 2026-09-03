@@ -2,11 +2,12 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { AgentCapabilities, AgentEntry } from '@review-workspace/conductor-schema';
+import { RUN_TABLES, RunStore } from './run-store.js';
 
 type SqlValue = string | number | bigint | null;
 
 /** The conductor storage schema version, tracked with SQLite's PRAGMA user_version. */
-export const DATABASE_SCHEMA_VERSION = 2;
+export const DATABASE_SCHEMA_VERSION = 3;
 
 interface Migration {
   version: number;
@@ -43,8 +44,7 @@ const MIGRATIONS: ReadonlyArray<Migration> = [
         CREATE INDEX IF NOT EXISTS frameworks_versions ON frameworks(id, created_at DESC);
       `);
     },
-  },
-  {
+  },  {
     // Version 2: framework versions become store-allocated ordinals.
     //
     // A caller-supplied TEXT version had three linked consequences. Ordering was
@@ -77,6 +77,15 @@ const MIGRATIONS: ReadonlyArray<Migration> = [
       `);
     },
   },
+  {
+    // Version 3: durable run records, so a restart can decide what a
+    // part-finished run may safely resume. Tables live with the registry
+    // because a run pins a framework version and both must survive together.
+    version: 3,
+    up(database) {
+      database.exec(RUN_TABLES);
+    },
+  },
 ];
 
 /**
@@ -96,12 +105,16 @@ export interface FrameworkDefinition {
 
 export class ConductorStore {
   private readonly database: DatabaseSync;
+  /** Durable run records, sharing this database so a run and the framework
+   *  version it pinned can never be separated by a partial backup. */
+  readonly runs: RunStore;
 
   constructor(readonly dataDirectory: string) {
     mkdirSync(dataDirectory, { recursive: true });
     this.database = new DatabaseSync(path.join(dataDirectory, 'conductor.db'));
     this.database.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
     this.applyMigrations();
+    this.runs = new RunStore(this.database);
   }
 
   private applyMigrations(): void {
