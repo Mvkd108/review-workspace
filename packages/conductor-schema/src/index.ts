@@ -81,7 +81,8 @@ export interface TypedActionPlan {
   command: string;
   steps: PlanStep[];
   frameworkId?: string;
-  frameworkVersion?: string;
+  /** The store-allocated ordinal this run pinned, so an edit cannot change it. */
+  frameworkVersion?: number;
   createdAt: string;
 }
 

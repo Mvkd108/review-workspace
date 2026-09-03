@@ -3,29 +3,38 @@
 The pivot freeze of 2026-09-01 is recorded. Implementation has not started.
 `LAUNCH_CONTRACT.md` governs; `CONDUCTOR.md` is the design.
 
-## Stage 1 — mechanism first, with a fake adapter
+## Stage 1 — mechanism, with a fake adapter
 
 `packages/conductor-schema` (0.1.0) and `packages/conductor-core` (0.1.0) exist.
-The core package defines the `AgentAdapter` contract, a scripted deterministic
-`FakeAdapter` (six vitest cases), and a SQLite-backed `ConductorStore` registry
-for agent entries and immutable framework versions (five vitest cases). Next,
-build the policy engine on the store and prove:
+Built and proven against deterministic tests, 54 in the core package:
 
-- Framework versioning and compilation into a typed action plan.
-- Plan approval, including which side effects are protected and which standing
-  policies may pre-approve them. Final acceptance can never be pre-approved.
-- Agent routing: a named target always wins; an unnamed one is selected from
-  declared capabilities and justified in the preview; substitution never happens
-  silently.
-- Worktree writer leases — one writer, enforced.
-- Restart recovery with duplicate-send protection.
-- Cancellation.
+- `AgentAdapter` contract and a scripted `FakeAdapter`.
+- `ConductorStore`: agent registry and framework versions as store-allocated
+  ordinals, allocated inside one transaction so two processes cannot collide.
+- `policy.ts` — the only component permitted to authorise execution. Structural
+  rejections no approval can override (unknown agent, dependency cycle, two
+  steps writing one worktree); standing pre-approval that a denial always beats;
+  fan-out derived from the plan's shape rather than trusted from the compiler;
+  `final-acceptance` never pre-approvable, in the type and at runtime.
+- `leases.ts` — one writer per worktree, keyed on the canonical path so two
+  spellings cannot both hold one. A lease breaks only when its heartbeat lapsed
+  *and* its process is gone, so a slow live holder keeps it and a dead one does
+  not block forever.
+- `pipeline.ts` — the run state machine with illegal transitions throwing,
+  dependency ordering that does not release a dependent whose dependency failed,
+  and restart recovery that refuses to resend a dispatched step with no recorded
+  outcome.
+
+Still to build before stage 2:
+
+- Durable run records in SQLite, so `planRecovery` reads real persisted state
+  rather than an in-memory `RunProgress`.
+- The framework compiler: a saved definition plus a command becomes a
+  `TypedActionPlan`.
 - The question policy: implementation-agent questions route to the framework's
   planner or reviewer first; only unresolved scope decisions reach the operator.
-
-Deterministic tests throughout. A fake adapter is used deliberately: the
-mechanism must be provably correct before a real vendor call makes failures
-expensive and non-deterministic to reproduce.
+- An executor that drives adapters through the state machine while holding
+  leases, and the loopback API and event stream in `apps/host`.
 
 ## Stage 2 — Codex and Cursor vertical slices
 
