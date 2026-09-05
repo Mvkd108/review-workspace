@@ -103,6 +103,17 @@ export async function handleConductorRoute(
     return true;
   }
 
+  /** Answers the question a blocked run is waiting on, and continues it. */
+  const answerMatch = pathname.match(/^\/api\/v1\/conductor\/runs\/([^/]+)\/answer$/);
+  if (method === 'POST' && answerMatch) {
+    const input = await readJson<{ stepId: string; text: string; approvals?: ApprovalKind[] }>(request);
+    const result = await conductor.answer(
+      decodeURIComponent(answerMatch[1] ?? ''), input.stepId, input.text, input.approvals ?? [],
+    );
+    json(response, result.accepted ? 202 : 409, result);
+    return true;
+  }
+
   const cancelMatch = pathname.match(/^\/api\/v1\/conductor\/runs\/([^/]+)\/cancel$/);
   if (method === 'POST' && cancelMatch) {
     const cancelled = conductor.cancel(decodeURIComponent(cancelMatch[1] ?? ''));

@@ -64,6 +64,77 @@ export class Executor {
   }
 
   /**
+   * Answers the question a run blocked on, and carries the run forward.
+   *
+   * The answer goes into the same vendor session the step already holds, which
+   * is what makes this a continuation rather than a second attempt: the agent
+   * keeps its context, and nothing is dispatched twice.
+   *
+   * A blocked step is not ambiguous. Its outcome is known — it asked something —
+   * so unlike restart recovery this path resumes without asking the operator
+   * whether the original message landed.
+   */
+  async answer(
+    initial: RunProgress,
+    stepId: string,
+    answerText: string,
+    granted: readonly ApprovalKind[],
+  ): Promise<ExecutionOutcome> {
+    const { store } = this.#options;
+    let progress = initial;
+
+    if (progress.run.state !== 'blocked') {
+      return { outcome: 'failed', progress, reason: `Run ${progress.run.id} is ${progress.run.state}, not blocked, so there is no question to answer.` };
+    }
+
+    const step = progress.run.plan.steps.find((candidate) => candidate.id === stepId);
+    const recorded = progress.steps.find((candidate) => candidate.stepId === stepId);
+    if (step === undefined || recorded?.sessionId === undefined) {
+      return { outcome: 'failed', progress, reason: `Step ${stepId} has no open session to answer into.` };
+    }
+
+    const adapter = this.#options.adapters.get(step.targetAgentId);
+    if (adapter === undefined) {
+      return { outcome: 'failed', progress, reason: `No adapter for ${step.targetAgentId}.` };
+    }
+
+    progress = transition(progress, 'running', this.#now());
+    progress = recordEvent(progress, this.#event(progress.run.id, stepId, 'output', 'Operator answered.'));
+    store.save(progress);
+
+    try {
+      for await (const event of adapter.send(recorded.sessionId, answerText)) {
+        progress = recordEvent(progress, { ...event, runId: progress.run.id, stepId });
+        if (event.kind === 'failed') {
+          progress = markFailed(progress, stepId, this.#now());
+          store.save(progress);
+          return { outcome: 'failed', progress, reason: event.text ?? 'The step failed after the answer.' };
+        }
+        // A second question re-blocks rather than looping: the operator answers
+        // again, and each answer is a separate decision on the record.
+        if (event.kind === 'question') {
+          const question: AgentQuestion = { runId: progress.run.id, stepId, askedByRole: roleOf(step), text: event.text ?? '' };
+          const route = routeQuestion(question, progress.run.plan);
+          if (blocksRun(route)) {
+            progress = transition(progress, 'blocked', this.#now());
+            store.save(progress);
+            return { outcome: 'blocked', progress, question, route };
+          }
+        }
+      }
+      progress = markFinished(progress, stepId, this.#now());
+      store.save(progress);
+    } catch (error) {
+      progress = markFailed(progress, stepId, this.#now());
+      store.save(progress);
+      return { outcome: 'failed', progress, reason: error instanceof Error ? error.message : String(error) };
+    }
+
+    // The answered step is done; the rest of the plan runs as it would have.
+    return this.run(progress, granted);
+  }
+
+  /**
    * Runs an approved plan to a stopping point.
    *
    * Authorisation is re-checked here rather than trusted from whoever called,

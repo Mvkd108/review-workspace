@@ -174,7 +174,12 @@ Out of scope without a new owner decision and freeze:
 - **Implicit worktree destruction.** Creation is now allowed; removal is not.
 - **Autonomous final acceptance.** No policy may pre-approve it.
 - **Silent agent substitution.** A missing target stops at approval.
-- **Generated UI.** Review surfaces stay hand-built.
+- **Model-authored interface.** A review surface may be *arranged* by a
+  generator choosing from a bounded vocabulary of blocks, which is now
+  implemented and deterministic. It may never be authored: no component emits
+  markup a generator produced, and a description the renderer does not
+  understand falls back to the hand-built surface rather than being rendered.
+  The application shell — navigation, approval, stop — stays hand-built.
 - **Storing vendor credentials.**
 
 ## Pivot completion criteria

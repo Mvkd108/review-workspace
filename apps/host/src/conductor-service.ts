@@ -155,6 +155,41 @@ export class ConductorService {
     this.#publish({ type: 'conductor.run', run: outcome.progress.run });
   }
 
+  /**
+   * Answers the question a run blocked on and lets it continue.
+   *
+   * A blocked run has no executor in flight, so this builds a fresh one over the
+   * persisted progress. The vendor session is carried on the step record, which
+   * is what makes the answer a continuation rather than a new attempt.
+   */
+  async answer(runId: string, stepId: string, text: string, granted: readonly ApprovalKind[] = []): Promise<StartRunResult> {
+    const progress = this.store.runs.load(runId);
+    if (progress === undefined) return { accepted: false, reason: `No run ${runId}.` };
+    if (progress.run.state !== 'blocked') {
+      return { accepted: false, reason: `Run ${runId} is ${progress.run.state}, not blocked.` };
+    }
+
+    const executor = new Executor({
+      adapters: this.#adapters,
+      agents: this.agents(),
+      leases: this.leases,
+      store: this.store.runs,
+      policy: this.#policy,
+    });
+    this.#running.set(runId, executor);
+
+    void executor
+      .answer(progress, stepId, text, granted)
+      .then((outcome) => this.#finish(runId, outcome))
+      .catch((error: unknown) => {
+        process.stderr.write(`Conductor answer for ${runId} failed outside the executor: ${error instanceof Error ? error.message : String(error)}
+`);
+        this.#running.delete(runId);
+      });
+
+    return { accepted: true, runId };
+  }
+
   cancel(runId: string): boolean {
     const executor = this.#running.get(runId);
     if (executor === undefined) return false;

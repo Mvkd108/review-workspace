@@ -160,6 +160,80 @@ describe('questions during a run', () => {
   });
 });
 
+describe('answering a blocked run', () => {
+  /** Asks once, then finishes on whatever is sent next. */
+  function asksThenFinishes(id: string): AgentAdapter {
+    let turn = 0;
+    return {
+      id,
+      capabilities: () => capabilities,
+      createSession: async () => ({ sessionId: `${id}-session` }),
+      resumeSession: async () => {},
+      async *send(sessionId) {
+        turn += 1;
+        const at = new Date().toISOString();
+        if (turn === 1) yield { id: `${sessionId}-q`, runId: '', stepId: '', at, kind: 'question' as const, text: 'ship it?' };
+        else yield { id: `${sessionId}-done-${turn}`, runId: '', stepId: '', at, kind: 'finished' as const };
+      },
+      cancel: async () => {},
+    };
+  }
+
+  it('carries the run forward on the same session rather than starting again', async () => {
+    const conductor = await store();
+    const adapter = asksThenFinishes('sol');
+    const progress = transition(beginRun(plan([step('s1-executor'), step('s2-after', { dependsOn: ['s1-executor'] })])), 'awaiting-approval');
+
+    const blocked = await executor(conductor, [['sol', adapter]]).run(progress, []);
+    expect(blocked.outcome).toBe('blocked');
+
+    // The answer goes into the session the step already holds, so the agent
+    // keeps its context and nothing is dispatched twice.
+    const resumed = await executor(conductor, [['sol', adapter]])
+      .answer(blocked.progress, 's1-executor', 'yes, ship it', []);
+
+    expect(resumed.outcome).toBe('complete');
+    const reloaded = conductor.runs.load(progress.run.id);
+    expect(reloaded?.run.state).toBe('complete');
+    expect(reloaded?.steps.map((entry) => entry.phase)).toEqual(['finished', 'finished']);
+    conductor.close();
+  });
+
+  it('records the answer on the run, so the decision is auditable', async () => {
+    const conductor = await store();
+    const adapter = asksThenFinishes('sol');
+    const progress = transition(beginRun(plan([step('s1-executor')])), 'awaiting-approval');
+    const blocked = await executor(conductor, [['sol', adapter]]).run(progress, []);
+
+    const resumed = await executor(conductor, [['sol', adapter]]).answer(blocked.progress, 's1-executor', 'yes', []);
+    expect(resumed.progress.run.events.some((event) => event.text === 'Operator answered.')).toBe(true);
+    conductor.close();
+  });
+
+  it('re-blocks on a second question rather than looping', async () => {
+    // Each answer is a separate operator decision on the record.
+    const conductor = await store();
+    const alwaysAsks = scripted('sol', [{ kind: 'question', text: 'and this?' }]);
+    const progress = transition(beginRun(plan([step('s1-executor')])), 'awaiting-approval');
+    const blocked = await executor(conductor, [['sol', alwaysAsks]]).run(progress, []);
+
+    const again = await executor(conductor, [['sol', alwaysAsks]]).answer(blocked.progress, 's1-executor', 'answer', []);
+    expect(again.outcome).toBe('blocked');
+    conductor.close();
+  });
+
+  it('refuses to answer a run that is not blocked', async () => {
+    const conductor = await store();
+    const progress = transition(beginRun(plan([step('a')])), 'awaiting-approval');
+    const done = await executor(conductor, [['sol', finishes]]).run(progress, []);
+
+    const result = await executor(conductor, [['sol', finishes]]).answer(done.progress, 'a', 'hello', []);
+    expect(result.outcome).toBe('failed');
+    if (result.outcome === 'failed') expect(result.reason).toMatch(/not blocked/);
+    conductor.close();
+  });
+});
+
 describe('worktree leases during a run', () => {
   it('fails a step whose worktree is already held rather than writing anyway', async () => {
     const conductor = await store();

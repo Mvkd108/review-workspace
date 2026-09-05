@@ -49,15 +49,20 @@ Routes cover agents, diagnostics, frameworks, preview, runs, cancel, recovery,
 and an SSE stream. Nine end-to-end tests, including that posting a plan is not
 approving it and that review still serves with no conductor composed.
 
+Answering a blocked run is implemented. `Executor.answer` sends the operator's
+answer into the session the step already holds, so the agent keeps its context
+and nothing is dispatched twice; a second question re-blocks rather than looping.
+Exposed as `POST /api/v1/conductor/runs/:id/answer`.
+
 Stage 1 remaining:
 
-- Resuming a blocked run once its operator question is answered. The state
-  machine allows `blocked -> running` but nothing drives that transition, so a
-  blocked run currently stays blocked.
 - Deciding what a restart does with an ambiguous step beyond surfacing it. The
   options are to ask the agent's own session what it saw, or to ask the
-  operator; this is a product decision, not an engineering one.
-- The command timeline, plan approval, and run cards in `apps/web`.
+  operator; this is a product decision, not an engineering one. Note the blocked
+  case is now distinct and needs no such decision: a blocked step's outcome is
+  known, so it resumes without asking.
+- The command timeline, plan approval, and run cards in `apps/web`. The host API
+  is complete enough to build against.
 
 ## Stage 2 — Codex and Cursor vertical slices
 
