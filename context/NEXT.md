@@ -1,7 +1,33 @@
 # Next steps
 
-The pivot freeze of 2026-09-01 is recorded. Implementation has not started.
-`LAUNCH_CONTRACT.md` governs; `CONDUCTOR.md` is the design.
+## Active plan — September 8, T3 successor
+
+Execute new product work in `C:\Users\madha\projects\review-workspace-next`.
+Preserve this repository as the original implementation and context record.
+
+1. Verification foundation: definition-bound check results and actual process
+   execution are implemented. Keep regression coverage for changed definitions,
+   wrong check identity, nonzero exit, launch failure, timeout, and environment
+   isolation. The process runner currently discards output and terminates only
+   its direct child; bounded logs and process-tree cancellation remain necessary
+   before general build/test commands are exposed to users.
+2. Durable server integration: persist plans, approvals, check definitions,
+   evidence, and human decisions in the T3 host. Dispatch must validate the
+   stored approved plan, acquire a durable canonical worktree lease, and pin
+   the exact provider/model. Prove replay and duplicate-command behavior.
+3. Operator UI: connect composer, preview, approval/revision, run timeline,
+   Verify, and final acceptance to the real server. Avoid a disconnected demo.
+4. Live vertical slice: exercise that flow using an authenticated provider in
+   an isolated worktree, with actual Git checks. Record any unavailable model
+   or configuration issue accurately; do not substitute CLI-only evidence.
+5. Independent review, then multi-provider planning/review/correction and the
+   existing beta scenario gate. Keep upstream Windows failures distinct from
+   product regressions and keep differentiated commits local until authorized.
+
+## Historical pre-T3 roadmap
+
+The following stages describe the original implementation; they are reference
+material rather than the current execution queue.
 
 ## Stage 1 — mechanism, with a fake adapter
 

@@ -1,6 +1,23 @@
 # Current state
 
-Last updated: 2026-09-06
+Last updated: 2026-09-08
+
+## T3 successor continuation
+
+New product development now targets `C:\Users\madha\projects\review-workspace-next`
+on `codex/t3-foundation`. The original implementation below is historical and
+remains preserved at `07e3c3f`; its backup is
+`C:\Users\madha\projects\backups\review-workspace-20260907.bundle`.
+The successor has the T3 foundation and an additive product-domain package,
+but its controller/approval/Verify loop is still exercised through integration
+tests rather than exposed in the running application. Do not describe it as a
+shipped cockpit or a completed migration.
+
+The September 8 slice adds actual trusted-check process execution and binds
+results to their approved definition as well as their diff. The integration
+test now executes a Git check instead of constructing a passing result.
+Durable host integration, a plan/review UI, and a live provider run through that
+UI remain required. See `sessions/2026-09-08-t3-verification.md` and `NEXT.md`.
 
 The product pivoted to a **multi-agent command center** on 2026-09-01. The
 architecture is frozen by `LAUNCH_CONTRACT.md` (pivot freeze), the control
