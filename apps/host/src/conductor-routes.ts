@@ -2,7 +2,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ApprovalKind, TypedActionPlan } from '@review-workspace/conductor-schema';
 import type { ConductorService } from './conductor-service.js';
 import type { FrameworkBody } from '@review-workspace/conductor-core';
-
 /**
  * The conductor's HTTP surface, mounted under `/api/v1/conductor`.
  *
@@ -98,6 +97,55 @@ export async function handleConductorRoute(
   }
 
   /** What a restart found, so the interface can ask about ambiguous steps. */
+  /** The controller's validated plan for an operator request, before any dispatch. */
+  if (method === 'POST' && pathname === '/api/v1/conductor/plan') {
+    const input = await readJson<{ request: string; worktrees?: string[] }>(request);
+    json(response, 200, conductor.planFromRequest(input.request, input.worktrees ?? []));
+    return true;
+  }
+
+  /** Interprets and starts a run from a request in one step (approved via the plan). */
+  if (method === 'POST' && pathname === '/api/v1/conductor/runs/from-request') {
+    const input = await readJson<{ request: string; worktrees?: string[]; approvals?: ApprovalKind[] }>(request);
+    const result = await conductor.startFromRequest(input.request, input.worktrees ?? [], input.approvals ?? []);
+    json(response, result.accepted ? 202 : 422, result);
+    return true;
+  }
+
+  /** The operator's final human acceptance; never pre-approvable. */
+  const acceptMatch = pathname.match(/^\/api\/v1\/conductor\/runs\/([^/]+)\/accept$/);
+  if (method === 'POST' && acceptMatch) {
+    const result = conductor.accept(decodeURIComponent(acceptMatch[1] ?? ''));
+    json(response, result.accepted ? 200 : 409, result);
+    return true;
+  }
+
+  /** A failed review finding becomes an explicit correction run on the same worktree. */
+  if (method === 'POST' && pathname === '/api/v1/conductor/runs/correct') {
+    const input = await readJson<{
+      parentRunId: string;
+      worktreePath: string;
+      summary: string;
+      targetAgentId?: string;
+      approvals?: ApprovalKind[];
+    }>(request);
+    const result = await conductor.createCorrection(input);
+    json(response, result.accepted ? 202 : 422, result);
+    return true;
+  }
+
+  /** Drive-to-Verify linkage: which run/session produced each Verify work unit. */
+  if (method === 'GET' && pathname === '/api/v1/conductor/linkage') {
+    json(response, 200, conductor.linkages());
+    return true;
+  }
+
+  /** Connected providers, health, and dynamically discovered models. */
+  if (method === 'GET' && pathname === '/api/v1/conductor/providers') {
+    json(response, 200, await conductor.providers());
+    return true;
+  }
+
   if (method === 'GET' && pathname === '/api/v1/conductor/recovery') {
     json(response, 200, conductor.recover());
     return true;

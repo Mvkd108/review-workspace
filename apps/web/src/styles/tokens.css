@@ -22,7 +22,11 @@
 }
 
 * { box-sizing: border-box; }
-html, body, #root { margin: 0; min-width: 1120px; min-height: 100%; }
+/*
+ * The supported minimum viewport is 900px wide. Below that the shell may clip;
+ * the layout tests pin both this width and a normal desktop width.
+ */
+html, body, #root { margin: 0; min-width: 0; min-height: 100%; }
 button, input, select { font: inherit; }
 button { color: inherit; }
 .icon { width: 18px; height: 18px; flex: 0 0 auto; }

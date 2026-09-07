@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-09-01
+Last updated: 2026-09-06
 
 The product pivoted to a **multi-agent command center** on 2026-09-01. The
 architecture is frozen by `LAUNCH_CONTRACT.md` (pivot freeze), the control
@@ -9,14 +9,26 @@ design is in `CONDUCTOR.md`, and the reasoning is in `DECISIONS.md`.
 **Everything below is the review half, and all of it still works.** It is now
 the verification side of a two-half product rather than the whole of it. The
 control half — conductor schema, core, adapters, command interface — is
-**designed and frozen, and three slices are implemented**: the
-`@review-workspace/conductor-schema` package exists at `0.1.0` with its types,
-JSON Schema, and contract tests, and `@review-workspace/conductor-core`
-(0.1.0) defines the `AgentAdapter` contract, a scripted deterministic
-`FakeAdapter` used to test orchestration without a vendor call, and a
-SQLite-backed `ConductorStore` registry for agent entries and immutable
-framework versions. No policy engine, real adapter, or command interface code
-exists yet.
+**designed and frozen, and seven slices are implemented**: the
+`@review-workspace/conductor-schema` package exists at `0.2.0` with its types,
+JSON Schema, and contract tests; `@review-workspace/conductor-core` (0.1.0)
+defines the `AgentAdapter` contract, the scripted `FakeAdapter`, the
+SQLite-backed `ConductorStore`, the policy engine, the **controller**, and a
+**twelve-point provider contract** checklist; the host composes
+`ConductorService` behind `--conductor` and can wire the real Codex provider
+(`--codex`); the web application has an **operator cockpit** plus the review
+half as its Verify surface; `@review-workspace/codex-adapter` drives the
+official `codex app-server`; and `@review-workspace/claude-adapter` +
+`@review-workspace/opencode-adapter` are **contract-complete adapters proven
+by protocol simulation** (their real backends are blocked on this machine —
+documented). **The provider-diversity slice is the seventh slice; the beta
+gate report is in `context/BETA_GATE.md`, and the canonical real-run record is
+`docs/dogfood-ledger.json`**, machine-derived by `scripts/dogfood-matrix.mjs`:
+30 real provider runs across Codex/OpenCode/Claude recorded on 2026-09-06 (see
+the provider-diversity handoff). The pre-upgrade 7-run Codex record was
+superseded by this JSON ledger.
+cell, which the ledger records as unverified because no raw output was
+retained).
 
 The pre-pivot product is preserved at tag `pre-pivot-checkpoint` (`29ca8d1`) and
 remains independently buildable.
@@ -164,14 +176,19 @@ Published at `https://github.com/Mvkd108/review-workspace`. The GitHub prereleas
 ## Verification evidence
 
 - TypeScript checks pass for the schema, adapter API, host, and web app.
-- Seventy-two host tests pass, covering CLI argument forwarding, risk evidence,
-  exact gate binding, native Git inspection, clean-branch merge checks, unchanged
-  gate reuse, stale invalidation, untrusted repo gate proposals, the store
-  migration, the work-unit archive API including the archived listing endpoint,
-  incremental reconciliation, the per-file diff endpoint with path-traversal
-  refusals, reviewed markers that reset when a patch changes or a file leaves
-  the change set, fourteen agent activity cases, the eleven end-to-end
-  integration scenarios, and nine negative-security scenarios.
+- One hundred and seven host tests pass, covering CLI argument forwarding, risk
+  evidence, exact gate binding, native Git inspection, clean-branch merge
+  checks, unchanged gate reuse, stale invalidation, untrusted repo gate
+  proposals, the store migration, the work-unit archive API including the
+  archived listing endpoint, incremental reconciliation, the per-file diff
+  endpoint with path-traversal refusals, reviewed markers that reset when a
+  patch changes or a file leaves the change set, fourteen agent activity cases,
+  the eleven end-to-end integration scenarios, nine negative-security
+  scenarios, and the **operator cockpit loop** (controller plan endpoints,
+  approval-before-dispatch, two dependent steps completing with Verify
+  registration and linkage, human acceptance, correction runs, restart
+  recovery) plus the **manual acceptance scenario** end to end over real Git
+  worktrees.
 - Observed live against eighteen registered worktrees: the workspace correctly
   reported the Claude Code session editing it as `working` with an open turn,
   demoted it to the lowest queue tier, and raised the matching attention item.
@@ -187,18 +204,36 @@ Published at `https://github.com/Mvkd108/review-workspace`. The GitHub prereleas
 - Strict context validation passes.
 - Windows integration-test cleanup guarantees service shutdown, retries removal
   of temporarily locked SQLite directories, and uses a 15-second timeout.
-- Seventy-six web tests pass, covering empty, healthy, blocked, working/stalled
-  agent, no-signal, archived, unavailable, 500-file, all four check-state
-  fixtures, pending proposals, running checks, the 19-unit multi-repository
-  dataset, plus global error, loading, queue selection, view filtering and
-  grouping, search, per-view counts, archive/restore/bulk archive, diff-tab
-  switching, the registration dialog, queueMeta derivations, the four distinct
-  agent state labels, the advisory and Cursor copy, the agent-privacy guarantee,
-  trusted-check setup and preview, inert proposals, run-required-checks order,
-  the five distinct check states, the output drawer, blocked-readiness next
-  actions, evidence-gated "Merge ready", the fixture harness, axe scans with no
-  critical or serious violations, and keyboard-flow coverage of search, queue
-  rows, views, tabs, bulk selection, and dialog focus management.
+- One hundred and thirty-three web tests pass, covering empty, healthy, blocked,
+  working/stalled agent, no-signal, archived, unavailable, 500-file, all four
+  check-state fixtures, pending proposals, running checks, the 19-unit
+  multi-repository dataset, plus global error, loading, queue selection, view
+  filtering and grouping, search, per-view counts, archive/restore/bulk archive,
+  diff-tab switching, the registration dialog, queueMeta derivations, the four
+  distinct agent state labels, the advisory and Cursor copy, the agent-privacy
+  guarantee, trusted-check setup and preview, inert proposals,
+  run-required-checks order, the five distinct check states, the output drawer,
+  blocked-readiness next actions, evidence-gated "Merge ready", the fixture
+  harness, axe scans with no critical or serious violations, and keyboard-flow
+  coverage of search, queue rows, views, tabs, bulk selection, and dialog focus
+  management. The command-center suite adds plan preview rendering, approval
+  gating (a run refuses to start until every outstanding approval is granted,
+  and a partially granted start is refused at the surface), refusal surfacing,
+  answering a blocked run in the same vendor session with exactly the
+  plan-required approvals, cancellation, restart-recovery surfacing with no
+  resend action, live card updates from the conductor event stream, conductor
+  availability detection against both a 404 and the SPA-shell response a built
+  host returns, plan-model derivations, and axe scans of the approval and
+  blocked-question surfaces. The command-center lifecycle suite (5 tests) pins
+  the corrected run-timeline lifecycle: the empty-state node stays connected
+  across the post-loading settle, loading precedes the empty state, the
+  conductor event subscription and its timers clean up on unmount, and a run
+  added to one stub never leaks into the next. This suite was added with the
+  fix for the release-gate flake: `RunList` was defined inside `CommandCenter`'s
+  render body, so every settle re-render remounted the run-timeline subtree and
+  detached the "No runs yet" node mid-assertion; hoisting it to module scope
+  keeps the subtree stable. The web suite passes 10/10 consecutive runs and the
+  root `pnpm test` gate passes 5/5 consecutive runs under default parallelism.
 - The M8 packed-install smoke test passes: `--version`/`--help` open no database,
   the compiled daemon serves the workspace API, the SPA shell, the JSON Schema
   and OpenAPI documents, unknown GET routes degrade to the SPA shell, and
@@ -213,9 +248,20 @@ Published at `https://github.com/Mvkd108/review-workspace`. The GitHub prereleas
   approval vocabulary includes `final-acceptance`.
 - The `@review-workspace/conductor-core` package (0.1.0) typechecks, builds,
   and passes six vitest cases covering the scripted-reply, per-event delay,
-  question, failed, never-finishes, and call-log behaviors of the fake adapter.
-  Its build excludes test files, and vitest is scoped to `src` so compiled test
-  copies never run twice.
+  question, failed, never-finishes, and call-log behaviors of the fake adapter,
+  plus the executor's routing of `permission-request` events. Its build excludes
+  test files, and vitest is scoped to `src` so compiled test copies never run
+  twice.
+- The `@review-workspace/codex-adapter` package (0.1.0) typechecks, builds, and
+  passes 57 vitest cases: the five-test lifecycle contract run against both
+  the FakeAdapter and the Codex adapter over the protocol test server; protocol
+  simulation covering model discovery, exact selection, session start/resume,
+  event streaming, permission and user-input requests, cancellation,
+  disconnect-and-reconcile, malformed lines, unsupported capabilities and
+  provider errors, the four restart windows (before dispatch, after dispatch
+  before ack, after ack before completion, after completion), duplicate-event
+  handling, and timeout diagnostics; plus unit coverage of the event mapping,
+  approval answer mapping, diagnostics classification, and redaction.
 - The `ConductorStore` registry follows the host store's conventions exactly:
   `node:sqlite` `DatabaseSync`, a `DATABASE_SCHEMA_VERSION` constant, an
   ordered `MIGRATIONS` array applied with `PRAGMA user_version`, prepared
@@ -223,6 +269,126 @@ Published at `https://github.com/Mvkd108/review-workspace`. The GitHub prereleas
   an empty database, framework versioning (a new version is written rather than
   overwriting, an old version stays readable, re-writing a written version is
   refused as immutable), agent upsert/remove, and close-and-reopen persistence.
+- The web application has a **command center** behind a topbar toggle, composed
+  beside the review layout exactly as the host composes the conductor beside
+  review: review keeps working when the conductor is absent, and the command
+  center says so. Detection is robust against both absences a built host can
+  produce — a JSON 404 in the test environment and the SPA shell (200 + HTML)
+  a compiled host serves for unknown routes — so a host without `--conductor`
+  is never mistaken for a broken one. The command center previews a plan with
+  targets, messages, dependencies, worktrees, and approvals; renders the policy
+  decision with structural rejections no approval can override; asks for exactly
+  the outstanding approvals and starts only when every one is granted; shows a
+  blocked run's question and continues the same vendor session on answer; cancels
+  a running run; surfaces restart recovery decisions without ever offering to
+  resend a dispatched step; and advances live run cards from the conductor event
+  stream. The answer path re-grants exactly what the plan requires, derived from
+  the plan's shape the same way the policy engine derives it, so continuing a run
+  can never sneak past the approvals it needs. The web consumes the conductor
+  packages by type only, so the browser bundle carries no `node:sqlite`.
+- The root `pnpm build` chains the conductor packages and `pretest` builds
+  `conductor-core`, so a fresh clone typechecks, tests, and builds without a
+  pre-existing `dist` for the control half.
+- The **`@review-workspace/codex-adapter`** package (0.1.0) is the first real
+  adapter, driving the official `codex app-server --listen stdio://` JSON-RPC
+  surface. The protocol bindings are generated with `codex app-server
+  generate-ts --experimental` from codex-cli 0.125.0 and vendored under
+  `src/protocol` (relative imports normalized to `.js` for NodeNext). It
+  discovers models dynamically with exact provider ids and aliases; starts a
+  thread with exactly the verified model and reasoning effort; persists the
+  thread (non-ephemeral) so a restart can resume it; streams lifecycle events;
+  turns command/file/permissions approvals into `permission-request` events and
+  `requestUserInput` into `question` events, answered back into the same
+  vendor session through the blocked-run answer flow; cancels via
+  `turn/interrupt`; and reconciles after restart with `inspectSession`,
+  `hasDelivered`, and `decideRestart` — which never resends a dispatched step
+  whose outcome is unproven and asks the operator when it cannot prove whether
+  the message landed. Diagnostics classify disconnected, unauthenticated,
+  unsupported-model, timeout, malformed-event, and configuration failures, and
+  `redact` strips credentials from anything that reaches logs.
+- The executor routes `permission-request` events through the same question
+  policy as `question` events, so a provider permission request can block a
+  run for the operator or be settled by the framework's reviewer/prompter.
+- The same lifecycle contract suite runs against the scripted `FakeAdapter`
+  and against the Codex adapter speaking to an in-process **protocol test
+  server** that replays the app-server wire protocol (model discovery, exact
+  selection, threads, streaming, permission/user-input requests, reroutes,
+  warnings, malformed lines, disconnects, and a durable state file for restart
+  tests). This is the layer-A/layer-B test structure the launch contract's
+  adapter strategy requires.
+- A real-provider run was executed with the operator's authenticated Codex
+  account: discovery listed `gpt-5.5, gpt-5.4, gpt-5.4-mini, gpt-5.3-codex,
+  gpt-5.2` (plus hidden `codex-auto-review`), the requested model
+  `gpt-5.4-mini` resolved exactly after dispatch, a harmless read-only prompt
+  completed, and a simulated host restart resumed the same thread and proved
+  `hasDelivered` true with a completed turn. The thread remains in the
+  operator's own session store, as a managed session should.
+- Session identity is durable for every adapter. `createSession` returns a
+  serialized `SessionIdentity` — provider, local operation id, vendor session
+  id, exact worktree, exact model, configuration, timestamps, dispatch state,
+  and capability version — persisted to a `SessionStore` keyed by the operation
+  id; the conductor run store keeps it as the step's `sessionId`. A fresh
+  adapter instance, or a genuinely separate Node process, reloads the identity
+  and resumes the SAME provider session (`--session`/`--resume`). Unknown,
+  malformed, missing, or foreign-provider identities fail safely and never
+  start a new provider session; a missing worktree is a diagnostic failure,
+  never a `process.cwd()` fallback; and an ambiguous dispatch is never resent.
+  The OpenCode and Claude adapters declare `session-resume-inspection` and
+  `restart-reconciliation` **unsupported** — the installed opencode 1.15.3
+  breaks resume and the claude CLI is absent — so those paths are implemented,
+  protocol-simulated (including across a real process boundary), and never
+  advertised as real proof. Codex is the only real-verified restart-safe
+  adapter (`restartSafe`). The dead `ClaudeAdapter.sendToVendor` path was
+  removed. The policy engine now rejects a plan step that requires
+  `restartSafe` or `operatorQuestions` against an agent that cannot prove it
+  (conductor-schema 0.3.0). The lifecycle suite loads vitest lazily, so a
+  plain-Node consumer of `conductor-core` no longer loads vitest at runtime.
+- The operator's `~/.codex/config.toml` currently fails to load
+  (`service_tier = "default"` is invalid), and the provider rejects the `flex`
+  tier on this account. The adapter accepts explicit `-c` config overrides and
+  the live check uses `service_tier="fast"`; nothing edits the operator's
+  config.
+- The **controller** (`conductor-core/controller.ts`) converts an operator
+  request into a validated typed plan: it parses role clauses ("Use Astra to
+  plan, two Terra workers to implement separate parts, and Opus or Fable to
+  review: <objective>"), resolves each named model to exactly one registered
+  agent (ambiguity and offered `X or Y` choices stop with a question; unknown
+  names are rejected with the catalogue), assigns one isolated worktree per
+  writer, and returns the plan plus its policy decision. A plan only reaches
+  the executor after `evaluatePlan` accepts it, and the executor re-checks
+  authorisation, so free-form or malicious controller output never executes.
+- The **operator cockpit** (`apps/web`, behind the topbar "Cockpit" toggle) is
+  the product loop: a general-purpose composer sends a request to the
+  controller, the plan preview shows the objective, every step's agent profile,
+  provider, exact model, capabilities, worktree/session policy, dependencies,
+  and requested permissions with approve/reject/revise, runs are grouped into
+  Needs your input / Failures and stalled / Active / Recent with a clear next
+  action on every card, each run card carries a **phase timeline** (controller
+  planning → model resolution → approval → worktree assignment → session
+  creation → dispatch → provider events → questions and permissions → check
+  execution → review findings → retries/correction → completion → human
+  acceptance), a **providers and models** panel shows connected providers,
+  health, auth, discovered models, and default planner/implementer/reviewer
+  policies, and a complete run offers explicit **human acceptance** (`Accept
+  the result`) that no policy can pre-approve. Every review detail shows a
+  **RunLinkage** panel naming the exact run, session, worktree, commit/base,
+  and diff fingerprint that produced it, with a **Request correction** action
+  that creates an explicit correction run on the same worktree.
+- The host now **connects Drive to Verify**: every worktree a run assigns is
+  registered as a Verify work unit, `GET /api/v1/conductor/linkage` maps work
+  units to their run and session, `POST /runs/:id/accept` records human
+  acceptance (`acceptedAt` on the run; schema 0.2.0, store migration 4),
+  `POST /runs/correct` creates a correction run linked by `parentRunId`,
+  `GET /conductor/providers` serves the providers panel, and `--codex` wires
+  every discovered Codex model into the conductor as a routable agent with its
+  own `codex app-server` adapter.
+- The **supported minimum viewport is 900px** (documented in
+  `styles/tokens.css`): the fixed `min-width: 1120px` clipping is gone, the
+  rail and paddings tighten below 900px, headings and empty states are smaller,
+  the generated "Why this order" rationale is hidden by default, and the
+  duplicated agent panel was removed from the Summary tab (Activity is the
+  single activity surface). Tests pin both the 900px minimum and normal
+  desktop widths.
 
 ## Run locally
 
@@ -242,8 +408,12 @@ worktrees. Gate arguments are entered one argument per line.
 ## Intentionally gated
 
 - No ACP/AHP, managed agents, isolated-worktree creation, chat, steering,
-  approvals, cancellation, usage reporting, phone access, or generated UI. The
-  agent channel observes; it does not control.
+  usage reporting, phone access, or generated UI. The command center drives
+  agents only through the conductor's typed plans and approvals — the agent
+  channel in the review half still observes only, and it does not control.
+- Only the Codex adapter exists; Claude, Cursor, OpenCode, and Copilot
+  adapters are not started. Every non-Codex orchestration test still goes
+  through the scripted `FakeAdapter`.
 - Cursor activity is not observable through transcripts.
 - The seven-day kill test started 2026-08-24; day 1 is recorded in
   `kill-test/2026-08-24.md` (nineteen real worktrees, no incorrect merge-ready

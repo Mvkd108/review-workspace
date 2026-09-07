@@ -15,6 +15,12 @@ export interface CliOptions {
    * without it is the observation-only product and cannot cause a side effect.
    */
   conductor: boolean;
+  /** Register the real Codex provider's models and adapters into the conductor. */
+  codex: boolean;
+  /** Restrict the codex wiring to one model id. */
+  codexModel: string;
+  /** `key=value` config overrides passed to `codex app-server` at launch. */
+  codexConfig: string[];
   summaryEndpoint: string;
   summaryModel: string;
 }
@@ -46,6 +52,14 @@ Options
   --conductor       Enable the command center, which drives agent sessions
                     through approved plans. Off by default: without it the host
                     only observes and cannot cause a side effect.
+  --codex           Register the real Codex provider into the conductor: every
+                    discovered model becomes a routable agent backed by its own
+                    codex app-server adapter. Requires --conductor.
+  --codex-model NAME
+                    With --codex, wire only this model id.
+  --codex-config KEY=VALUE
+                    Config override passed to codex app-server at launch
+                    (repeatable), e.g. service_tier="fast".
   --summarize       Describe what each agent is working on, by summarising its
                     transcript with a model on this machine. Off by default:
                     this is the only feature that reads message content.
@@ -74,6 +88,9 @@ export function parseArgs(args: readonly string[], cwd = process.env.INIT_CWD ??
     lan: false,
     summarize: false,
     conductor: false,
+    codex: false,
+    codexModel: '',
+    codexConfig: [],
     summaryEndpoint: DEFAULT_SUMMARY_ENDPOINT,
     summaryModel: DEFAULT_SUMMARY_MODEL,
   };
@@ -89,6 +106,9 @@ export function parseArgs(args: readonly string[], cwd = process.env.INIT_CWD ??
     else if (argument === '--lan') options.lan = true;
     else if (argument === '--summarize' || argument === '--summarise') options.summarize = true;
     else if (argument === '--conductor') options.conductor = true;
+    else if (argument === '--codex') options.codex = true;
+    else if (argument === '--codex-model') options.codexModel = args[++index] ?? '';
+    else if (argument === '--codex-config') options.codexConfig.push(args[++index] ?? '');
     else if (argument === '--summary-endpoint') options.summaryEndpoint = args[++index] ?? '';
     else if (argument === '--summary-model') options.summaryModel = args[++index] ?? '';
     else if (argument === '--help' || argument === '-h') {
@@ -102,6 +122,10 @@ export function parseArgs(args: readonly string[], cwd = process.env.INIT_CWD ??
 
   if (!Number.isInteger(options.port) || options.port < 0 || options.port > 65535) throw new Error('Port must be between 0 and 65535.');
   if (options.lan) throw new Error('LAN binding is disabled until Phase 0b pairing, lockout, and device revocation are implemented.');
+  if (options.codex && !options.conductor) throw new Error('--codex requires --conductor.');
+  for (const override of options.codexConfig) {
+    if (!override.includes('=')) throw new Error(`--codex-config expects KEY=VALUE, received: ${override}`);
+  }
   // Summarising reads message content. A non-loopback endpoint would send that
   // content off the machine, which is the one thing this feature must not do.
   if (options.summarize && !isLoopbackEndpoint(options.summaryEndpoint)) {

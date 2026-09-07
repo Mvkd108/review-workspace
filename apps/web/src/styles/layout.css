@@ -24,6 +24,17 @@
   .tabs { padding-left: 25px; }
 }
 
+/* Supported minimum viewport (900px): narrow the rail and paddings so every
+   essential control stays on screen without clipping. */
+@media (max-width: 900px) {
+  .topbar { padding: 0 14px; }
+  .workspace-layout.project-first { grid-template-columns: 168px 1fr; }
+  .worktree-pane, .detail-header, .detail-content, .tabs { padding-left: 16px; padding-right: 16px; }
+  .command-center { padding: 18px 16px 32px; }
+  .composer-rows { grid-template-columns: 1fr; }
+  .workspace-search { width: 150px; }
+}
+
 /* Search moved to the topbar: it now spans projects rather than one queue. */
 .workspace-search {
   width: 230px;

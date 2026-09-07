@@ -1,4 +1,4 @@
-export const CONDUCTOR_SCHEMA_VERSION = '0.1.0' as const;
+export const CONDUCTOR_SCHEMA_VERSION = '0.3.0' as const;
 
 /**
  * What a backing agent runtime is able to do, so routing and previews never
@@ -13,6 +13,19 @@ export interface AgentCapabilities {
   handlesPermissions: boolean;
   runtime: 'local' | 'cloud';
   auth: 'subscription' | 'api-key' | 'none';
+  /**
+   * True only when the adapter can reconcile a dispatch after a host-process
+   * restart — reload the durable session, prove whether a message landed, and
+   * resume the same provider session without guessing. A step that requires
+   * this is rejected by the policy engine when the target agent lacks it.
+   */
+  restartSafe?: boolean;
+  /**
+   * True only when the backend can emit an operator question and continue the
+   * same provider session after the operator answers. Headless runners that
+   * apply configured permission rules instead of asking never set this.
+   */
+  operatorQuestions?: boolean;
 }
 
 /**
@@ -70,6 +83,20 @@ export interface PlanStep {
   dependsOn: string[];
   requiredApprovals: ApprovalKind[];
   worktreePath?: string;
+  /**
+   * True when this step must be restart-safe: after a host-process restart the
+   * adapter must be able to prove whether its dispatch landed and resume the
+   * same provider session. The policy engine rejects the plan if the target
+   * agent's capabilities do not include `restartSafe`.
+   */
+  requiresRestartSafe?: boolean;
+  /**
+   * True when this step must be able to surface an operator question and
+   * continue the same provider session after the answer. The policy engine
+   * rejects the plan if the target agent's capabilities do not include
+   * `operatorQuestions`.
+   */
+  requiresOperatorQuestions?: boolean;
 }
 
 /**
@@ -83,6 +110,8 @@ export interface TypedActionPlan {
   frameworkId?: string;
   /** The store-allocated ordinal this run pinned, so an edit cannot change it. */
   frameworkVersion?: number;
+  /** Set on a correction run that continues work from another run. */
+  parentRunId?: string;
   createdAt: string;
 }
 
@@ -110,4 +139,10 @@ export interface RunRecord {
   events: NormalizedEvent[];
   startedAt: string;
   finishedAt?: string;
+  /**
+   * Set only by the operator's explicit final acceptance. `complete` describes
+   * the pipeline; `acceptedAt` records the one thing a policy can never
+   * pre-approve — the human saying the result is acceptable.
+   */
+  acceptedAt?: string;
 }

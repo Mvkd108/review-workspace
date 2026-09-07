@@ -71,3 +71,13 @@
 @media (max-width: 1250px) {
   .summary-grid { grid-template-columns: 1fr; }
 }
+
+.linkage-panel { margin-top: 16px; }
+.linkage-list { margin: 0; padding: 12px 16px; display: grid; gap: 6px; }
+.linkage-list > div { display: grid; grid-template-columns: 120px 1fr; gap: 10px; font-size: 11px; }
+.linkage-list dt { color: var(--faint); font-size: 10px; }
+.linkage-list dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linkage-list dd code { font-family: 'DM Mono', ui-monospace, monospace; font-size: 10px; color: var(--accent); }
+.linkage-actions { display: flex; align-items: center; gap: 10px; padding: 0 16px 12px; }
+.generated-rationale { margin: 12px 16px; color: var(--faint); font-size: 10px; }
+.generated-rationale summary { cursor: pointer; color: var(--muted); }

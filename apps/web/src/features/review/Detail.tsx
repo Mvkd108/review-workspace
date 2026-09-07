@@ -13,6 +13,7 @@ import { FilesPanel } from './FilesPanel';
 import { PerFileDiff } from './PerFileDiff';
 import { GeneratedReview } from './GeneratedReview';
 import { ReviewSummary } from './ReviewSummary';
+import { RunLinkage } from './RunLinkage';
 import './review.css';
 
 const TABS: readonly Tab[] = [
@@ -100,7 +101,7 @@ export function Detail({
         <div className="detail-tab-content">
           {tab === 'summary' && <div className="detail-content">
             <GeneratedReview view={view} />
-            <AgentPanel view={view} />
+            <RunLinkage view={view} onChanged={onRefresh} />
           </div>}
           {tab === 'files' && <div className="detail-content"><FilesPanel view={view} onRefresh={onRefresh} onOpenFile={openFile} /></div>}
           {tab === 'diff' && <PerFileDiff view={view} paths={filePaths} selectedPath={filePaths.includes(diffPath) ? diffPath : (filePaths[0] ?? '')} onSelectPath={setDiffPath} />}

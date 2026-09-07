@@ -33,7 +33,7 @@ function agent(id: string): AgentEntry {
 }
 
 /** An adapter whose whole session emits one scripted sequence. */
-function scripted(id: string, events: { kind: 'output' | 'question' | 'finished' | 'failed'; text?: string }[]): AgentAdapter {
+function scripted(id: string, events: { kind: 'output' | 'question' | 'permission-request' | 'finished' | 'failed'; text?: string }[]): AgentAdapter {
   let counter = 0;
   return {
     id,
@@ -156,6 +156,35 @@ describe('questions during a run', () => {
     expect(result.outcome).toBe('blocked');
     if (result.outcome === 'blocked') expect(result.route.to).toBe('operator');
     expect(conductor.runs.load(progress.run.id)?.run.state).toBe('blocked');
+    conductor.close();
+  });
+
+  it('routes a permission-request event through the same policy as a question', async () => {
+    const conductor = await store();
+    const asks = scripted('sol', [{ kind: 'permission-request', text: 'Codex requests to run: rm -rf temp' }, { kind: 'finished' }]);
+    const progress = transition(beginRun(plan([step('s1-executor')])), 'awaiting-approval');
+
+    const result = await executor(conductor, [['sol', asks]]).run(progress, []);
+    expect(result.outcome).toBe('blocked');
+    if (result.outcome === 'blocked') {
+      expect(result.route.to).toBe('operator');
+      expect(result.question.text).toMatch(/rm -rf/);
+    }
+    conductor.close();
+  });
+
+  it('lets a framework reviewer settle a permission request without the operator', async () => {
+    const conductor = await store();
+    const asks = scripted('grok', [{ kind: 'permission-request', text: 'run a command' }, { kind: 'finished' }]);
+    const progress = transition(beginRun(plan([
+      step('s1-prompter'),
+      step('s2-executor', { targetAgentId: 'grok', dependsOn: ['s1-prompter'] }),
+      step('s3-reviewer', { dependsOn: ['s2-executor'] }),
+    ])), 'awaiting-approval');
+
+    const result = await executor(conductor, [['sol', finishes], ['grok', asks]], [agent('sol'), agent('grok')])
+      .run(progress, ['fan-out']);
+    expect(result.outcome).toBe('complete');
     conductor.close();
   });
 });

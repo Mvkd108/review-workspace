@@ -3,8 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AgentEntry } from '@review-workspace/conductor-schema';
+import type { AgentEntry, TypedActionPlan } from '@review-workspace/conductor-schema';
 import { ConductorStore, DATABASE_SCHEMA_VERSION, type FrameworkDefinition } from './store.js';
+import { beginRun, markAccepted, transition } from './pipeline.js';
 
 const temporary: string[] = [];
 const now = new Date().toISOString();
@@ -143,6 +144,26 @@ describe('ConductorStore persistence', () => {
     expect(store.listAgents().map((entry) => entry.id)).toEqual(['agent-1']);
     expect(store.listFrameworkVersions('planner')).toEqual([1, 2]);
     expect(store.getFramework('planner', 1)?.body).toBe('body for planner@1');
+    store.close();
+  });
+
+  it('persists human acceptance across close and reopen', async () => {
+    const dataDir = await temporaryDirectory('conductor-accept-');
+    const plan: TypedActionPlan = {
+      id: 'run-accept', command: 'ship it', createdAt: new Date().toISOString(),
+      steps: [{ id: 's1-executor-1', targetAgentId: 'agent-1', message: 'go', dependsOn: [], requiredApprovals: [] }],
+    };
+    let store = new ConductorStore(dataDir);
+    store.upsertAgent(agent('agent-1'));
+    const progress = markAccepted(transition(transition(beginRun(plan), 'awaiting-approval'), 'running'), '2026-09-06T12:00:00.000Z');
+    store.runs.save(progress);
+    store.close();
+
+    store = new ConductorStore(dataDir);
+    const reloaded = store.runs.load(plan.id);
+    expect(reloaded?.run.acceptedAt).toBe('2026-09-06T12:00:00.000Z');
+    // Acceptance is a statement about the operator, not a lifecycle move.
+    expect(reloaded?.run.state).toBe('running');
     store.close();
   });
 });

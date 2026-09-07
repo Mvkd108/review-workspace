@@ -1,5 +1,180 @@
 # Decisions
 
+## 2026-09-06 — Durable session identity, and capabilities are only what is proven
+
+The OpenCode and Claude adapters previously returned a random local handle from
+`createSession` and kept all session state in an in-memory map, so a host
+restart could silently start a NEW provider session in `process.cwd()` and
+duplicate or misdirect work. Both adapters now persist a versioned
+`SessionIdentity` — provider, local operation id, vendor session id, exact
+worktree, exact model, configuration, timestamps, dispatch state, capability
+version — to a `SessionStore` keyed by the operation id, and the conductor run
+store keeps the serialized identity as the step's `sessionId`. A fresh adapter
+instance (or a genuinely separate process) reloads the identity and resumes the
+same provider session with `--session`/`--resume`. Unknown, malformed, missing,
+or foreign-provider identities fail safely; a missing worktree is a diagnostic
+failure, never a `process.cwd()` fallback; and an ambiguous dispatch is never
+resent.
+
+Declared capabilities are now only what an executable path proves. OpenCode
+declares `session-resume-inspection` and `restart-reconciliation` unsupported
+because the installed 1.15.3 `run --session` regression makes them unverifiable,
+and Claude declares them unsupported because the CLI is absent; both keep the
+implemented durable path, protocol-simulated (including across a real process
+boundary) and labelled as simulation. Codex is the only real-verified
+restart-safe adapter. The schema gained `AgentCapabilities.restartSafe` and
+`operatorQuestions`, and `PlanStep.requiresRestartSafe` /
+`requiresOperatorQuestions`; the policy engine rejects a plan whose step
+requires a capability the target agent cannot prove, before dispatch. The dead
+`ClaudeAdapter.sendToVendor` path was removed; the contract `send` is the only
+vendor path. Vitest in `lifecycle.suite.ts` is now imported lazily so a
+plain-Node consumer of `conductor-core` does not load (and crash on) vitest.
+
+## 2026-09-06 — Every adapter declares the twelve-point provider contract
+
+A shared checklist in `conductor-core/provider-contract.ts` forces each adapter
+to declare all twelve points with a reason for every absence. An absence is a
+capability difference surfaced before approval — never a skipped test hidden as
+success. The lifecycle suite skips its question test for OpenCode and Claude
+with an explicit visible reason because their headless surfaces apply
+configured permission rules instead of emitting operator questions.
+
+## 2026-09-06 — Real-provider diversity is the beta gate's binding constraint
+
+Only Codex is real-verified on this machine. OpenCode has credentials but its
+1.15.3 `run` fails with "Session not found" (reproduced, documented); the
+Claude CLI is not installed; Cursor's SDK is unverified and the editor launcher
+is not a programmatic surface. The beta gate report (`context/BETA_GATE.md`)
+records real runs by provider and model, the safety results, and a CONDITIONAL
+GO recommendation: the mechanism is proven, but the three-provider / twenty-run
+requirement is not met.
+
+## 2026-09-06 — The controller is a deterministic interpreter, validated identically to a model
+
+The first controller (`controller.ts`) parses the constrained request grammar
+into a typed plan instead of calling a model. That is a deliberate, documented
+choice: a model-based controller, when one is wired, must produce the same
+`TypedActionPlan` and will be validated identically. The load-bearing
+guarantee — "no model output bypasses policy validation" — lives in the policy
+engine and the executor's re-check, not in the interpreter. Resolution never
+guesses: ambiguous names and offered `X or Y` choices stop with a question;
+unknown names are rejected with the catalogue.
+
+## 2026-09-06 — Human acceptance is a timestamp on the run, not a lifecycle state
+
+`RunRecord.acceptedAt` records the operator's final acceptance; `complete`
+continues to describe only the pipeline. Acceptance is legal for a run in any
+state (it is a statement about the operator, not the state machine), the
+endpoint requires the run to be technically complete, and no policy may
+pre-approve it. This keeps "technically complete" and "human accepted" from
+becoming synonyms.
+
+## 2026-09-06 — Drive-to-Verify linkage is derived from worktree registration
+
+Every worktree a run assigns is registered with the review half at dispatch,
+and `run_worktrees` (store migration 5) keeps the work unit ids. The linkage
+endpoint and the review's RunLinkage panel identify the exact run, session,
+worktree, commit/base, and diff fingerprint behind a change — Verify stays
+Git-authoritative and never trusts the conductor's claim.
+
+## 2026-09-06 — A failed review finding becomes a correction run, not a mutated run
+
+`POST /runs/correct` creates a new run whose plan carries `parentRunId` and is
+dispatched to the same worktree. A run's plan stays immutable after start (the
+state machine's terminal states are respected), and the correction chain is
+auditable through the linkage.
+
+## 2026-09-06 — The supported minimum viewport is 900px
+
+The fixed 1120px minimum width was removed; below 900px the rail and paddings
+tighten so no essential control clips. Headings and empty states were reduced,
+the generated "Why this order" rationale is hidden by default, and the
+duplicated activity presentation was removed (Activity is the single activity
+surface). Tests pin both the 900px minimum and a normal desktop width.
+
+## 2026-09-06 — The Codex adapter is a separate package on the official surface
+
+`@review-workspace/codex-adapter` speaks only `codex app-server --listen
+stdio://`, the vendor's programmatic surface, over newline-delimited JSON-RPC.
+The protocol bindings are generated by `codex app-server generate-ts
+--experimental` and vendored under `src/protocol` (with relative imports
+normalized to `.js` for NodeNext); nothing is hand-written against the wire,
+and no chat UI is automated. Provider-specific detail stops at the package
+boundary: the host sees the `AgentAdapter` contract, `NormalizedEvent`s, and
+the restart-safety helpers.
+
+## 2026-09-06 — A provider permission request is a question the executor already routes
+
+Codex sends command/file/permissions approvals and `requestUserInput` as
+server requests the client must answer. The adapter reduces them to
+`permission-request` and `question` events, and the executor routes both
+through the same question policy — blocking for the operator or letting the
+framework's reviewer/prompter settle them. When a request blocks the run, the
+operator's answer to the blocked run is sent back into the same vendor session
+as the decision, so a permission decision is an auditable operator action and
+nothing is dispatched twice.
+
+## 2026-09-06 — The provider thread plus the exact message is the idempotency identity
+
+Codex has no client-side idempotency key, but its durable thread does: a
+message delivered once exists as a `userMessage` turn. `inspectSession` reads
+the thread, `hasDelivered` checks the exact message text, and `decideRestart`
+chooses only among resend (provably not delivered), record-completed/
+record-failed (terminal turn), and ask-operator (in progress or unprovable).
+A restart never resends a dispatched step whose outcome is unproven — the
+launch contract names duplicate execution a failure, so the honest move is to
+ask.
+
+## 2026-09-06 — Adapters are proven against a protocol test server, not just a fake
+
+The same five-test lifecycle contract runs against the scripted `FakeAdapter`
+and against the Codex adapter speaking to an in-process protocol test server
+that replays the app-server wire (threads, streaming, permission requests,
+reroutes, warnings, malformed lines, disconnects, and a durable state file for
+restart windows). Deterministic development stays on the fake; protocol and
+restart behavior are proven on the real wire shape.
+
+## 2026-09-06 — The adapter works around a broken operator config, never edits it
+
+This machine's `~/.codex/config.toml` has an invalid `service_tier =
+"default"` that fails config load, and the provider rejects `flex` here, so the
+real-provider run passes an explicit `-c service_tier="fast"` override. The
+adapter accepts config overrides as launch args and reports config failures as
+diagnostics; it never rewrites the operator's file.
+
+## 2026-09-06 — Continuing a blocked run re-grants what its plan requires
+
+The answer endpoint takes a granted set, but the durable `RunRecord` does not
+record what the operator granted at start (the executor's `approvals` field is
+never populated). The web must not invent a grant, and it must not fail to
+continue a pre-existing blocked run because it never saw the original start.
+
+Resolution: the web derives the grant from the plan's shape the same way the
+policy engine does — the union of the steps' required approvals plus `fan-out`
+when more than one agent is addressed — and sends exactly that on `answer`. A
+run only ever continues with what its own plan requires, which is the set the
+operator already approved once, so no path can smuggle a plan past its
+approvals. The derivation lives in `planModel.requiredApprovalsFor` and is
+unit-tested against both shapes.
+
+## 2026-09-06 — A conductor-less host is detected by its body, not its status
+
+A host composed without `--conductor` answers the conductor routes with a JSON
+404 in the vitest environment, but a built host serves the SPA shell — status
+200 with HTML — for unknown GET routes. The web's availability probe therefore
+treats any non-JSON body exactly like a 404 and shows the "conductor not
+enabled" surface, so a working host without the flag is never mistaken for a
+broken one. Locked by `api.test.ts` for both shapes.
+
+## 2026-09-06 — The command center composes beside review in the web app
+
+Just as the host composes `ConductorService` beside `WorkspaceService` behind
+`--conductor`, the web keeps the command center behind a topbar toggle beside
+the review layout. The review half renders and behaves identically whether or
+not the conductor exists, because the toggle only mounts the command center
+when asked for. The web imports the conductor packages by type only, so
+`node:sqlite` and the conductor-core runtime never reach the browser bundle.
+
 ## 2026-09-03 — Framework versions are immutable and the store enforces it
 
 `ConductorStore.putFramework` keys frameworks by `(id, version)` and refuses to

@@ -7,7 +7,7 @@ import { RUN_TABLES, RunStore } from './run-store.js';
 type SqlValue = string | number | bigint | null;
 
 /** The conductor storage schema version, tracked with SQLite's PRAGMA user_version. */
-export const DATABASE_SCHEMA_VERSION = 3;
+export const DATABASE_SCHEMA_VERSION = 5;
 
 interface Migration {
   version: number;
@@ -84,6 +84,32 @@ const MIGRATIONS: ReadonlyArray<Migration> = [
     version: 3,
     up(database) {
       database.exec(RUN_TABLES);
+    },
+  },
+  {
+    // Version 4: human acceptance. `complete` describes the pipeline; only the
+    // operator's final acceptance sets `accepted_at`, so a restart can tell a
+    // technically finished run from one the operator has actually accepted.
+    version: 4,
+    up(database) {
+      database.exec('ALTER TABLE runs ADD COLUMN accepted_at TEXT');
+    },
+  },
+  {
+    // Version 5: run-to-worktree linkage. A run assigns isolated worktrees to
+    // writers and registers them with Verify; this table keeps the work unit
+    // ids so the Verify surface can identify the exact run and session that
+    // produced a change.
+    version: 5,
+    up(database) {
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS run_worktrees (
+          run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+          worktree_path TEXT NOT NULL,
+          work_unit_id TEXT,
+          PRIMARY KEY (run_id, worktree_path)
+        );
+      `);
     },
   },
 ];

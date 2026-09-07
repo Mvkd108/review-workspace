@@ -17,11 +17,11 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "pnpm --filter @review-workspace/schema build && pnpm --filter @review-workspace/adapter-api build && pnpm --filter @review-workspace/web build && pnpm --filter @review-workspace/host build",
+    "build": "pnpm --filter @review-workspace/schema build && pnpm --filter @review-workspace/adapter-api build && pnpm --filter @review-workspace/conductor-schema build && pnpm --filter @review-workspace/conductor-core build && pnpm --filter @review-workspace/codex-adapter build && pnpm --filter @review-workspace/claude-adapter build && pnpm --filter @review-workspace/opencode-adapter build && pnpm --filter @review-workspace/web build && pnpm --filter @review-workspace/host build",
     "dev": "pnpm --parallel --filter @review-workspace/web --filter @review-workspace/host dev",
     "start": "pnpm --filter @review-workspace/host start",
     "//pretest": "Host tests import runtime values from the library packages, which resolve to dist. Building them first keeps `pnpm test` working on a fresh clone.",
-    "pretest": "pnpm --filter @review-workspace/schema --filter @review-workspace/adapter-api build",
+    "pretest": "pnpm --filter @review-workspace/schema --filter @review-workspace/adapter-api --filter @review-workspace/conductor-core build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "context:check": "node scripts/check-context.mjs",

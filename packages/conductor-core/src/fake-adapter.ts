@@ -1,5 +1,6 @@
 import type { AgentCapabilities, NormalizedEvent } from '@review-workspace/conductor-schema';
 import type { AgentAdapter } from './adapter.js';
+import type { DeclaredCapabilities } from './provider-contract.js';
 
 /**
  * How a scripted send ends. The terminal event is synthesized rather than
@@ -43,6 +44,10 @@ const DEFAULT_CAPABILITIES: AgentCapabilities = {
   handlesPermissions: false,
   runtime: 'local',
   auth: 'none',
+  // The fake can emit and continue scripted questions, but it keeps no durable
+  // provider state, so it cannot reconcile a dispatch after a process restart.
+  restartSafe: false,
+  operatorQuestions: true,
 };
 
 /**
@@ -71,6 +76,24 @@ export class FakeAdapter implements AgentAdapter {
   capabilities(): AgentCapabilities {
     this.#log('capabilities', []);
     return this.#capabilities;
+  }
+
+  /** The fake declares every contract point so the same suite judges it. */
+  declaredCapabilities(): DeclaredCapabilities {
+    return [
+      { point: 'dynamic-model-discovery', supported: false, reason: 'The fake has no provider catalogue; tests script its models.' },
+      { point: 'exact-model-selection', supported: true },
+      { point: 'session-start', supported: true },
+      { point: 'session-resume-inspection', supported: true },
+      { point: 'prompt-dispatch', supported: true },
+      { point: 'streaming-events', supported: true },
+      { point: 'permission-input-requests', supported: true },
+      { point: 'cancellation', supported: true },
+      { point: 'health-diagnostics', supported: false, reason: 'The fake is always healthy; there is no real transport to probe.' },
+      { point: 'restart-reconciliation', supported: false, reason: 'The fake keeps no durable provider state; reconciliation is tested at the conductor level.' },
+      { point: 'stable-error-mapping', supported: true },
+      { point: 'capability-reporting', supported: true },
+    ];
   }
 
   async createSession(options: { cwd: string }): Promise<{ sessionId: string }> {

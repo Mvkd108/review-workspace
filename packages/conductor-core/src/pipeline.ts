@@ -83,6 +83,17 @@ export function recordEvent(progress: RunProgress, event: NormalizedEvent): RunP
   return { ...progress, run: { ...progress.run, events: [...progress.run.events, event] } };
 }
 
+/**
+ * Records the operator's final acceptance. This is the one act no policy can
+ * pre-approve: `complete` describes the pipeline, `acceptedAt` records that a
+ * human said the result is acceptable. It is legal for any state, because
+ * acceptance is a statement about the operator, not about the run's position
+ * in its lifecycle.
+ */
+export function markAccepted(progress: RunProgress, at = new Date().toISOString()): RunProgress {
+  return { ...progress, run: { ...progress.run, acceptedAt: at } };
+}
+
 function phaseOf(progress: RunProgress, stepId: string): StepPhase {
   return progress.steps.find((step) => step.stepId === stepId)?.phase ?? 'pending';
 }

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://review-workspace.dev/schema/0.1.0/conductor.schema.json",
+  "$id": "https://review-workspace.dev/schema/0.3.0/conductor.schema.json",
   "title": "Conductor Run Record",
-  "schemaVersion": { "const": "0.1.0" },
+  "schemaVersion": { "const": "0.3.0" },
   "$comment": "The version marker sits at the document level, not on the run, because a pinned contract version is metadata about the schema, not evidence a run produces.",
   "type": "object",
   "required": ["id", "plan", "state", "approvals", "events", "startedAt"],
@@ -19,7 +19,8 @@
       "items": { "$ref": "#/$defs/normalizedEvent" }
     },
     "startedAt": { "type": "string", "format": "date-time" },
-    "finishedAt": { "type": "string", "format": "date-time" }
+    "finishedAt": { "type": "string", "format": "date-time" },
+    "acceptedAt": { "type": "string", "format": "date-time" }
   },
   "additionalProperties": false,
   "$defs": {
@@ -66,7 +67,9 @@
         "canCancel": { "type": "boolean" },
         "handlesPermissions": { "type": "boolean" },
         "runtime": { "enum": ["local", "cloud"] },
-        "auth": { "enum": ["subscription", "api-key", "none"] }
+        "auth": { "enum": ["subscription", "api-key", "none"] },
+        "restartSafe": { "type": "boolean" },
+        "operatorQuestions": { "type": "boolean" }
       },
       "additionalProperties": false
     },
@@ -104,7 +107,9 @@
           "type": "array",
           "items": { "$ref": "#/$defs/approvalKind" }
         },
-        "worktreePath": { "type": "string" }
+        "worktreePath": { "type": "string" },
+        "requiresRestartSafe": { "type": "boolean" },
+        "requiresOperatorQuestions": { "type": "boolean" }
       },
       "additionalProperties": false
     },
@@ -120,6 +125,7 @@
         },
         "frameworkId": { "type": "string" },
         "frameworkVersion": { "type": "integer", "minimum": 1 },
+        "parentRunId": { "type": "string", "minLength": 1 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "additionalProperties": false

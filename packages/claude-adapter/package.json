@@ -1,0 +1,43 @@
+{
+  "name": "@review-workspace/claude-adapter",
+  "version": "0.1.0",
+  "description": "Claude Code headless adapter for the controlled conductor",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mvkd108/review-workspace.git",
+    "directory": "packages/claude-adapter"
+  },
+  "bugs": {
+    "url": "https://github.com/Mvkd108/review-workspace/issues"
+  },
+  "homepage": "https://github.com/Mvkd108/review-workspace#readme",
+  "keywords": ["claude", "adapter", "conductor", "agent"],
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "src/index.ts",
+  "files": ["dist", "src"],
+  "exports": {
+    ".": { "types": "./src/index.ts", "import": "./dist/index.js" }
+  },
+  "//publishConfig": "Workspace consumers typecheck against src so the dev loop needs no build step; published consumers get generated declarations instead.",
+  "publishConfig": {
+    "access": "public",
+    "types": "dist/index.d.ts",
+    "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@review-workspace/conductor-core": "workspace:*",
+    "@review-workspace/conductor-schema": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

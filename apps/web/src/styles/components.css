@@ -24,18 +24,18 @@
 .tabs button { height: 47px; padding: 0 1px; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; font-size: 12px; font-weight: 600; cursor: pointer; }
 .tabs button.active { color: var(--ink); border-bottom-color: var(--accent); }
 
-.queue-empty { margin: auto; max-width: 265px; text-align: center; padding: 30px 0; }
-.empty-symbol { width: 44px; height: 44px; border-radius: 50%; margin: 0 auto 14px; display: grid; place-items: center; color: var(--accent); background: var(--accent-soft); }
-.empty-symbol.large { width: 58px; height: 58px; }
-.empty-symbol.large .icon { width: 25px; height: 25px; }
-.queue-empty h3 { margin: 0 0 7px; font-family: Newsreader, Georgia, serif; font-size: 19px; }
-.queue-empty p { margin: 0 0 18px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+.queue-empty { margin: auto; max-width: 265px; text-align: center; padding: 20px 0; }
+.empty-symbol { width: 40px; height: 40px; border-radius: 50%; margin: 0 auto 10px; display: grid; place-items: center; color: var(--accent); background: var(--accent-soft); }
+.empty-symbol.large { width: 48px; height: 48px; }
+.empty-symbol.large .icon { width: 22px; height: 22px; }
+.queue-empty h3 { margin: 0 0 5px; font-family: Newsreader, Georgia, serif; font-size: 16px; }
+.queue-empty p { margin: 0 0 14px; color: var(--muted); font-size: 12px; line-height: 1.55; }
 
 .detail-placeholder { display: grid; place-items: center; align-content: center; text-align: center; background: var(--paper); }
-.detail-placeholder h1 { margin: 0 0 8px; font: 600 30px Newsreader, Georgia, serif; }
+.detail-placeholder h1 { margin: 0 0 6px; font: 600 24px Newsreader, Georgia, serif; }
 .detail-placeholder p { margin: 0; color: var(--muted); font-size: 13px; }
 
-.soft-empty { display: grid; place-items: center; align-content: center; gap: 8px; min-height: 280px; color: var(--muted); font-size: 12px; }
+.soft-empty { display: grid; place-items: center; align-content: center; gap: 8px; min-height: 200px; color: var(--muted); font-size: 12px; }
 .soft-empty .icon { color: var(--accent); width: 28px; height: 28px; }
 .soft-empty.compact { min-height: 100px; display: flex; padding: 20px; }
 

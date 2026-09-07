@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import type { AgentEntry, ApprovalKind, PlanStep, TypedActionPlan } from '@review-workspace/conductor-schema';
 import { EMPTY_POLICY, authorise, evaluatePlan, requiredApprovals } from './policy.js';
+import { beginRun, transition } from './pipeline.js';
+import { Executor } from './executor.js';
+import { MemoryLeaseStore, WorktreeLeases } from './leases.js';
+import { RunStore } from './run-store.js';
 
 const capabilities = {
   canCreateSession: true, canResumeSession: true, canForkSession: false,
@@ -144,5 +152,61 @@ describe('authorisation immediately before execution', () => {
     const result = authorise(twoAgents, [agent('sol'), agent('grok')], [], EMPTY_POLICY);
     expect(result.authorised).toBe(false);
     if (!result.authorised) expect(result.missing).toContain('fan-out');
+  });
+});
+
+describe('capability requirements control planning', () => {
+  const restartSafeAgent = (id: string, restartSafe: boolean, operatorQuestions: boolean): AgentEntry => ({
+    ...agent(id),
+    capabilities: { ...capabilities, restartSafe, operatorQuestions },
+  });
+
+  it('blocks a plan whose step requires restart-safe execution from an agent that cannot prove it', () => {
+    const decision = evaluatePlan(
+      plan([step('s1-executor-1', { requiresRestartSafe: true })]),
+      [restartSafeAgent('sol', false, false)],
+    );
+    expect(decision.admissible).toBe(false);
+    const rejection = decision.rejections.find((entry) => entry.code === 'unsupported-capability');
+    expect(rejection).toBeTruthy();
+    if (rejection !== undefined) expect(rejection.detail).toMatch(/restart-safe/);
+  });
+
+  it('allows a plan whose step requires restart-safe execution from an agent that proves it', () => {
+    const decision = evaluatePlan(
+      plan([step('s1-executor-1', { requiresRestartSafe: true })]),
+      [restartSafeAgent('sol', true, true)],
+    );
+    expect(decision.admissible).toBe(true);
+    expect(decision.rejections).toEqual([]);
+  });
+
+  it('blocks a plan whose step requires operator-question continuation from an agent that cannot surface questions', () => {
+    const decision = evaluatePlan(
+      plan([step('s1-executor-1', { requiresOperatorQuestions: true })]),
+      [restartSafeAgent('sol', true, false)],
+    );
+    expect(decision.admissible).toBe(false);
+    const rejection = decision.rejections.find((entry) => entry.code === 'unsupported-capability');
+    expect(rejection).toBeTruthy();
+    if (rejection !== undefined) expect(rejection.detail).toMatch(/operator-question/);
+  });
+
+  it('the executor refuses a capability-requiring plan the same way it refuses any inadmissible plan', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'policy-exec-'));
+    const database = new DatabaseSync(join(dataDir, 'conductor.db'));
+    const store = new RunStore(database);
+    const registry = [restartSafeAgent('sol', false, false)];
+    const planUnderTest = plan([step('s1-executor-1', { requiresRestartSafe: true })]);
+    const progress = transition(beginRun(planUnderTest), 'awaiting-approval');
+    const executor = new Executor({
+      adapters: new Map(),
+      agents: registry,
+      leases: new WorktreeLeases(new MemoryLeaseStore(), { isProcessAlive: () => true }),
+      store,
+    });
+    const result = await executor.run(progress, []);
+    expect(result.outcome).toBe('unauthorised');
+    database.close();
   });
 });

@@ -54,15 +54,23 @@ answer into the session the step already holds, so the agent keeps its context
 and nothing is dispatched twice; a second question re-blocks rather than looping.
 Exposed as `POST /api/v1/conductor/runs/:id/answer`.
 
+The command center in `apps/web` is implemented and wired into the topbar
+beside the review layout: a command timeline, immediate plan preview and
+approval with exactly the outstanding approvals, live run cards updated from
+the conductor event stream, routed operator questions with answer, cancellation,
+restart-recovery surfacing, and conductor-availability detection that handles
+both the 404 and the SPA-shell response a built host returns without
+`--conductor`. The web consumes the conductor packages by type only, so no
+`node:sqlite` reaches the browser bundle.
+
 Stage 1 remaining:
 
 - Deciding what a restart does with an ambiguous step beyond surfacing it. The
   options are to ask the agent's own session what it saw, or to ask the
-  operator; this is a product decision, not an engineering one. Note the blocked
-  case is now distinct and needs no such decision: a blocked step's outcome is
-  known, so it resumes without asking.
-- The command timeline, plan approval, and run cards in `apps/web`. The host API
-  is complete enough to build against.
+  operator; this is a product decision, not an engineering one. The command
+  center surfaces `needsDecision` runs with their ambiguous steps and never
+  offers to resend. Note the blocked case is now distinct and needs no such
+  decision: a blocked step's outcome is known, so it resumes without asking.
 
 ## Stage 2 — Codex and Cursor vertical slices
 
@@ -70,12 +78,33 @@ Interpret a natural-language command, address either a named agent such as
 GPT-5.6 Sol or a controller-selected one, relay the exact reply, send follow-ups,
 stream activity, and resume after a host restart.
 
-Codex first, through `codex app-server` JSON-RPC. Generate the protocol bindings
-with `codex app-server generate-ts` rather than hand-writing them.
+The **Codex vertical slice is implemented**: `@review-workspace/codex-adapter`
+(0.1.0) drives the official `codex app-server` over JSON-RPC with generated
+protocol bindings, discovers models dynamically, starts sessions with the exact
+verified model and reasoning effort, streams lifecycle events, surfaces
+permission and user-input requests through the blocked-run answer flow,
+cancels, and reconciles after restart without ever resending an unproven
+dispatch. The same lifecycle suite runs against the scripted `FakeAdapter` and
+against the Codex adapter speaking to an in-process protocol test server, and a
+real authenticated run completed a harmless read-only prompt with restart
+reconciliation recorded.
 
-**Verify `@cursor/sdk` before building against it.** The earlier claim that Cursor
-could not be driven came from the editor launcher's `--help` and could not have
-shown an SDK either way. It is unproven in both directions.
+The **operator cockpit slice is implemented**: request → validated plan →
+approval → dispatch → monitor → Verify → human acceptance, with run phase
+timelines, providers and models, Drive-to-Verify linkage, correction runs, and
+a 900px minimum viewport. The host wires the real Codex provider behind
+`--codex`.
+
+Next in Stage 2:
+
+- **Cursor**. Verify `@cursor/sdk` before building against it. The earlier claim
+  that Cursor could not be driven came from the editor launcher's `--help` and
+  could not have shown an SDK either way. It is unproven in both directions.
+- **Controller**: the cockpit composer is a deterministic structured
+  interpreter. A model-based controller, when one is wired, must produce the
+  same typed plan and is validated identically — the acceptance guarantee is
+  the policy engine, not the interpreter. Per-agent reasoning settings and
+  aliases could surface in the providers panel.
 
 ## Stage 3 — approved fan-out
 
@@ -83,10 +112,21 @@ Fan out to two isolated implementer worktrees from one approval. When runs
 finish, trigger Git inspection and trusted checks rather than trusting completion
 text.
 
+Implemented: the controller fans out N writers to N isolated worktrees in one
+plan; the host registers every assigned worktree with Verify at dispatch; the
+manual acceptance scenario dispatches two dependent steps and Verify observes
+the real change. Remaining: automatic check execution on run completion
+(checks currently run when the operator presses Run, the honest default).
+
 ## Stage 4 — framework builder and review loop
 
 Route Git, diff, and check evidence to the framework's reviewer. Its advice is
 advisory; the operator accepts or requests rework.
+
+Partially implemented: review findings surface on the run timeline, and
+**Request correction** creates an explicit correction run on the same worktree
+linked by `parentRunId`. Remaining: a framework builder surface, and routing
+the reviewer's advice into the run's review phase before acceptance.
 
 ## Stage 5 — remaining adapters
 
@@ -121,11 +161,17 @@ between an agent's claim and Git. The completion and failure criteria in
 
 ## Smaller follow-ups
 
-- The root `pnpm build` script lists packages explicitly and does not yet chain
-  `@review-workspace/conductor-schema` or `@review-workspace/conductor-core`;
-  per-package build and `pnpm -r typecheck`/`pnpm -r test` already cover them.
-- Unknown GET routes fall through to the SPA shell by design. If a router is
-  added, make the `/api/*` prefix explicit first so it never serves the shell.
+- The root `pnpm build` script now chains `@review-workspace/conductor-schema`
+  and `@review-workspace/conductor-core`, and `pretest` builds `conductor-core`
+  so host tests resolve its runtime entry on a fresh clone.
+- Unknown GET routes fall through to the SPA shell by design. This now matters
+  for the command center: a host without `--conductor` answers
+  `/api/v1/conductor/*` with the shell (200 + HTML), and the web treats a
+  non-JSON body exactly like a 404. If a router is added, make the `/api/*`
+  prefix explicit first so it never serves the shell.
+- A framework builder is still absent; the command center's composer lists
+  whatever frameworks the store has, and there is no surface to create one
+  yet. That belongs to Stage 4's framework builder.
 - Cursor has no readable transcript. Its VS Code SQLite store is undocumented and
   version-fragile; treat reading it as a separate spike from driving it.
 - Bulk unarchive is not exposed; the host has single-unit unarchive only.
@@ -134,3 +180,30 @@ between an agent's claim and Git. The completion and failure criteria in
 - New UI modules own a directory under `apps/web/src/features/` and register in
   `App.tsx`, extending `src/fixtures/workspaces.ts` when a new contract state
   needs a development surface.
+- The release-gate test flake is fixed and the dogfood records are reconciled:
+  the run-timeline `RunList` is hoisted out of `CommandCenter`'s render body
+  (it remounted on every settle and detached the empty-state node mid-assert),
+  the command-center lifecycle suite pins the corrected behavior, and
+  `docs/DOGFOOD_LEDGER.md` is the canonical run record that `BETA_GATE.md` and
+  the provider-neutrality handoff both derive from (7 real Codex runs = 5
+  completed, 1 unavailable, 1 unverified — the cancellation cell is unverified
+  because the two records disagreed and no raw output was retained).
+- Session identity is durable and capabilities are truthful (see
+  `context/sessions/2026-09-06-session-durability.md`): OpenCode and Claude
+  persist a `SessionIdentity` per session and resume the same provider session
+  from a fresh process, while declaring `session-resume-inspection` and
+  `restart-reconciliation` unsupported (1.15.3 regression / absent CLI). The
+  policy engine rejects plan steps that require `restartSafe` or
+  `operatorQuestions` against agents that cannot prove them. Real-provider
+  proof for OpenCode/Claude resume remains blocked and must be recorded in the
+  ledger when it clears.
+- Provider diversity (see `context/sessions/2026-09-06-provider-diversity.md`):
+  with the operator's authorization, opencode was upgraded to 1.18.29 (the
+  `run` regression cleared), Claude Code 2.1.263 was installed and
+  authenticated, and 30 real provider runs across three providers were recorded
+  in `docs/dogfood-ledger.json`. Remaining: the conductor-host scenarios that
+  need the live Codex adapter (ambiguous operator-decision recovery, correction
+  loop, human rejection/acceptance, live-session restart-before-dispatch) were
+  not re-run because Codex hit a subscription usage limit; re-run them after
+  the usage window resets, and update the OpenCode/Claude adapters for the
+  1.18.29 event shape and the 2.1.263 CLI flags.

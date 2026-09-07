@@ -20,6 +20,9 @@ importers:
       '@review-workspace/adapter-api':
         specifier: workspace:*
         version: link:../../packages/adapter-api
+      '@review-workspace/codex-adapter':
+        specifier: workspace:*
+        version: link:../../packages/codex-adapter
       '@review-workspace/conductor-core':
         specifier: workspace:*
         version: link:../../packages/conductor-core
@@ -51,6 +54,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@review-workspace/conductor-core':
+        specifier: workspace:*
+        version: link:../../packages/conductor-core
+      '@review-workspace/conductor-schema':
+        specifier: workspace:*
+        version: link:../../packages/conductor-schema
       '@review-workspace/schema':
         specifier: workspace:*
         version: link:../../packages/workspace-schema
@@ -104,6 +113,44 @@ importers:
         specifier: workspace:*
         version: link:../workspace-schema
 
+  packages/claude-adapter:
+    dependencies:
+      '@review-workspace/conductor-core':
+        specifier: workspace:*
+        version: link:../conductor-core
+      '@review-workspace/conductor-schema':
+        specifier: workspace:*
+        version: link:../conductor-schema
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.3
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@24.13.3)(jsdom@30.0.1)(tsx@4.23.12)
+
+  packages/codex-adapter:
+    dependencies:
+      '@review-workspace/conductor-core':
+        specifier: workspace:*
+        version: link:../conductor-core
+      '@review-workspace/conductor-schema':
+        specifier: workspace:*
+        version: link:../conductor-schema
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.3
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@24.13.3)(jsdom@30.0.1)(tsx@4.23.12)
+
   packages/conductor-core:
     dependencies:
       '@review-workspace/conductor-schema':
@@ -121,6 +168,25 @@ importers:
         version: 3.2.7(@types/node@24.13.3)(jsdom@30.0.1)(tsx@4.23.12)
 
   packages/conductor-schema: {}
+
+  packages/opencode-adapter:
+    dependencies:
+      '@review-workspace/conductor-core':
+        specifier: workspace:*
+        version: link:../conductor-core
+      '@review-workspace/conductor-schema':
+        specifier: workspace:*
+        version: link:../conductor-schema
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.3
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@24.13.3)(jsdom@30.0.1)(tsx@4.23.12)
 
   packages/workspace-schema: {}
 

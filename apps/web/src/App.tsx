@@ -7,6 +7,7 @@ import { Placeholder } from './components/EmptyState';
 import { GlobalError } from './components/ErrorBanner';
 import { Icon } from './components/Icon';
 import { IconButton } from './components/IconButton';
+import { CommandCenter } from './features/command-center/CommandCenter';
 import { Detail } from './features/review/Detail';
 import { RegistrationForm } from './features/registration/RegistrationForm';
 import { ProjectRail } from './features/projects/ProjectRail';
@@ -25,6 +26,7 @@ export function App({ api: client = api }: { api?: ApiLike }) {
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [view, setView] = useState<'review' | 'command'>('review');
 
   const projects = useMemo(() => buildProjects(snapshot.workUnits), [snapshot]);
   const attention = useMemo(() => snapshot.workUnits.filter(needsAttention), [snapshot]);
@@ -115,10 +117,20 @@ export function App({ api: client = api }: { api?: ApiLike }) {
             />
             <span className={`connection ${connected ? 'online' : ''}`}><i />{connected ? 'Live' : 'Reconnecting'}</span>
             <IconButton onClick={() => void refresh()} title="Refresh"><Icon name="refresh" /></IconButton>
+            <Button
+              variant="secondary"
+              aria-pressed={view === 'command'}
+              onClick={() => setView(view === 'command' ? 'review' : 'command')}
+            >
+              <Icon name="agent" />{view === 'command' ? 'Back to review' : 'Cockpit'}
+            </Button>
             <Button variant="primary" onClick={() => setShowRegister(true)}><Icon name="plus" />Observe worktree</Button>
           </div>
         </header>
         {error && <GlobalError>{error}</GlobalError>}
+        {view === 'command' ? (
+          <CommandCenter snapshot={snapshot} />
+        ) : (
         <div className="workspace-layout project-first">
           <ProjectRail
             projects={projects}
@@ -158,6 +170,7 @@ export function App({ api: client = api }: { api?: ApiLike }) {
             />
           )}
         </div>
+        )}
         {showRegister && <RegistrationForm onClose={() => setShowRegister(false)} onSaved={refresh} />}
       </div>
     </ApiContext.Provider>

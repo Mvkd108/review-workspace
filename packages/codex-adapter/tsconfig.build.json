@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "allowImportingTsExtensions": false },
+  "exclude": ["src/**/*.test.ts", "src/test-support/launcher.ts"]
+}

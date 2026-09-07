@@ -150,9 +150,12 @@ export function GeneratedReview({ view }: { view: WorkUnitView }) {
           {secondary.map((block, index) => <Block key={`${block.kind}-${index}`} block={block} view={view} />)}
         </div>
       )}
-      <p className="generated-rationale" title="Why these panels are in this order">
-        <Icon name="check" />{description.rationale}
-      </p>
+      {/* The arrangement rationale is a generator detail, not operator surface:
+          hidden by default so normal mode never exposes internal reasoning. */}
+      <details className="generated-rationale">
+        <summary>Why this order</summary>
+        {description.rationale}
+      </details>
     </div>
   );
 }

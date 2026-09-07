@@ -53,14 +53,15 @@ export class RunStore {
   save(progress: RunProgress): void {
     const { run } = progress;
     this.database.prepare(`
-      INSERT INTO runs (id, plan_json, state, approvals_json, started_at, finished_at)
-      VALUES (?, ?, ?, ?, ?, ?)
+      INSERT INTO runs (id, plan_json, state, approvals_json, started_at, finished_at, accepted_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         plan_json=excluded.plan_json, state=excluded.state,
-        approvals_json=excluded.approvals_json, finished_at=excluded.finished_at
+        approvals_json=excluded.approvals_json, finished_at=excluded.finished_at,
+        accepted_at=excluded.accepted_at
     `).run(
       run.id, JSON.stringify(run.plan), run.state, JSON.stringify(run.approvals),
-      run.startedAt, run.finishedAt ?? null,
+      run.startedAt, run.finishedAt ?? null, run.acceptedAt ?? null,
     );
 
     const upsertStep = this.database.prepare(`
@@ -141,6 +142,7 @@ export class RunStore {
       })),
       startedAt: String(row.started_at),
       ...(row.finished_at ? { finishedAt: String(row.finished_at) } : {}),
+      ...(row.accepted_at ? { acceptedAt: String(row.accepted_at) } : {}),
     };
     return { run, steps };
   }
@@ -159,5 +161,28 @@ export class RunStore {
       .prepare('SELECT id FROM runs ORDER BY started_at DESC LIMIT ?')
       .all(limit) as { id: string }[];
     return rows.map((row) => this.load(row.id)?.run).filter((run): run is RunRecord => run !== undefined);
+  }
+
+  /** Records which Verify work unit a run assigned to a worktree. */
+  linkWorktree(runId: string, worktreePath: string, workUnitId?: string): void {
+    this.database.prepare(`
+      INSERT INTO run_worktrees (run_id, worktree_path, work_unit_id) VALUES (?, ?, ?)
+      ON CONFLICT(run_id, worktree_path) DO UPDATE SET work_unit_id=excluded.work_unit_id
+    `).run(runId, worktreePath, workUnitId ?? null);
+  }
+
+  /** The work unit id a run assigned to a worktree, if it registered one. */
+  workUnitFor(runId: string, worktreePath: string): string | undefined {
+    const row = this.database
+      .prepare('SELECT work_unit_id FROM run_worktrees WHERE run_id = ? AND worktree_path = ?')
+      .get(runId, worktreePath) as { work_unit_id: string | null } | undefined;
+    return row?.work_unit_id ?? undefined;
+  }
+
+  /** Every registered run-to-worktree link, for the Drive-to-Verify surface. */
+  listRunWorktreeLinks(): Array<{ runId: string; worktreePath: string; workUnitId: string | null }> {
+    const rows = this.database.prepare('SELECT run_id, worktree_path, work_unit_id FROM run_worktrees').all() as
+      Array<{ run_id: string; worktree_path: string; work_unit_id: string | null }>;
+    return rows.map((row) => ({ runId: row.run_id, worktreePath: row.worktree_path, workUnitId: row.work_unit_id }));
   }
 }

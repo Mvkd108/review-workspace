@@ -43,6 +43,7 @@
   },
   "dependencies": {
     "@review-workspace/adapter-api": "workspace:*",
+    "@review-workspace/codex-adapter": "workspace:*",
     "@review-workspace/conductor-core": "workspace:*",
     "@review-workspace/conductor-schema": "workspace:*",
     "@review-workspace/schema": "workspace:*",

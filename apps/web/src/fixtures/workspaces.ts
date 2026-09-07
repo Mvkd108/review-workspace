@@ -1,4 +1,5 @@
 import { WORKSPACE_SCHEMA_VERSION, type AgentActivity, type AgentLabel, type AttentionItem, type ChangeFile, type ChangeSummary, type GateDefinition, type GateProposal, type GateRun, type MergeReadiness, type RiskAssessment, type WorkUnit, type WorkUnitLifecycle, type WorkUnitView, type WorkUnitVisibility, type WorkspaceSnapshot } from '@review-workspace/schema';
+import { CONDUCTOR_SNAPSHOT, conductorFixtures, type ConductorFixture } from './conductor';
 
 let serial = 0;
 const nextId = (): string => `unit-${++serial}`;
@@ -118,9 +119,11 @@ export interface Fixture {
   snapshot: WorkspaceSnapshot;
   /** Optional unified-diff text served by the harness instead of the real host. */
   diff?: string;
+  /** Optional conductor surface, exercised through the command center. */
+  conductor?: ConductorFixture;
 }
 
-export const fixtures: Fixture[] = [
+export const reviewFixtures: Fixture[] = [
   {
     name: 'Empty workspace',
     description: 'No registered work units. The queue shows its empty state and the detail pane shows the placeholder.',
@@ -398,6 +401,15 @@ export const fixtures: Fixture[] = [
     ]),
   },
 ];
+
+const conductorScenarios: Fixture[] = conductorFixtures.map((fixture) => ({
+  name: fixture.name,
+  description: fixture.description,
+  snapshot: CONDUCTOR_SNAPSHOT,
+  conductor: fixture.conductor,
+}));
+
+export const fixtures: Fixture[] = [...reviewFixtures, ...conductorScenarios];
 
 export function fixtureByName(name: string): Fixture {
   return fixtures.find((candidate) => candidate.name === name) ?? fixtures[0]!;

@@ -112,7 +112,7 @@ export class Executor {
         }
         // A second question re-blocks rather than looping: the operator answers
         // again, and each answer is a separate decision on the record.
-        if (event.kind === 'question') {
+        if (event.kind === 'question' || event.kind === 'permission-request') {
           const question: AgentQuestion = { runId: progress.run.id, stepId, askedByRole: roleOf(step), text: event.text ?? '' };
           const route = routeQuestion(question, progress.run.plan);
           if (blocksRun(route)) {
@@ -223,7 +223,7 @@ export class Executor {
       for await (const event of adapter.send(session.sessionId, step.message)) {
         progress = recordEvent(progress, { ...event, runId, stepId: step.id });
 
-        if (event.kind === 'question') {
+        if (event.kind === 'question' || event.kind === 'permission-request') {
           const question: AgentQuestion = {
             runId, stepId: step.id, askedByRole: roleOf(step), text: event.text ?? '',
           };

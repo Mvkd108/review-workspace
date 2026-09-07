@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { AgentEntry, ApprovalKind, NormalizedEvent, RunRecord, TypedActionPlan } from '@review-workspace/conductor-schema';
 import {
   ConductorStore, Executor, MemoryLeaseStore, WorktreeLeases, compileFramework, evaluatePlan,
-  planRecovery, beginRun, transition,
-  type AgentAdapter, type ExecutionOutcome, type FrameworkBody, type Lease,
+  interpretRequest, markAccepted, planRecovery, beginRun, transition,
+  type AgentAdapter, type ControllerResult, type ExecutionOutcome, type FrameworkBody, type Lease,
   type PlanDecision, type RunProgress, type StandingPolicy,
 } from '@review-workspace/conductor-core';
 
@@ -35,6 +35,41 @@ export interface StartRunResult {
   reason?: string;
 }
 
+/** How a worktree a run assigns gets registered with the Verify half. */
+export interface WorktreeRegistration {
+  (input: { worktreePath: string; task: string; baseRef: string }): Promise<{ workUnitId: string }>;
+}
+
+export interface WorktreeLinkage {
+  runId: string;
+  worktreePath: string;
+  workUnitId: string | null;
+  sessionId: string | null;
+}
+
+export interface ProviderView {
+  provider: string;
+  healthy: boolean;
+  auth: string;
+  runtime: string;
+  modelCount: number;
+  models: Array<{ id: string; displayName: string; isDefault: boolean; hidden: boolean; drivable: boolean; reason?: string }>;
+  defaults: { planner: string; implementer: string; reviewer: string };
+}
+
+export interface CorrectionInput {
+  parentRunId: string;
+  worktreePath: string;
+  summary: string;
+  targetAgentId?: string;
+  approvals?: readonly ApprovalKind[];
+}
+
+export interface AcceptanceResult {
+  accepted: boolean;
+  reason?: string;
+}
+
 export class ConductorService {
   readonly store: ConductorStore;
   readonly leases: WorktreeLeases;
@@ -43,6 +78,8 @@ export class ConductorService {
   readonly #running = new Map<string, Executor>();
   #policy: StandingPolicy = { preApproved: [], denied: [] };
   #seq = 0;
+  #registerWorktree: WorktreeRegistration | null = null;
+  #catalogCache: { agents: AgentEntry[]; models: Map<string, Array<{ id: string; displayName: string; isDefault: boolean; hidden: boolean }>> } | null = null;
 
   constructor(dataDirectory: string) {
     this.store = new ConductorStore(dataDirectory);
@@ -57,6 +94,24 @@ export class ConductorService {
 
   registerAdapter(agentId: string, adapter: AgentAdapter): void {
     this.#adapters.set(agentId, adapter);
+    this.#catalogCache = null;
+  }
+
+  /** The host supplies how a run's assigned worktree becomes a Verify work unit. */
+  setWorktreeRegistrar(registrar: WorktreeRegistration): void {
+    this.#registerWorktree = registrar;
+  }
+
+  /** Controller defaults derived from the registered catalogue's roles. */
+  defaultPolicies(): { planner: string; implementer: string; reviewer: string } {
+    const agents = this.agents();
+    const first = (role: 'controller' | 'prompter' | 'executor' | 'reviewer', fallback: string): string =>
+      agents.find((agent) => agent.roles.includes(role))?.id ?? fallback;
+    return {
+      planner: first('controller', first('prompter', agents[0]?.id ?? '')),
+      implementer: first('executor', agents[0]?.id ?? ''),
+      reviewer: first('reviewer', agents[0]?.id ?? ''),
+    };
   }
 
   subscribe(subscriber: ConductorSubscriber): () => void {
@@ -126,6 +181,10 @@ export class ConductorService {
     let progress = transition(beginRun(plan), 'awaiting-approval');
     this.store.runs.save(progress);
 
+    // Assigned worktrees become Verify work units before anything dispatches,
+    // so Drive and Verify describe the same work from the start.
+    await this.#registerRunWorktrees(plan);
+
     const executor = new Executor({
       adapters: this.#adapters,
       agents: this.agents(),
@@ -148,6 +207,146 @@ export class ConductorService {
       });
 
     return { accepted: true, runId: plan.id, decision };
+  }
+
+  async #registerRunWorktrees(plan: TypedActionPlan): Promise<void> {
+    if (this.#registerWorktree === null) return;
+    const already = new Set(
+      this.store.runs.listRunWorktreeLinks().filter((link) => link.workUnitId !== null).map((link) => link.worktreePath),
+    );
+    const worktrees = [...new Set(plan.steps.map((step) => step.worktreePath).filter((path): path is string => path !== undefined))];
+    for (const worktree of worktrees) {
+      if (already.has(worktree)) continue;
+      try {
+        const { workUnitId } = await this.#registerWorktree({
+          worktreePath: worktree,
+          task: plan.command,
+          baseRef: 'main',
+        });
+        this.store.runs.linkWorktree(plan.id, worktree, workUnitId);
+      } catch (error) {
+        process.stderr.write(`Could not register worktree ${worktree} with Verify: ${error instanceof Error ? error.message : String(error)}\n`);
+      }
+    }
+  }
+
+  /**
+   * The controller interprets an operator request into a validated typed plan.
+   * Nothing executes here; the operator sees the plan, its approvals, and any
+   * question or rejection before deciding.
+   */
+  planFromRequest(request: string, worktrees: readonly string[]): ControllerResult {
+    const defaults = this.defaultPolicies();
+    return interpretRequest(request, this.agents(), { planId: randomUUID(), request, worktrees, defaults });
+  }
+
+  /**
+   * Interprets and starts a run from an operator request. The controller's plan
+   * is validated identically to any other plan; a question or rejection stops
+   * here, and the executor re-checks the approvals before any dispatch.
+   */
+  async startFromRequest(request: string, worktrees: readonly string[], granted: readonly ApprovalKind[]): Promise<StartRunResult & { controller?: ControllerResult }> {
+    const controller = this.planFromRequest(request, worktrees);
+    if (controller.outcome !== 'plan') return { accepted: false, controller, reason: 'The controller needs a decision before this can run.' };
+    if (!controller.decision.admissible) return { accepted: false, controller, reason: 'The plan cannot run as written.' };
+    const started = await this.start(controller.plan, granted);
+    return { ...started, controller };
+  }
+
+  /**
+   * The operator's explicit final acceptance. `complete` describes the
+   * pipeline; this records the one thing no policy may pre-approve.
+   */
+  accept(runId: string): AcceptanceResult {
+    const progress = this.store.runs.load(runId);
+    if (progress === undefined) return { accepted: false, reason: `No run ${runId}.` };
+    if (progress.run.state !== 'complete') return { accepted: false, reason: `Run ${runId} is ${progress.run.state}; only a technically complete run can be accepted.` };
+    if (progress.run.acceptedAt !== undefined) return { accepted: false, reason: `Run ${runId} was already accepted.` };
+    const accepted = markAccepted(progress);
+    this.store.runs.save(accepted);
+    this.#publish({ type: 'conductor.run', run: accepted.run });
+    return { accepted: true };
+  }
+
+  /**
+   * Creates a correction run from a failed review finding. It is a new run
+   * linked to the original through `parentRunId`, dispatched to the same
+   * worktree the finding names, so Verify stays the authority on the change.
+   */
+  async createCorrection(input: CorrectionInput): Promise<StartRunResult> {
+    const parent = this.store.runs.load(input.parentRunId);
+    if (parent === undefined) return { accepted: false, reason: `No run ${input.parentRunId}.` };
+    const agents = this.agents();
+    const targetAgentId = input.targetAgentId ?? parent.run.plan.steps.find((step) => step.worktreePath === input.worktreePath)?.targetAgentId
+      ?? agents.find((agent) => agent.roles.includes('executor'))?.id;
+    if (targetAgentId === undefined || !agents.some((agent) => agent.id === targetAgentId)) {
+      return { accepted: false, reason: `No registered agent can take the correction step.` };
+    }
+    const plan: TypedActionPlan = {
+      id: randomUUID(),
+      command: `Correction: ${input.summary}`,
+      parentRunId: input.parentRunId,
+      createdAt: new Date().toISOString(),
+      steps: [{
+        id: 's1-correction-1',
+        targetAgentId,
+        message: `Correct the review finding: ${input.summary}`,
+        dependsOn: [],
+        requiredApprovals: ['write', 'command'],
+        worktreePath: input.worktreePath,
+      }],
+    };
+    await this.#registerRunWorktrees(plan);
+    const started = await this.start(plan, input.approvals ?? ['write', 'command']);
+    return started;
+  }
+
+  /** The Drive-to-Verify linkage: which run and session produced each work unit. */
+  linkages(): WorktreeLinkage[] {
+    return this.store.runs.listRunWorktreeLinks().map((link) => {
+      const progress = this.store.runs.load(link.runId);
+      const sessionId = progress?.steps.find((step) =>
+        progress.run.plan.steps.some((planStep) => planStep.id === step.stepId && planStep.worktreePath === link.worktreePath),
+      )?.sessionId ?? null;
+      return { runId: link.runId, worktreePath: link.worktreePath, workUnitId: link.workUnitId, sessionId };
+    });
+  }
+
+  /**
+   * Connected providers and their dynamically discovered models, for the
+   * providers panel. A provider whose discovery or adapter check fails is
+   * reported as unhealthy rather than omitted.
+   */
+  async providers(): Promise<ProviderView[]> {
+    const agents = this.agents();
+    const providers = [...new Set(agents.map((agent) => agent.provider))];
+    const views: ProviderView[] = [];
+    for (const provider of providers) {
+      const entries = agents.filter((agent) => agent.provider === provider);
+      const drivable = await Promise.all(entries.map(async (agent) => {
+        const adapter = this.#adapters.get(agent.id);
+        if (adapter === undefined) return { agent, drivable: false, reason: 'No adapter is installed for this agent.' };
+        return { agent, drivable: true };
+      }));
+      const healthy = drivable.some((entry) => entry.drivable);
+      views.push({
+        provider,
+        healthy,
+        auth: entries[0]?.capabilities.auth ?? 'none',
+        runtime: entries[0]?.capabilities.runtime ?? 'local',
+        modelCount: entries.length,
+        models: drivable.map(({ agent, drivable: can, reason }) => ({
+          id: agent.model,
+          displayName: agent.displayName,
+          isDefault: agent.id === this.defaultPolicies().implementer,
+          hidden: false,
+          drivable: can,
+          ...(reason === undefined ? {} : { reason }),
+        })),
+        defaults: this.defaultPolicies(),
+      });
+    }
+    return views;
   }
 
   #finish(runId: string, outcome: ExecutionOutcome): void {

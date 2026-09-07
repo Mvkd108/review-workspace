@@ -41,7 +41,8 @@ export type PlanRejection =
   | { code: 'unknown-dependency'; stepId: string; detail: string }
   | { code: 'cyclic-dependency'; stepId: string; detail: string }
   | { code: 'shared-worktree'; stepId: string; detail: string }
-  | { code: 'duplicate-step'; stepId: string; detail: string };
+  | { code: 'duplicate-step'; stepId: string; detail: string }
+  | { code: 'unsupported-capability'; stepId: string; detail: string };
 
 export interface PlanDecision {
   /** False when the plan can never run as written, whatever the operator says. */
@@ -114,6 +115,7 @@ export function evaluatePlan(
 ): PlanDecision {
   const rejections: PlanRejection[] = [];
   const known = new Set(agents.map((agent) => agent.id));
+  const agentById = new Map(agents.map((agent) => [agent.id, agent]));
   const stepIds = new Set<string>();
   const cyclic = findCycles(plan.steps);
   // A worktree may host one writer, so two steps naming the same one is a
@@ -132,6 +134,25 @@ export function evaluatePlan(
         stepId: step.id,
         detail: `No registered agent ${step.targetAgentId}. Register it or choose a substitute; the controller must not pick one silently.`,
       });
+    } else {
+      // Capability declarations must control planning: a step that requires a
+      // capability the target agent cannot prove is structurally rejected,
+      // before dispatch, exactly like an unregistered agent.
+      const agent = agentById.get(step.targetAgentId);
+      if (step.requiresRestartSafe === true && agent?.capabilities.restartSafe !== true) {
+        rejections.push({
+          code: 'unsupported-capability',
+          stepId: step.id,
+          detail: `Step requires restart-safe execution, but agent ${step.targetAgentId} cannot reconcile a dispatch after a host restart (capability restartSafe is not proven). Choose an agent that can, or drop the requirement.`,
+        });
+      }
+      if (step.requiresOperatorQuestions === true && agent?.capabilities.operatorQuestions !== true) {
+        rejections.push({
+          code: 'unsupported-capability',
+          stepId: step.id,
+          detail: `Step requires operator-question continuation, but agent ${step.targetAgentId} cannot surface and continue an operator question in the same session (capability operatorQuestions is not proven). Choose an agent that can, or drop the requirement.`,
+        });
+      }
     }
 
     for (const dependency of step.dependsOn) {

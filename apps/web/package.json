@@ -11,6 +11,8 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@review-workspace/conductor-core": "workspace:*",
+    "@review-workspace/conductor-schema": "workspace:*",
     "@review-workspace/schema": "workspace:*",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
