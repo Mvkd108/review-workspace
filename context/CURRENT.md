@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-09-08
+Last updated: 2026-09-11
 
 ## T3 successor continuation
 
@@ -9,9 +9,35 @@ on `codex/t3-foundation`. The original implementation below is historical and
 remains preserved at `07e3c3f`; its backup is
 `C:\Users\madha\projects\backups\review-workspace-20260907.bundle`.
 The successor has the T3 foundation and an additive product-domain package,
-but its controller/approval/Verify loop is still exercised through integration
-tests rather than exposed in the running application. Do not describe it as a
-shipped cockpit or a completed migration.
+with a durable product store composed into the running server and an HTTP
+surface for the controller/approval/dispatch/Verify loop, but it is still
+exercised through integration tests rather than a shipped cockpit UI. Do not
+describe it as a shipped cockpit or a completed migration.
+
+The September 11 slice composes that durable store into the running server and
+exposes the plan/approval/dispatch flow through a real HTTP surface:
+`packages/product-store/src/http.ts` defines the wire contract (`ProductHttpApi`,
+13 endpoints under `/api/product/*`, all gated by `EnvironmentAuthenticatedAuth`)
+and typed product HTTP errors; `apps/server/src/product/http.ts` implements the
+handlers against the store with the host's orchestration scopes; and
+`apps/server/src/server.ts` wires the product branch into `makeRoutesLayer`
+(requirement-self-contained via `PersistenceLayerLive`, so no leak into the CLI
+command tree). An end-to-end HTTP integration test proves save plan → approve →
+prepare dispatch → duplicate-409 → reconcile over a real ephemeral server. The
+`saveApproval` handler transitions the stored plan through the domain state
+machine (`applyApproval`, new, with tests) so dispatch validates the embedded
+approval. See `sessions/2026-09-11-product-http-surface.md`. Remaining in the
+active plan: the operator UI, then a live vertical slice, then independent
+review.
+
+The September 10 slice adds the **durable product store** as a new package
+`@review-workspace-next/product-store` composed into the T3 host: plans,
+approvals, check definitions, evidence, human acceptances, canonical-path
+worktree leases, and dispatch records all persist in the host's SQLite via the
+store's own migration table (`review_migrations`). Dispatch validates the
+stored approved plan, holds a durable writer lease, pins the exact
+provider/model, and records the dispatch so replay and duplicate-command
+behavior are provable. See `sessions/2026-09-10-durable-host.md` and `NEXT.md`.
 
 The September 8 slice adds actual trusted-check process execution and binds
 results to their approved definition as well as their diff. The integration

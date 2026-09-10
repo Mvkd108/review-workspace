@@ -1,6 +1,6 @@
 # Next steps
 
-## Active plan — September 8, T3 successor
+## Active plan — September 10, T3 successor
 
 Execute new product work in `C:\Users\madha\projects\review-workspace-next`.
 Preserve this repository as the original implementation and context record.
@@ -11,12 +11,25 @@ Preserve this repository as the original implementation and context record.
    isolation. The process runner currently discards output and terminates only
    its direct child; bounded logs and process-tree cancellation remain necessary
    before general build/test commands are exposed to users.
-2. Durable server integration: persist plans, approvals, check definitions,
-   evidence, and human decisions in the T3 host. Dispatch must validate the
-   stored approved plan, acquire a durable canonical worktree lease, and pin
-   the exact provider/model. Prove replay and duplicate-command behavior.
+2. Durable server integration: **implemented 2026-09-10 and 2026-09-11.** The
+   new `@review-workspace-next/product-store` package persists plans, approvals,
+   check definitions, evidence, human acceptances, canonical-path worktree
+   leases, and dispatch records in the T3 host's SQLite (own migration table).
+   Dispatch validates the stored approved plan, acquires a durable writer
+   lease, pins the exact provider/model, and records the dispatch. Replay
+   (fresh store instance over the same database) and duplicate-command
+   behavior (second prepareDispatch refused; engine returns the same sequence
+   for the same commandId) are proven by package tests and server integration
+   tests. The store is composed into the running server, and the durable flow
+   is exposed through a real HTTP surface (`ProductHttpApi`, 13 endpoints under
+   `/api/product/*`, authenticated via `EnvironmentAuthenticatedAuth` and the
+   host orchestration scopes) with an end-to-end HTTP integration test. See
+   `sessions/2026-09-10-durable-host.md` and
+   `sessions/2026-09-11-product-http-surface.md`. Remaining: re-run the live
+   Codex scenarios once the subscription usage window resets.
 3. Operator UI: connect composer, preview, approval/revision, run timeline,
-   Verify, and final acceptance to the real server. Avoid a disconnected demo.
+   Verify, and final acceptance to the real server (the product HTTP surface
+   is ready to consume). Avoid a disconnected demo.
 4. Live vertical slice: exercise that flow using an authenticated provider in
    an isolated worktree, with actual Git checks. Record any unavailable model
    or configuration issue accurately; do not substitute CLI-only evidence.

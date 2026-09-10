@@ -1,5 +1,22 @@
 # Decisions
 
+## 2026-09-10 — The T3 successor's durable product state is a private store package
+
+The successor's product loop needs durable plans, approvals, check
+definitions, evidence, human acceptances, worktree leases, and dispatch
+records, persisted "in the T3 host" without editing T3's schema or
+decider/projectors. The chosen shape is a new `@review-workspace-next/
+product-store` package that composes over the host's `SqlClient.SqlClient` and
+runs its own additive migrations in a private `review_migrations` table, so it
+never collides with T3's `effect_sql_migrations`. The only host change is a
+`devDependency` edge from `apps/server`. Canonical-path worktree leases are
+enforced by a unique partial index (one active writer per canonical path even
+across processes), and dispatch is recorded (run/step primary key) so a second
+command for the same step is refused and a restart surfaces in-flight steps
+without resending them. A model-based controller must still produce the same
+`StructuredPlan`; the durable gate validates the stored approved plan at
+dispatch time, so approval is authoritative and immutable.
+
 ## 2026-09-06 — Durable session identity, and capabilities are only what is proven
 
 The OpenCode and Claude adapters previously returned a random local handle from
