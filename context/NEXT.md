@@ -22,32 +22,40 @@ Checkpoint 2 (automatic approved pipeline execution) is **complete**
 (commit `14f08f447`): durable scheduler + daemon, one-approval fan-out,
 dependency ordering, restart safety, cancellation, no auto-acceptance.
 
+Checkpoint 3 (versioned frameworks and role routing) is **complete**
+(commit `5c367f7ee`): durable versioned definitions (migration 6), role
+selectors (exact/capability), plan building against the live catalogue,
+missing-model stops at preview, no silent substitution.
+
+Checkpoint 4 (questions, permissions, correction loop) is **complete at the
+backend** (commit `c6497daaf`): multi-question preservation + per-question
+answers, linked correction runs on the same worktree, finding unblocking,
+evidence staleness after correction.
+
+Checkpoint 8 (packaging) is **documented** (commit `e99e8f0d8`):
+`docs/internals/review-workspace-local-beta.md` plus live loopback/401/timing
+checks.
+
 Remaining checkpoints, in order:
 
 1. **Real-provider vertical slice (BLOCKED, retry at 21:10).** Re-run the full
    product path with the authenticated Claude account (or Codex once the
    upstream `thread/start` schema mismatch is resolved upstream). Record the
    exact provider/model; do not substitute silently.
-2. **Versioned frameworks and model-neutral routing.** Durable immutable
-   framework versions, role selectors, alias resolution, capability selectors,
-   export/import without credentials, policy narrowing only.
-3. **Questions, permissions, correction loop.** Native question ids preserved
-   and mapped per callback; permission display and denial permanence;
-   correction runs; evidence staleness after correction; integration tests.
-4. **Original review workspace integration.** Project rail, worktrees,
+2. **Original review workspace integration.** Project rail, worktrees,
    summary/files/diff/checks/activity, per-file reviewed state, current vs
    stale evidence, conflict and merge readiness, archive surface, pagination.
-5. **Launch-quality custom UI.** Distinct Review Workspace interface, all
+3. **Launch-quality custom UI.** Distinct Review Workspace interface, all
    surfaces, empty/loading/offline/reconnect/blocked/stale/failed/cancelled/
    verified/accepted states, keyboard navigation, a11y audit, browser workflow
    tests, ~900px minimum.
-6. **Multi-provider beta scenarios.** Two projects, three backends where
+4. **Multi-provider beta scenarios.** Two projects, three backends where
    available, two frameworks, coordinator-selected and named models, fan-out,
    reviewer, correction, denial, cancellation, restart, failed check, false
    completion claim.
-7. **Security, performance, packaging.** Loopback-only, credential hygiene,
-   bounded diff rendering, shell timing targets, startup/shutdown/restart and
-   recovery instructions, license/attribution, release checklist.
+5. **Remaining security/performance/package items.** Bounded diff rendering
+   verification, warm-workspace timing at ~20 work units, exported-framework
+   credential check, release-checklist execution.
 
 ## Historical pre-T3 roadmap
 

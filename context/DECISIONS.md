@@ -1,5 +1,42 @@
 # Decisions
 
+## 2026-09-12 — Frameworks are versioned, immutable definitions; routing stops at unresolved models
+
+`FrameworkDefinition` pins exact or capability-based model selectors for the
+planner, prompter, implementers, and reviewer roles plus stages, dependencies,
+concurrency, worktree strategy, permissions, approval gates, trusted checks,
+question routing, retry/timeout, correction routing, and fallback. Frameworks
+persist keyed by `(framework_id, version)`; a re-write of an existing version
+is refused, so editing always creates a new version and old runs stay
+reproducible. `buildFrameworkPlan` resolves every selector against the live
+catalogue; a missing, ambiguous, or unavailable model stops at plan preview
+with an explicit substitution choice — never a silent substitution.
+Single-shared frameworks route every writer to one shared worktree; isolated
+frameworks give each writer its own. Framework definitions carry no
+credentials or session tokens by construction, so export/import cannot leak
+them.
+
+## 2026-09-12 — Multi-question requests keep every native id; answers map per question
+
+A provider `user-input.requested` request can contain several questions, each
+with its own id, and the native answer is a `Record<questionId, answer>`. The
+normalized question event now carries the full question list (ids, prompts,
+options); the answer endpoint accepts one answer per question id and the T3
+harness maps them back to the native record. The original task is never resent
+to answer a question, and the provider session and conversation context are
+kept.
+
+## 2026-09-12 — Correction runs are linked draft plans on the same worktree
+
+`POST .../runs/:planId/:stepId/correction` creates a new draft plan whose step
+reuses the exact registered worktree of the source run and records
+`parentRunId`/`parentStepId`; it marks the addressed findings via
+`markFindingsCorrected`, so an addressed blocking finding stops blocking
+acceptance. The correction plan still requires human approval. After the
+correction run changes the worktree, prior Git/check evidence is stale and must
+be regenerated; a reviewer's "looks good" text never clears evidence or
+accepts the result.
+
 ## 2026-09-12 — One approval launches the whole approved pipeline, durably
 
 An approved multi-step plan is one pipeline, not a set of per-step Starts. The

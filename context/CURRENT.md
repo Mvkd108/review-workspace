@@ -19,8 +19,7 @@ migration.
 The September 12 session progressed Checkpoints 1 and 2:
 
 - **Checkpoint 1 (real-provider vertical slice) is BLOCKED by external
-  provider availability, with the product path proven up to the provider.**
-  The live server (loopback 4317, temp home) was exercised through the real
+  provider availability, with the product path proven up to the provider.**  The live server (loopback 4317, temp home) was exercised through the real
   authenticated product HTTP surface with a real bearer session. The live
   catalogue shows two ready providers: **Codex** (`service_tier=fast` launch-arg
   workaround, 5 models available) and **Claude** (10 models available). Codex
@@ -48,6 +47,35 @@ The September 12 session progressed Checkpoints 1 and 2:
   tests + a full HTTP integration test prove fan-out, dependency waiting,
   failed-dependency blocking, restart safety, cancellation, and one-approval
   launch.
+- **Checkpoint 3 (versioned frameworks) is complete.** `FrameworkDefinition`
+  (product-domain) pins exact or capability-based model selectors for planner,
+  prompter, implementers, reviewer plus stages, worktree strategy, permissions,
+  approval gates, trusted checks, question routing, retry/timeout, correction
+  routing, and fallback. `buildFrameworkPlan` turns a framework into an
+  approval-gated draft plan against the live catalogue; missing/unavailable
+  models stop at plan preview (no silent substitution); single-shared
+  frameworks route every writer to one worktree. Durable store migration 6
+  (`review_frameworks` keyed by framework_id+version; re-writing a version is
+  refused). HTTP: `POST/GET /api/product/frameworks`,
+  `GET /api/product/frameworks/:id`. Definitions carry no credentials by
+  construction (commit `5c367f7ee`).
+- **Checkpoint 4 (questions + correction loop) is complete at the backend.**
+  Multi-question provider requests now preserve every native question id and
+  options in the normalized question event; answers return per question id to
+  the native callback (no more single generic answer; the original task is
+  never resent). `POST .../runs/:planId/:stepId/correction` creates an
+  explicitly linked draft correction plan reusing the exact registered
+  worktree (`parentRunId`/`parentStepId`) and links the addressed findings, so
+  a corrected blocking finding no longer blocks acceptance; after the
+  correction run changes the worktree, prior Git/check evidence is stale and
+  must be regenerated; reviewer text never clears evidence or accepts (commit
+  `c6497daaf`).
+- **Checkpoint 8 packaging doc is written.** `docs/internals/
+  review-workspace-local-beta.md` covers prerequisites, provider auth
+  diagnostics, data-directory behaviour, migrations, startup/shutdown/restart/
+  recovery, known limitations, MIT attribution, and a release checklist. Live
+  checks recorded: loopback-only bind (127.0.0.1), unauthenticated product API
+  refused (401), shell response ~18 ms (commit `e99e8f0d8`).
 
 The September 12 **independent audit** (Checkpoint 0) independently verified
 the claimed implementation and ran the existing focused tests before any
