@@ -30,7 +30,7 @@ commit `5274bff49`). The `/workspace` route had no auth redirect; now guarded
 
 ## 2. Commits created
 
-Implementation (`review-workspace-next`, branch `codex/t3-foundation`, 9 new
+Implementation (`review-workspace-next`, branch `codex/t3-foundation`, 10 new
 commits, history not rewritten):
 
 - `79a76df55` audit fixes (evidence ordering, lease race, plan immutability)
@@ -42,6 +42,7 @@ commits, history not rewritten):
 - `b908ae380` /workspace auth guard + per-question UI
 - `4bcf0e02e` live pipeline panel (resume/cancel) replacing per-step starts
 - `559a436ce` authenticated project listing + project-first selector
+- `d2fadba08` run-history listing for an approved plan
 
 Context (`review-workspace`, branch `codex/t3-continuation-context`, 5 new
 commits): `a516c19` audit record, `309857b` checkpoint-1/2 record, `008c1e5`
@@ -151,15 +152,18 @@ are blocked by the same external limits as Checkpoint 1.
 ## 11. Security and performance results (Checkpoint 8, partial)
 
 Verified live against the running server: loopback-only bind (`127.0.0.1`),
-unauthenticated product API refused (401), shell response ~18 ms (target < 2 s).
-No credentials are stored by the product; provider credentials remain in
-provider-owned stores; normalized events and framework definitions carry no
-secrets by construction; every product endpoint is gated by
-`EnvironmentAuthenticatedAuth` with read/operate scopes; trusted-check process
-execution bounds output, kills the process tree on timeout, and refuses
-directories outside the registered worktree. Remaining: warm-workspace timing
-at ~20 work units, diff-row-bounds verification, exported-framework credential
-scan, and execution of the release checklist.
+unauthenticated product API refused (401), shell response ~18 ms (target < 2 s),
+the authenticated project list reflects the registered project, the plan
+run-history endpoint serves the dispatched steps, and a saved framework
+exports JSON with no credential-like fields (scanned for token/credential/
+secret/password/api_key/authorization). No credentials are stored by the
+product; provider credentials remain in provider-owned stores; normalized
+events and framework definitions carry no secrets by construction; every
+product endpoint is gated by `EnvironmentAuthenticatedAuth` with
+read/operate scopes; trusted-check process execution bounds output, kills the
+process tree on timeout, and refuses directories outside the registered
+worktree. Remaining: warm-workspace timing at ~20 work units, diff-row-bounds
+verification, and execution of the release checklist.
 
 ## 12. Packaging/startup instructions
 
