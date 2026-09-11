@@ -76,6 +76,11 @@ The September 12 session progressed Checkpoints 1 and 2:
   recovery, known limitations, MIT attribution, and a release checklist. Live
   checks recorded: loopback-only bind (127.0.0.1), unauthenticated product API
   refused (401), shell response ~18 ms (commit `e99e8f0d8`).
+- **UI and project-first additions (evening).** `/workspace` guards on auth
+  (`b908ae380`), surfaces every native question, shows a live pipeline panel
+  with resume/cancel in place of per-step start buttons (`4bcf0e02e`), and now
+  lists authenticated projects and selects the project from the live catalogue
+  (`559a436ce`). Web 4214/4214, server 11/11.
 
 The September 12 **independent audit** (Checkpoint 0) independently verified
 the claimed implementation and ran the existing focused tests before any
