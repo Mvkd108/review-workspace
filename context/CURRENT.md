@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-09-11
+Last updated: 2026-09-12
 
 ## T3 successor continuation
 
@@ -8,11 +8,34 @@ New product development now targets `C:\Users\madha\projects\review-workspace-ne
 on `codex/t3-foundation`. The original implementation below is historical and
 remains preserved at `07e3c3f`; its backup is
 `C:\Users\madha\projects\backups\review-workspace-20260907.bundle`.
-The successor has the T3 foundation and an additive product-domain package,
-with a durable product store composed into the running server and an HTTP
-surface for the controller/approval/dispatch/Verify loop, but it is still
-exercised through integration tests rather than a shipped cockpit UI. Do not
-describe it as a shipped cockpit or a completed migration.
+The successor has the T3 foundation, the provider-neutral harness boundary,
+durable product storage, production dispatch, a model-driven coordinator, a
+background event consumer, a verification service, and a custom `/workspace`
+interface — but the live-provider proof is still blocked by the operator's
+`~/.codex/config.toml` and the UI is a functional prototype. Do not describe
+it as a shipped cockpit or a completed migration.
+
+The September 11/12 slice adds the **model-driven coordinator, background run
+processing, verification with acceptance gates, and a custom Review Workspace
+interface**. The deterministic parser is no longer the production coordinator:
+`Coordinator` (product-store) runs through the harness with the exact
+user-selected provider/model, produces a versioned structured proposal parsed
+deterministically (self-approval, raw-command, and prompt-injection attempts
+rejected), and converts it into an approval-gated draft plan with the durable
+conversation stored separately from the immutable approved plan.
+`RunEventConsumer` advances runs from the harness event stream without UI
+refreshes (idempotent, restart-resuming, lease-releasing on every terminal
+path). The host `Verification` service records git evidence, diff fingerprints,
+conflicts, and trusted-check results (safe process handling), and gates human
+acceptance on terminal completion, current evidence, passed required checks,
+and no unresolved conflicts or blocking findings. A `/workspace` route in
+`apps/web` provides Command, Plan, Run, and Verify surfaces. Deterministic
+integration tests prove the full stack over the real engine, SQLite, a real Git
+worktree, the harness boundary, and authenticated HTTP with a scripted
+provider. The live-provider criterion remains blocked by the machine's
+`~/.codex/config.toml`. See
+`sessions/2026-09-11-coordinator-workspace.md`. Remaining in the active plan:
+independent review, then a live vertical slice, then multi-provider work.
 
 The September 11 (second) slice adds the **provider-neutral harness boundary**
 and **production dispatch execution**. Two new packages — `@review-workspace-next/

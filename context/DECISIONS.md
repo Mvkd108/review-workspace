@@ -1,5 +1,52 @@
 # Decisions
 
+## 2026-09-11/12 — The coordinator is model-driven but model output is untrusted
+
+The deterministic text parser is no longer the production coordinator. The
+coordinator runs through the provider-neutral harness with the exact
+user-selected provider/model (validated against the live catalogue; never
+silently substituted; unavailable models produce an explicit error explaining
+the operator action). Model output is parsed deterministically into a versioned
+structured proposal (`CoordinatorProposal`, schemaVersion 1): unknown
+envelope/proposal keys are rejected, self-approval and raw-command attempts
+are rejected or neutralized, and repository context is presented as untrusted
+data that never outranks the system preamble. `proposalToStructuredPlan`
+resolves every step's exact provider/model against the server catalogue into an
+approval-gated draft plan; the existing product-domain validation remains
+authoritative. The durable conversation (messages + planning state) is stored
+separately from the approved immutable plan snapshot.
+
+## 2026-09-11/12 — Normal operation advances runs from the harness event stream, not the UI
+
+`RunEventConsumer` is the server-owned background consumer: it catches up
+in-flight runs after a restart, subscribes to the harness event stream per
+active run, persists normalized events idempotently (event id primary key),
+advances the run state machine durably, and releases leases on every terminal
+outcome. It never resends a completed operation and recovers from temporary
+stream failure by re-subscribing. The pull-based `refreshRun`/`reconcile`
+surface remains as the restart fallback.
+
+## 2026-09-11/12 — Verification is server-owned and gates acceptance
+
+The `Verification` service inspects the exact registered worktree, records
+current HEAD, a deterministic diff fingerprint, changed files, conflicts, and
+trusted-check results by server-owned definition id. Trusted-process handling
+bounds output, kills the complete process tree on timeout (taskkill on Windows,
+process group on POSIX), refuses traversal outside the registered worktree, and
+never reinterprets a failing or timed-out check as passing. Human acceptance is
+allowed only when the run is terminal and technically complete, evidence still
+matches the current Git state, required trusted checks passed, and no
+unresolved conflict or blocking review finding exists; technical completion
+never creates acceptance, and rejection with a note is always an operator
+statement.
+
+## 2026-09-11/12 — The custom workspace is a distinct product interface, not a chat clone
+
+A dedicated `/workspace` route in `apps/web` provides Command, Plan, Run, and
+Verify surfaces built on the authenticated product HTTP endpoints, using the
+app's design tokens and a dense, calm layout. It does not reuse the T3
+conversation sidebar as its information architecture.
+
 ## 2026-09-11 — The product depends on a provider-neutral harness contract, and T3 is one implementation
 
 The successor's product controller, planning rules, verification logic,

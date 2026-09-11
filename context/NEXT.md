@@ -39,13 +39,26 @@ Preserve this repository as the original implementation and context record.
    boundary, and HTTP with a scripted provider. Remaining: re-run the live
    Codex scenario through this exact product dispatch path once the
    subscription usage window resets and the operator's config is fixed.
-4. Operator UI: connect composer, preview, approval/revision, run timeline,
-   Verify, and final acceptance to the real server (the product HTTP surface
-   is ready to consume). Avoid a disconnected demo.
-5. Live vertical slice: exercise that flow using an authenticated provider in
-   an isolated worktree, with actual Git checks. Record any unavailable model
-   or configuration issue accurately; do not substitute CLI-only evidence.
-6. Independent review, then multi-provider planning/review/correction and the
+4. Coordinator, background events, verification, and workspace:
+   **implemented 2026-09-11/12.** The deterministic parser is no longer the
+   production coordinator: `Coordinator` runs through the harness with the
+   exact user-selected provider/model, produces a versioned structured
+   proposal parsed deterministically (injection/self-approval/raw-command
+   attempts rejected), and converts it into an approval-gated draft plan.
+   `RunEventConsumer` advances runs from the harness stream without UI
+   refreshes. The `Verification` service records git evidence and trusted-check
+   results and gates human acceptance. A `/workspace` interface in `apps/web`
+   provides Command, Plan, Run, and Verify surfaces. Deterministic integration
+   tests prove the full stack. Remaining: a live-provider vertical slice
+   through the product path once the operator config is fixed, and independent
+   review.
+5. Operator UI: the custom `/workspace` surface is a functional prototype
+   (Command, Plan, Run, Verify). Polish, the provider settings surface, and
+   deeper offline/recovery states remain.
+6. Live vertical slice: exercise the full flow using an authenticated provider
+   in an isolated worktree, with actual Git checks. Record any unavailable
+   model or configuration issue accurately; do not substitute CLI-only evidence.
+7. Independent review, then multi-provider planning/review/correction and the
    existing beta scenario gate. Keep upstream Windows failures distinct from
    product regressions and keep differentiated commits local until authorized.
 
