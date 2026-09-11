@@ -21,19 +21,31 @@ Preserve this repository as the original implementation and context record.
    behavior (second prepareDispatch refused; engine returns the same sequence
    for the same commandId) are proven by package tests and server integration
    tests. The store is composed into the running server, and the durable flow
-   is exposed through a real HTTP surface (`ProductHttpApi`, 13 endpoints under
+   is exposed through a real HTTP surface (`ProductHttpApi`, endpoints under
    `/api/product/*`, authenticated via `EnvironmentAuthenticatedAuth` and the
    host orchestration scopes) with an end-to-end HTTP integration test. See
-   `sessions/2026-09-10-durable-host.md` and
-   `sessions/2026-09-11-product-http-surface.md`. Remaining: re-run the live
-   Codex scenarios once the subscription usage window resets.
-3. Operator UI: connect composer, preview, approval/revision, run timeline,
+   `sessions/2026-09-10-durable-host.md`,
+   `sessions/2026-09-11-product-http-surface.md`, and
+   `sessions/2026-09-11-harness-dispatch.md`.
+3. Harness boundary and production dispatch: **implemented 2026-09-11 (second
+   slice).** The product now depends on the provider-neutral harness contract
+   (`@review-workspace-next/harness`) with a T3 implementation
+   (`@review-workspace-next/harness-t3`); `product-domain` has no T3 imports.
+   `ProductRun` connects an approved stored plan to a real T3 provider turn
+   through the harness: server-derived validation, durable intent, session
+   identity persistence, normalized events, ten run states, atomic approvals,
+   and restart reconciliation that never resends. An integration test proves
+   the full path over the real engine, SQLite, a real Git worktree, the harness
+   boundary, and HTTP with a scripted provider. Remaining: re-run the live
+   Codex scenario through this exact product dispatch path once the
+   subscription usage window resets and the operator's config is fixed.
+4. Operator UI: connect composer, preview, approval/revision, run timeline,
    Verify, and final acceptance to the real server (the product HTTP surface
    is ready to consume). Avoid a disconnected demo.
-4. Live vertical slice: exercise that flow using an authenticated provider in
+5. Live vertical slice: exercise that flow using an authenticated provider in
    an isolated worktree, with actual Git checks. Record any unavailable model
    or configuration issue accurately; do not substitute CLI-only evidence.
-5. Independent review, then multi-provider planning/review/correction and the
+6. Independent review, then multi-provider planning/review/correction and the
    existing beta scenario gate. Keep upstream Windows failures distinct from
    product regressions and keep differentiated commits local until authorized.
 

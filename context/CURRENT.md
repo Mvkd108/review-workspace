@@ -14,6 +14,26 @@ surface for the controller/approval/dispatch/Verify loop, but it is still
 exercised through integration tests rather than a shipped cockpit UI. Do not
 describe it as a shipped cockpit or a completed migration.
 
+The September 11 (second) slice adds the **provider-neutral harness boundary**
+and **production dispatch execution**. Two new packages — `@review-workspace-next/
+harness` (the provider-neutral contract, zero T3 imports) and
+`@review-workspace-next/harness-t3` (the T3 implementation translating T3
+services/contracts onto the contract) — make the product depend on a harness
+contract instead of T3 orchestration types; `product-domain` imports its
+catalogue from the harness and still has no T3 imports. `ProductRun` is the
+production execution service: validated stored approved plan → server-derived
+catalogue/dependency checks → durable writer lease → durable dispatch intent →
+harness session → exact approved message with a stable operation id →
+normalized events → ten-state run machine → terminal outcome and lease release,
+with atomic approval writes and restart-window reconciliation that never
+resends a delivered turn. The authenticated HTTP surface gains run endpoints,
+and an integration test runs the full path over T3's real engine, SQLite, a
+real Git worktree, the harness boundary, and HTTP with a scripted provider,
+proving exactly one provider turn. The live-provider criterion remains blocked
+by the machine's `~/.codex/config.toml`. See
+`sessions/2026-09-11-harness-dispatch.md`. Remaining in the active plan: the
+operator UI, then a live vertical slice, then independent review.
+
 The September 11 slice composes that durable store into the running server and
 exposes the plan/approval/dispatch flow through a real HTTP surface:
 `packages/product-store/src/http.ts` defines the wire contract (`ProductHttpApi`,

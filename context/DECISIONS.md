@@ -1,5 +1,40 @@
 # Decisions
 
+## 2026-09-11 — The product depends on a provider-neutral harness contract, and T3 is one implementation
+
+The successor's product controller, planning rules, verification logic,
+storage, and future UI must not know how T3 internally represents commands,
+threads, events, or providers. The chosen shape is two additive packages:
+`@review-workspace-next/harness` defines the provider-neutral contract
+(provider/model/session/normalized-event types and the `Harness` service:
+discovery, session create/inspect, message send with a durable operation id,
+normalized event streaming, question/permission answers, cancellation,
+delivery/terminal inspection, worktree creation) with zero T3 imports, and
+`@review-workspace-next/harness-t3` is the T3 implementation that translates
+T3 services/contracts onto the contract via a minimal T3-typed `T3Runtime`
+seam wired in the host (`apps/server/src/product/t3Runtime.ts`). Provider
+model ids are provider truth and survive translation; aliases stay product
+data; raw payloads and secrets never enter a normalized event. Operations T3
+cannot support are declared unavailable in `capabilities`, never simulated.
+`product-domain` imports its catalogue types from the harness contract and
+keeps zero T3 imports.
+
+## 2026-09-11 — Production dispatch executes through the harness, not T3 types
+
+The previous `ProductDispatch.prepareDispatch` validated and pinned the
+dispatch but never contacted T3. The new `ProductRun` service is the
+production execution path: approved stored plan → server-derived validation
+against the harness catalogue → dependency readiness → durable writer lease →
+durable dispatch intent → harness session create/resume → exact approved
+message with a stable operation identity → normalized events and a ten-state
+run machine → terminal outcome and lease release only on proven terminal state.
+Approvals persist the plan transition and approval record in one transaction
+(`saveApprovalAtomic`) and are fingerprint-bound to the exact reviewed plan
+(order-insensitive `computePlanFingerprint`). Restart reconciliation inspects
+the same harness session, never resends a delivered turn, allows exactly one
+send when delivery is proven absent, and marks a run `needs-recovery-decision`
+when delivery cannot be proven.
+
 ## 2026-09-10 — The T3 successor's durable product state is a private store package
 
 The successor's product loop needs durable plans, approvals, check
