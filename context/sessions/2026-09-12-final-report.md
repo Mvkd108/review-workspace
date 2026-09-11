@@ -30,7 +30,7 @@ commit `5274bff49`). The `/workspace` route had no auth redirect; now guarded
 
 ## 2. Commits created
 
-Implementation (`review-workspace-next`, branch `codex/t3-foundation`, 7 new
+Implementation (`review-workspace-next`, branch `codex/t3-foundation`, 9 new
 commits, history not rewritten):
 
 - `79a76df55` audit fixes (evidence ordering, lease race, plan immutability)
@@ -40,10 +40,13 @@ commits, history not rewritten):
 - `e99e8f0d8` local-beta packaging document
 - `5c367f7ee` versioned frameworks + role routing
 - `b908ae380` /workspace auth guard + per-question UI
+- `4bcf0e02e` live pipeline panel (resume/cancel) replacing per-step starts
+- `559a436ce` authenticated project listing + project-first selector
 
-Context (`review-workspace`, branch `codex/t3-continuation-context`, 3 new
+Context (`review-workspace`, branch `codex/t3-continuation-context`, 5 new
 commits): `a516c19` audit record, `309857b` checkpoint-1/2 record, `008c1e5`
-frameworks/questions/packaging record, plus per-slice session notes.
+frameworks/questions/packaging record, `3f39f4c` final report, `9da2f21`
+evening UI additions, plus per-slice session notes.
 
 ## 3. Real-provider proof and exact model — BLOCKED (external)
 
@@ -118,15 +121,19 @@ are **not yet integrated** into `/workspace`; this remains (NEXT.md items).
 
 ## 8. UI surfaces completed (Checkpoint 6, partial)
 
-`/workspace` provides Command (coordinator conversation + model selector +
-project), Plan (approve with durable fingerprint), Run (run state, question/
-permission answers, cancel, per-question display), Verify (evidence, checks,
-gate, accept/reject). This slice added the auth redirect guard and per-question
-rendering. Empty/loading/offline/blocked/stale/failed/cancelled/verified/
-accepted states, keyboard navigation, a11y audit, narrow-desktop behaviour, and
-browser workflow tests remain (NEXT.md). No browser automation was available in
-this environment, so visual verification was not performed; jsdom UI tests
-(4211, including WorkspacePage) pass.
+`/workspace` provides Command (coordinator conversation + live model selector +
+live project selector), Plan (approve with durable fingerprint), Run (run
+state, question/permission answers, cancel, per-question display), Verify
+(evidence, checks, gate, accept/reject). The Plan surface now shows a live
+pipeline panel (per-step status, worktree, error detail) with Resume/Cancel
+pipeline actions; the per-step manual Start buttons are gone because approval
+launches the whole pipeline. This slice added the auth redirect guard,
+per-question rendering, the pipeline panel, and project-first selection.
+Empty/loading/offline/blocked/stale/failed/cancelled/verified/accepted states,
+keyboard navigation, a11y audit, narrow-desktop behaviour, and browser workflow
+tests remain (NEXT.md). No browser automation was available in this
+environment, so visual verification was not performed; jsdom UI tests
+(4214, including WorkspacePage) pass.
 
 ## 9. Browser and accessibility results
 
