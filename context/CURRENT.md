@@ -15,6 +15,22 @@ interface — but the live-provider proof is still blocked by the operator's
 `~/.codex/config.toml` and the UI is a functional prototype. Do not describe
 it as a shipped cockpit or a completed migration.
 
+The September 12 **independent audit** (Checkpoint 0) independently verified
+the claimed implementation and ran the existing focused tests before any
+extension. All audit claims passed; three material defects in the durable
+product store were confirmed and fixed in commit `79a76df55`: (1) latest
+evidence could resolve to a stale capture when `captured_at` tied
+(`loadEvidenceByRun` now orders by insertion `rowid`, fixing a reproduced
+acceptance-gate failure on legitimate re-verify); (2) the writer-lease
+pre-check/insert race surfaced a generic store error instead of the typed
+`writer-held` (unique-violation retry added); (3) `savePlan` could overwrite
+an approved plan at rest (now refused; a stale-approval test now simulates a
+mismatched approval fingerprint). The Codex config problem (`service_tier =
+"default"`) is confirmed still present; T3's `T3CODE_CODEX_LAUNCH_ARGS` / codex
+`launchArgs` allow the `-c service_tier="fast"` override per launch without
+touching the operator's config. Claude Code 2.1.263 and opencode 1.18.29 are
+installed alternatives. See `sessions/2026-09-12-independent-audit.md`.
+
 The September 11/12 slice adds the **model-driven coordinator, background run
 processing, verification with acceptance gates, and a custom Review Workspace
 interface**. The deterministic parser is no longer the production coordinator:

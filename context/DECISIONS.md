@@ -1,5 +1,27 @@
 # Decisions
 
+## 2026-09-12 — Latest evidence follows insertion order; approved plans are immutable at rest; lease races are typed
+
+Three durable store rules from the independent audit (commit `79a76df55`):
+
+- **Evidence ordering.** `loadEvidenceByRun` orders by `captured_at ASC,
+  rowid ASC`, never by `evidence_id`. Captured-at is client-supplied and can
+  tie (re-verify after a fix), and the fingerprint slice in the evidence id is
+  not a recency signal. Insertion `rowid` is the reliable "latest capture"
+  semantic; `latestEvidence` and `appendReviewFinding` depend on it.
+- **Approved plans are immutable at rest.** The store-level `savePlan` refuses
+  to replace an approved plan with different content (idempotent re-save of
+  the identical plan stays allowed). This closes the storage-level overwrite
+  that the execution gate's fingerprint check only caught late. The domain
+  `revise`/`reject` immutability and the `stale-approval` dispatch gate remain
+  authoritative; the store guard is defense in depth.
+- **Writer-lease races return the typed result.** `acquireWriter`/
+  `acquireReader` pre-check then insert, and the unique partial index is the
+  cross-process backstop. A concurrent loser past the pre-check now catches
+  the unique-violation `SqlError` and retries the pre-check once, so it
+  returns the typed `writer-held` result (or succeeds if the winner already
+  released) instead of surfacing a generic store error.
+
 ## 2026-09-11/12 — The coordinator is model-driven but model output is untrusted
 
 The deterministic text parser is no longer the production coordinator. The

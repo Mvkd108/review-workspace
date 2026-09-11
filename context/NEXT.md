@@ -1,66 +1,49 @@
 # Next steps
 
-## Active plan — September 10, T3 successor
+## Active plan — September 12, T3 successor completion phase
 
 Execute new product work in `C:\Users\madha\projects\review-workspace-next`.
 Preserve this repository as the original implementation and context record.
 
-1. Verification foundation: definition-bound check results and actual process
-   execution are implemented. Keep regression coverage for changed definitions,
-   wrong check identity, nonzero exit, launch failure, timeout, and environment
-   isolation. The process runner currently discards output and terminates only
-   its direct child; bounded logs and process-tree cancellation remain necessary
-   before general build/test commands are exposed to users.
-2. Durable server integration: **implemented 2026-09-10 and 2026-09-11.** The
-   new `@review-workspace-next/product-store` package persists plans, approvals,
-   check definitions, evidence, human acceptances, canonical-path worktree
-   leases, and dispatch records in the T3 host's SQLite (own migration table).
-   Dispatch validates the stored approved plan, acquires a durable writer
-   lease, pins the exact provider/model, and records the dispatch. Replay
-   (fresh store instance over the same database) and duplicate-command
-   behavior (second prepareDispatch refused; engine returns the same sequence
-   for the same commandId) are proven by package tests and server integration
-   tests. The store is composed into the running server, and the durable flow
-   is exposed through a real HTTP surface (`ProductHttpApi`, endpoints under
-   `/api/product/*`, authenticated via `EnvironmentAuthenticatedAuth` and the
-   host orchestration scopes) with an end-to-end HTTP integration test. See
-   `sessions/2026-09-10-durable-host.md`,
-   `sessions/2026-09-11-product-http-surface.md`, and
-   `sessions/2026-09-11-harness-dispatch.md`.
-3. Harness boundary and production dispatch: **implemented 2026-09-11 (second
-   slice).** The product now depends on the provider-neutral harness contract
-   (`@review-workspace-next/harness`) with a T3 implementation
-   (`@review-workspace-next/harness-t3`); `product-domain` has no T3 imports.
-   `ProductRun` connects an approved stored plan to a real T3 provider turn
-   through the harness: server-derived validation, durable intent, session
-   identity persistence, normalized events, ten run states, atomic approvals,
-   and restart reconciliation that never resends. An integration test proves
-   the full path over the real engine, SQLite, a real Git worktree, the harness
-   boundary, and HTTP with a scripted provider. Remaining: re-run the live
-   Codex scenario through this exact product dispatch path once the
-   subscription usage window resets and the operator's config is fixed.
-4. Coordinator, background events, verification, and workspace:
-   **implemented 2026-09-11/12.** The deterministic parser is no longer the
-   production coordinator: `Coordinator` runs through the harness with the
-   exact user-selected provider/model, produces a versioned structured
-   proposal parsed deterministically (injection/self-approval/raw-command
-   attempts rejected), and converts it into an approval-gated draft plan.
-   `RunEventConsumer` advances runs from the harness stream without UI
-   refreshes. The `Verification` service records git evidence and trusted-check
-   results and gates human acceptance. A `/workspace` interface in `apps/web`
-   provides Command, Plan, Run, and Verify surfaces. Deterministic integration
-   tests prove the full stack. Remaining: a live-provider vertical slice
-   through the product path once the operator config is fixed, and independent
-   review.
-5. Operator UI: the custom `/workspace` surface is a functional prototype
-   (Command, Plan, Run, Verify). Polish, the provider settings surface, and
-   deeper offline/recovery states remain.
-6. Live vertical slice: exercise the full flow using an authenticated provider
-   in an isolated worktree, with actual Git checks. Record any unavailable
-   model or configuration issue accurately; do not substitute CLI-only evidence.
-7. Independent review, then multi-provider planning/review/correction and the
-   existing beta scenario gate. Keep upstream Windows failures distinct from
-   product regressions and keep differentiated commits local until authorized.
+Checkpoint 0 (independent audit) is **complete**: claims verified, three store
+defects fixed (evidence ordering, lease race typing, approved-plan immutability
+at rest) with regression tests, focused suites re-run. See
+`sessions/2026-09-12-independent-audit.md` and commit `79a76df55`.
+
+Remaining checkpoints, in order:
+
+1. **Real-provider vertical slice.** Re-check the Codex config problem
+   (confirmed still present). Do not modify the operator's `~/.codex/config.toml`.
+   Work around it with T3's per-launch codex `launchArgs` /
+   `T3CODE_CODEX_LAUNCH_ARGS` (`-c service_tier="fast"`) or, if unavailable,
+   select an already-authenticated provider (Claude Code 2.1.263, opencode
+   1.18.29) from the live catalogue. Record the exact provider/model. Full
+   product path: worktree, coordinator plan, fingerprint approval, dispatch,
+   background events, Git evidence, stored trusted check, human acceptance.
+2. **Automatic approved pipeline execution.** Durable scheduler: dependency
+   ordering, independent concurrency, per-writer worktrees, one lease per
+   canonical worktree, no duplicate dispatch after restart, stop on failed
+   dependency, cancellation without rollback claims, no auto-acceptance.
+3. **Versioned frameworks and model-neutral routing.** Durable immutable
+   framework versions, role selectors, alias resolution, capability selectors,
+   export/import without credentials, policy narrowing only.
+4. **Questions, permissions, correction loop.** Native question ids preserved
+   and mapped per callback; permission display and denial permanence;
+   correction runs; evidence staleness after correction; integration tests.
+5. **Original review workspace integration.** Project rail, worktrees,
+   summary/files/diff/checks/activity, per-file reviewed state, current vs
+   stale evidence, conflict and merge readiness, archive surface, pagination.
+6. **Launch-quality custom UI.** Distinct Review Workspace interface, all
+   surfaces, empty/loading/offline/reconnect/blocked/stale/failed/cancelled/
+   verified/accepted states, keyboard navigation, a11y audit, browser workflow
+   tests, ~900px minimum.
+7. **Multi-provider beta scenarios.** Two projects, three backends where
+   available, two frameworks, coordinator-selected and named models, fan-out,
+   reviewer, correction, denial, cancellation, restart, failed check, false
+   completion claim.
+8. **Security, performance, packaging.** Loopback-only, credential hygiene,
+   bounded diff rendering, shell timing targets, startup/shutdown/restart and
+   recovery instructions, license/attribution, release checklist.
 
 ## Historical pre-T3 roadmap
 
