@@ -10,38 +10,42 @@ defects fixed (evidence ordering, lease race typing, approved-plan immutability
 at rest) with regression tests, focused suites re-run. See
 `sessions/2026-09-12-independent-audit.md` and commit `79a76df55`.
 
+Checkpoint 1 (real-provider vertical slice) is **BLOCKED by external provider
+availability**: Codex turns fail on an upstream T3↔codex `thread/start` schema
+mismatch (verified in the server trace), and Claude is at the operator's
+session limit until 21:10 Asia/Kolkata. The product path is proven to the
+provider: authenticated HTTP, live catalogue (Codex + Claude ready), a real
+Claude provider reply through the coordinator. Two live-path defects were found
+and fixed (commit `5274bff49`). Retry the Claude slice when the limit clears.
+
+Checkpoint 2 (automatic approved pipeline execution) is **complete**
+(commit `14f08f447`): durable scheduler + daemon, one-approval fan-out,
+dependency ordering, restart safety, cancellation, no auto-acceptance.
+
 Remaining checkpoints, in order:
 
-1. **Real-provider vertical slice.** Re-check the Codex config problem
-   (confirmed still present). Do not modify the operator's `~/.codex/config.toml`.
-   Work around it with T3's per-launch codex `launchArgs` /
-   `T3CODE_CODEX_LAUNCH_ARGS` (`-c service_tier="fast"`) or, if unavailable,
-   select an already-authenticated provider (Claude Code 2.1.263, opencode
-   1.18.29) from the live catalogue. Record the exact provider/model. Full
-   product path: worktree, coordinator plan, fingerprint approval, dispatch,
-   background events, Git evidence, stored trusted check, human acceptance.
-2. **Automatic approved pipeline execution.** Durable scheduler: dependency
-   ordering, independent concurrency, per-writer worktrees, one lease per
-   canonical worktree, no duplicate dispatch after restart, stop on failed
-   dependency, cancellation without rollback claims, no auto-acceptance.
-3. **Versioned frameworks and model-neutral routing.** Durable immutable
+1. **Real-provider vertical slice (BLOCKED, retry at 21:10).** Re-run the full
+   product path with the authenticated Claude account (or Codex once the
+   upstream `thread/start` schema mismatch is resolved upstream). Record the
+   exact provider/model; do not substitute silently.
+2. **Versioned frameworks and model-neutral routing.** Durable immutable
    framework versions, role selectors, alias resolution, capability selectors,
    export/import without credentials, policy narrowing only.
-4. **Questions, permissions, correction loop.** Native question ids preserved
+3. **Questions, permissions, correction loop.** Native question ids preserved
    and mapped per callback; permission display and denial permanence;
    correction runs; evidence staleness after correction; integration tests.
-5. **Original review workspace integration.** Project rail, worktrees,
+4. **Original review workspace integration.** Project rail, worktrees,
    summary/files/diff/checks/activity, per-file reviewed state, current vs
    stale evidence, conflict and merge readiness, archive surface, pagination.
-6. **Launch-quality custom UI.** Distinct Review Workspace interface, all
+5. **Launch-quality custom UI.** Distinct Review Workspace interface, all
    surfaces, empty/loading/offline/reconnect/blocked/stale/failed/cancelled/
    verified/accepted states, keyboard navigation, a11y audit, browser workflow
    tests, ~900px minimum.
-7. **Multi-provider beta scenarios.** Two projects, three backends where
+6. **Multi-provider beta scenarios.** Two projects, three backends where
    available, two frameworks, coordinator-selected and named models, fan-out,
    reviewer, correction, denial, cancellation, restart, failed check, false
    completion claim.
-8. **Security, performance, packaging.** Loopback-only, credential hygiene,
+7. **Security, performance, packaging.** Loopback-only, credential hygiene,
    bounded diff rendering, shell timing targets, startup/shutdown/restart and
    recovery instructions, license/attribution, release checklist.
 

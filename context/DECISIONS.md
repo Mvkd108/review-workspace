@@ -1,5 +1,33 @@
 # Decisions
 
+## 2026-09-12 — One approval launches the whole approved pipeline, durably
+
+An approved multi-step plan is one pipeline, not a set of per-step Starts. The
+`PipelineScheduler` dispatches dependency-free steps on approval, advances
+dependents only after prerequisites complete, runs independent steps
+concurrently in separate worktrees, and persists the plan-level lifecycle
+(`pipeline_state`/`pipeline_started_at`/`pipeline_terminal_at` on the plan).
+Dispatch intent is already durable per step (`review_dispatches` + run record),
+so restart reconciliation never re-dispatches a step. A dispatch failure
+without a run is recorded as a failed step so downstream is blocked; a step
+that already has a run is never overwritten. Question/permission keeps the
+pipeline `running` (a defined pause); cancellation marks it `cancelled` and
+never dispatches downstream, without claiming rollback. Completion never
+creates human acceptance.
+
+## 2026-09-12 — Live provider path is proven to the provider; Codex is blocked by an upstream T3 schema mismatch
+
+The real server path was exercised with a real bearer session over loopback.
+The live catalogue shows Codex and Claude ready. Claude turns return real
+provider output but the operator's account is at its session limit. Codex turns
+fail before any model call because T3's vendored `effect-codex-app-server`
+bindings and codex-cli 0.125.0 disagree on the `thread/start` response shape
+(missing `["thread"]["sessionId"]`) — an upstream fork incompatibility, not a
+product defect. The product correctly surfaces `harness-failed`. The
+`service_tier=fast` launch-arg workaround makes the Codex provider probe
+`ready` without touching the operator's config. No provider is silently
+substituted.
+
 ## 2026-09-12 — Latest evidence follows insertion order; approved plans are immutable at rest; lease races are typed
 
 Three durable store rules from the independent audit (commit `79a76df55`):

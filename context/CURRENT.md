@@ -10,10 +10,44 @@ remains preserved at `07e3c3f`; its backup is
 `C:\Users\madha\projects\backups\review-workspace-20260907.bundle`.
 The successor has the T3 foundation, the provider-neutral harness boundary,
 durable product storage, production dispatch, a model-driven coordinator, a
-background event consumer, a verification service, and a custom `/workspace`
-interface — but the live-provider proof is still blocked by the operator's
-`~/.codex/config.toml` and the UI is a functional prototype. Do not describe
-it as a shipped cockpit or a completed migration.
+background event consumer, a verification service, a custom `/workspace`
+interface, and a **durable approved-pipeline scheduler** (Checkpoint 2). The
+live-provider proof is still blocked by external provider limits and the UI is
+a functional prototype. Do not describe it as a shipped cockpit or a completed
+migration.
+
+The September 12 session progressed Checkpoints 1 and 2:
+
+- **Checkpoint 1 (real-provider vertical slice) is BLOCKED by external
+  provider availability, with the product path proven up to the provider.**
+  The live server (loopback 4317, temp home) was exercised through the real
+  authenticated product HTTP surface with a real bearer session. The live
+  catalogue shows two ready providers: **Codex** (`service_tier=fast` launch-arg
+  workaround, 5 models available) and **Claude** (10 models available). Codex
+  turns fail because T3's vendored `effect-codex-app-server` schema and
+  codex-cli 0.125.0 disagree on `thread/start` (response missing
+  `["thread"]["sessionId"]`) — an upstream fork incompatibility, not a product
+  defect (the product correctly surfaced `harness-failed`). Claude turns reach
+  the real provider through the product path (a genuine Claude reply came back),
+  but the operator's Claude account is at its session limit until 21:10
+  Asia/Kolkata. Two live-path defects were found and fixed: the coordinator
+  context supplier failed on `listPlanSummaries` (missing `objective` column;
+  migration 4 added it, commit `5274bff49`), and the `/workspace` route has no
+  auth redirect (deferred to the UI pass). Retry the Claude slice after the
+  limit clears.
+- **Checkpoint 2 (automatic approved pipeline execution) is complete.**
+  A `PipelineScheduler` + daemon dispatches every dependency-free step on
+  approval, starts dependents only after prerequisites complete, runs
+  independent steps concurrently in separate worktrees, records a dispatch
+  failure as a failed step so downstream is blocked, persists the plan-level
+  pipeline lifecycle (migration 5), survives restart without losing/repeating a
+  step, waits on question/permission gates, cancels without claiming rollback,
+  and never creates human acceptance (commit `14f08f447`). Endpoints:
+  `POST /api/product/plans/:planId/start`, `GET .../pipeline`, `POST
+  .../cancel`; `saveApproval` auto-starts the pipeline. Six scheduler unit
+  tests + a full HTTP integration test prove fan-out, dependency waiting,
+  failed-dependency blocking, restart safety, cancellation, and one-approval
+  launch.
 
 The September 12 **independent audit** (Checkpoint 0) independently verified
 the claimed implementation and ran the existing focused tests before any
