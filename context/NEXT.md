@@ -10,13 +10,22 @@ defects fixed (evidence ordering, lease race typing, approved-plan immutability
 at rest) with regression tests, focused suites re-run. See
 `sessions/2026-09-12-independent-audit.md` and commit `79a76df55`.
 
-Checkpoint 1 (real-provider vertical slice) is **BLOCKED by external provider
-availability**: Codex turns fail on an upstream T3↔codex `thread/start` schema
-mismatch (verified in the server trace), and Claude is at the operator's
-session limit until 21:10 Asia/Kolkata. The product path is proven to the
-provider: authenticated HTTP, live catalogue (Codex + Claude ready), a real
-Claude provider reply through the coordinator. Two live-path defects were found
-and fixed (commit `5274bff49`). Retry the Claude slice when the limit clears.
+Checkpoint 1 (real-provider vertical slice) is **COMPLETE via OpenCode**:
+Codex turns still fail on an upstream T3↔codex `thread/start` schema mismatch,
+and Claude was session-limited, so OpenCode became the primary provider path.
+OpenCode is enabled in T3 against a persistent external server (settings
+`serverUrl` http://127.0.0.1:41902, Basic auth `opencode:<password>`; schtasks
+task `t3-oc-server`). The implementer stall was diagnosed and fixed in commit
+`27ac8f894` (coordinator-proposed step targets now carry the conversation's
+`projectId`, so `harness.createSession` no longer fails with `invalid-input`).
+A full real slice completed: coordinator proposal → approval by fingerprint →
+implementer dispatch on `fireworks-ai/accounts/fireworks/models/deepseek-v4p1-
+flash` → edit permissions answered → git change (main.py `multiply` +
+README.md) → verify fingerprint → acceptance gate allowed → acceptance
+recorded. See `sessions/2026-09-12-opencode-slice.md`. Note: runs stuck in
+`dispatching` after `createSession` failure keep their lease by design
+(restart-window retry); release stale leases in the disposable slice DB
+manually after such failures.
 
 Checkpoint 2 (automatic approved pipeline execution) is **complete**
 (commit `14f08f447`): durable scheduler + daemon, one-approval fan-out,
@@ -38,22 +47,18 @@ checks.
 
 Remaining checkpoints, in order:
 
-1. **Real-provider vertical slice (BLOCKED, retry at 21:10).** Re-run the full
-   product path with the authenticated Claude account (or Codex once the
-   upstream `thread/start` schema mismatch is resolved upstream). Record the
-   exact provider/model; do not substitute silently.
-2. **Original review workspace integration.** Project rail, worktrees,
+1. **Original review workspace integration.** Project rail, worktrees,
    summary/files/diff/checks/activity, per-file reviewed state, current vs
    stale evidence, conflict and merge readiness, archive surface, pagination.
-3. **Launch-quality custom UI.** Distinct Review Workspace interface, all
+2. **Launch-quality custom UI.** Distinct Review Workspace interface, all
    surfaces, empty/loading/offline/reconnect/blocked/stale/failed/cancelled/
    verified/accepted states, keyboard navigation, a11y audit, browser workflow
    tests, ~900px minimum.
-4. **Multi-provider beta scenarios.** Two projects, three backends where
+3. **Multi-provider beta scenarios.** Two projects, three backends where
    available, two frameworks, coordinator-selected and named models, fan-out,
    reviewer, correction, denial, cancellation, restart, failed check, false
    completion claim.
-5. **Remaining security/performance/package items.** Bounded diff rendering
+4. **Remaining security/performance/package items.** Bounded diff rendering
    verification, warm-workspace timing at ~20 work units, exported-framework
    credential check, release-checklist execution.
 

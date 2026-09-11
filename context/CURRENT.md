@@ -12,28 +12,42 @@ The successor has the T3 foundation, the provider-neutral harness boundary,
 durable product storage, production dispatch, a model-driven coordinator, a
 background event consumer, a verification service, a custom `/workspace`
 interface, and a **durable approved-pipeline scheduler** (Checkpoint 2). The
-live-provider proof is still blocked by external provider limits and the UI is
-a functional prototype. Do not describe it as a shipped cockpit or a completed
+**real-provider vertical slice (Checkpoint 1) is COMPLETE via OpenCode**:
+a real opencode agent produced a coordinator proposal, the approved plan was
+dispatched, edit permissions were answered, and the provider's git change was
+verified and accepted end-to-end through the product path. The UI is a
+functional prototype. Do not describe it as a shipped cockpit or a completed
 migration.
 
-The September 12 session progressed Checkpoints 1 and 2:
+The September 12 session progressed Checkpoints 1 through 4 and cleared the
+live-provider block:
 
-- **Checkpoint 1 (real-provider vertical slice) is BLOCKED by external
-  provider availability, with the product path proven up to the provider.**  The live server (loopback 4317, temp home) was exercised through the real
-  authenticated product HTTP surface with a real bearer session. The live
-  catalogue shows two ready providers: **Codex** (`service_tier=fast` launch-arg
-  workaround, 5 models available) and **Claude** (10 models available). Codex
-  turns fail because T3's vendored `effect-codex-app-server` schema and
-  codex-cli 0.125.0 disagree on `thread/start` (response missing
-  `["thread"]["sessionId"]`) — an upstream fork incompatibility, not a product
-  defect (the product correctly surfaced `harness-failed`). Claude turns reach
-  the real provider through the product path (a genuine Claude reply came back),
-  but the operator's Claude account is at its session limit until 21:10
-  Asia/Kolkata. Two live-path defects were found and fixed: the coordinator
-  context supplier failed on `listPlanSummaries` (missing `objective` column;
-  migration 4 added it, commit `5274bff49`), and the `/workspace` route has no
-  auth redirect (deferred to the UI pass). Retry the Claude slice after the
-  limit clears.
+- **Checkpoint 1 (real-provider vertical slice) is COMPLETE via OpenCode.**
+  The earlier provider blocks were worked around and fixed. Codex turns still
+  fail on an upstream T3↔codex `thread/start` schema mismatch (fork
+  incompatibility, not a product defect). Claude was session-limited. **OpenCode
+  was enabled in T3** (`t3home/userdata/settings.json`: `{"providers":
+  {"opencode":{"enabled":true,"serverUrl":"http://127.0.0.1:41902",
+  "serverPassword":"review-workspace-local-beta"}}}`) against a **persistent
+  external opencode server** on 127.0.0.1:41902 (schtasks task `t3-oc-server`,
+  password auth is Basic `opencode:<password>`). The root cause of the
+  implementer stall was found: T3 spawns a per-session opencode server bound to
+  the session scope that dies, and coordinator-proposed plan step targets
+  lacked `projectId`, so `harness.createSession` failed with `invalid-input`
+  and the durable-dispatch path left the run stuck in `dispatching` with a held
+  lease. Fixed in commit `27ac8f894`: `proposalToStructuredPlan` now pins the
+  conversation's `projectId` on every step target (matching the
+  framework-routing path). The full slice then completed: real opencode
+  coordinator proposal (`plan-conv-oc4-20260911193532-1`) → approved by
+  fingerprint → implementer dispatched on
+  `fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash` → edit
+  permissions answered (`acceptForSession`) → provider edited `main.py`
+  (`multiply`) + `README.md` → run `completed` → verify fingerprint
+  `9a6ce27a…ee8f1` over `README.md,main.py` → acceptance gate allowed →
+  acceptance recorded. Event trail: session-created, message-accepted, tool
+  reads/edits, two permission-requests, assistant "Done.", completed. The
+  self-contained slice script `run-slice-opencode.ps1` now auto-answers run
+  permission requests.
 - **Checkpoint 2 (automatic approved pipeline execution) is complete.**
   A `PipelineScheduler` + daemon dispatches every dependency-free step on
   approval, starts dependents only after prerequisites complete, runs

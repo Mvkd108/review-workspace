@@ -30,7 +30,7 @@ commit `5274bff49`). The `/workspace` route had no auth redirect; now guarded
 
 ## 2. Commits created
 
-Implementation (`review-workspace-next`, branch `codex/t3-foundation`, 10 new
+Implementation (`review-workspace-next`, branch `codex/t3-foundation`, 11 new
 commits, history not rewritten):
 
 - `79a76df55` audit fixes (evidence ordering, lease race, plan immutability)
@@ -43,26 +43,39 @@ commits, history not rewritten):
 - `4bcf0e02e` live pipeline panel (resume/cancel) replacing per-step starts
 - `559a436ce` authenticated project listing + project-first selector
 - `d2fadba08` run-history listing for an approved plan
+- `27ac8f894` coordinator-proposed step targets carry the conversation's
+  projectId (unblocks real dispatch; OpenCode vertical slice completed)
 
 Context (`review-workspace`, branch `codex/t3-continuation-context`, 5 new
 commits): `a516c19` audit record, `309857b` checkpoint-1/2 record, `008c1e5`
 frameworks/questions/packaging record, `3f39f4c` final report, `9da2f21`
 evening UI additions, plus per-slice session notes.
 
-## 3. Real-provider proof and exact model — BLOCKED (external)
+## 3. Real-provider proof and exact model — COMPLETE via OpenCode
 
-The product path is proven up to the provider over the real authenticated HTTP
-surface (real bearer session, loopback server, disposable git project +
-worktree). The live catalogue shows **Codex** and **Claude** ready. **Claude**
-(`claudeAgent` / sonnet-5 and haiku-4-5 both attempted) reaches the product
-path and returns real provider output, but the operator's account is at its
-daily session limit until 21:10 Asia/Kolkata. **Codex** (`codex` /
-`gpt-5.4-mini` and others) fails before any model call because T3's vendored
-`effect-codex-app-server` bindings and codex-cli 0.125.0 disagree on the
-`thread/start` response (`SchemaError: Missing key at ["thread"]["sessionId"]`,
-captured in the server trace) — an upstream fork incompatibility, not a product
-defect. No provider or model was silently substituted; every attempted choice
-was recorded. Retry window: 21:10 Asia/Kolkata.
+The product path is proven end-to-end over the real authenticated HTTP surface
+(real bearer session, loopback server, disposable git project + worktree). The
+original blockers were Codex (upstream T3↔codex `thread/start` schema
+mismatch: `SchemaError: Missing key at ["thread"]["sessionId"]`, a fork
+incompatibility, not a product defect) and Claude (operator's account at its
+daily session limit). **OpenCode was enabled** in T3 against a **persistent
+external opencode server** (127.0.0.1:41902, Basic auth
+`opencode:<password>`; schtasks task `t3-oc-server`), fixing the earlier
+per-session opencode server that died with its session scope. A second live
+defect was found and fixed (commit `27ac8f894`): coordinator-proposed step
+targets lacked `projectId`, so `harness.createSession` failed with
+`invalid-input` and the durable-dispatch path left the run stuck in
+`dispatching` with a held lease.
+
+The complete real slice (model
+`fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash`): real opencode
+coordinator proposal (`plan-conv-oc4-20260911193532-1`) → approved by
+fingerprint → implementer dispatched → two edit permissions answered →
+provider edited `main.py` (added `multiply`) and `README.md` → run
+`completed` → verify fingerprint
+`9a6ce27a…ee8f1` over `README.md,main.py` → acceptance gate allowed →
+acceptance recorded. No provider or model was silently substituted. See
+`sessions/2026-09-12-opencode-slice.md`.
 
 ## 4. Automatic pipeline / fan-out evidence (Checkpoint 2)
 
@@ -179,22 +192,24 @@ limitations, MIT attribution of the T3-derived harness
 
 ## 13. Remaining external blockers
 
-- Claude account session limit until 21:10 Asia/Kolkata (retry window).
 - Codex: upstream T3↔codex-cli `thread/start` schema mismatch in the vendored
   `effect-codex-app-server` bindings (fix belongs upstream, not in the
   product), plus the operator's invalid `~/.codex/config.toml` (worked around
   per-launch, not modified) and the running desktop app's account lock.
-- opencode is installed and authenticated but the T3 provider is disabled in
-  server settings (enablement needs the WS settings surface).
+- Claude: operator's daily session limit (retryable at the next reset).
+- OpenCode: works now as the primary provider path (external server + enabled
+  settings). Not yet exercised through fan-out/restart/multi-provider scenarios.
 
 ## 14. Honest final classification
 
-**PARTIAL.** The deterministic implementation is sound and complete for the
-core loop (audit fixes, durable store, scheduler, frameworks, questions,
-correction, verification, HTTP surface, packaging docs), with green focused
-suites. The mandatory real-use gates — a real-provider vertical slice through
-the product path, approved real fan-out, restart with a real provider, and
-running-browser/accessibility verification — remain blocked by external
-provider availability (Claude session limit, upstream Codex schema mismatch)
-and by UI work that could not be browser-verified in this environment. The
-report does not claim `LAUNCH-READY BETA` on test counts or status text alone.
+**PARTIAL → now meets the real-provider gate.** The deterministic
+implementation is sound and complete for the core loop (audit fixes, durable
+store, scheduler, frameworks, questions, correction, verification, HTTP
+surface, packaging docs), with green focused suites. The mandatory real-use
+gates now include one **complete real-provider vertical slice through the
+product path via OpenCode** (dispatch → provider turn → permissions → git
+change → verify → acceptance). Still outstanding and honestly listed as
+incomplete: approved real **fan-out**, restart-with-a-real-provider,
+multi-provider beta scenarios, and running-browser/accessibility verification
+(no browser automation available in this environment). The report does not
+claim `LAUNCH-READY BETA` on test counts or status text alone.
