@@ -52,18 +52,14 @@ checks.
 
 Remaining phases, in order:
 
-1. **Phase 2 — Integrate the original review workspace (in progress).** Backend
-   is done (commit `216fa3f20`: project overview with worktrees + git state,
-   run/evidence/acceptance linkage, attention items, archive/restore flags).
-   Remaining: the interface integration — project-first navigation (project
-   rail, worktrees nested under project, active plan + pipeline, previous runs
-   + acceptances, archived read/restore) and the review surfaces (Summary/
-   Files/Diff/Checks/Activity/findings/acceptance history) in `/workspace`,
-   preserving the original guarantees (Git-authoritative evidence, hash-bound
-   reviewed state, stale-vs-current, one-file-at-a-time diff with explicit
-   unified view, paginated large lists, no path escape, archive never deletes).
-   The per-file diff/merge-readiness surfaces of the original product need
-   authenticated successor APIs if not already served.
+1. **Phase 2 — Integrate the original review workspace (complete at prototype
+   level).** Backend commit `216fa3f20` (project overview: worktrees + git
+   state, run/evidence/acceptance linkage, attention items, archive/restore
+   flags) and interface commit `e89dc1bd1` (Projects tab: project rail +
+   review rail with attention, worktree git state, runs, archive toggle). The
+   per-file diff viewer and merge-readiness surface of the original product are
+   not yet carried into `/workspace`; fold them into Phase 3's Verify/diff
+   work.
 2. **Phase 3 — Finish the custom product interface.** All surfaces, state
    coverage (empty/loading/offline/reconnecting/awaiting-approval/running/
    blocked/failed/ambiguous/needs-recovery/cancelled/unverified/failed-check/

@@ -94,6 +94,17 @@ awaiting-approval attention), plus route-layer smoke assertions in the product
 HTTP integration test. Focused suites green; the interface integration (Phase 2
 UI / Phase 3) is next.
 
+The **interface integration** followed in commit `e89dc1bd1`: a **Projects tab**
+in `/workspace` gives project-first navigation — a project rail (workspace root
++ id) and, for the selected project, a review surface built on the overview API:
+attention items with clear next-action labels, worktrees with live Git state
+(branch, short HEAD, dirty count, ahead/behind, archived flag), runs with
+evidence-staleness and acceptance badges, and an Archive/Restore flag toggle
+that never deletes or cleans a worktree. Three `ProjectsPanel` tests cover the
+rail, git-state badges, attention, archive labeling, and the empty state. This
+completes the Phase 2 backend + interface integration at the current prototype
+level; per-file diff and merge-readiness surfaces remain on the Phase 3 list.
+
 The September 12 session progressed Checkpoints 1 through 4 and cleared the
 live-provider block:
 
