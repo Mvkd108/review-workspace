@@ -17,8 +17,11 @@ The Claude/Codex provider blocks were worked around by enabling **OpenCode** as
 the primary provider path:
 
 - T3 settings written to `t3home/userdata/settings.json`:
-  `{"providers":{"opencode":{"enabled":true,"serverUrl":"http://127.0.0.1:41902","serverPassword":"review-workspace-local-beta"}}}`
-  (sparse JSON watched by the server).
+  `{"providers":{"opencode":{"enabled":true,"serverUrl":"http://127.0.0.1:41902","serverPassword":"<rotated>"}}}`
+  (sparse JSON watched by the server). The original password was later treated
+  as compromised and rotated into the `OPENCODE_SERVER_PASSWORD` environment
+  variable (see `2026-09-13-phase1-recovery-credentials.md`); the setting field
+  is now empty and the env var is the credential source.
 - A **persistent external opencode server** runs on `127.0.0.1:41902` via the
   scheduled task `t3-oc-server` (wrapper `oc-server.cmd`, log `oc-server.log`).
   Password auth is HTTP Basic `opencode:<password>` — the SDK client
