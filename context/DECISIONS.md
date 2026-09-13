@@ -1,5 +1,37 @@
 # Decisions
 
+## 2026-09-13 — Failed dispatch is terminal; ambiguous delivery is a recovery decision, never a resend
+
+A run whose dispatch intent was recorded but whose message was never delivered
+is a **known pre-delivery failure**, not a stalled in-flight run. Session
+creation failure, failure after session creation but before delivery, or a
+confirmed harness rejection all transition the run to a durable terminal
+`failed` state that marks the dispatch outcome and **releases the writer
+lease** — both on uninterrupted `startRun` and after a restart, which reaches
+the same decision. No path requires manual database edits. When delivery cannot
+be proven (the provider may have received the message), the run enters
+`needs-recovery-decision` and keeps the lease; it is **never resent
+automatically**. The operator resolves it through
+`POST /api/product/runs/:planId/:stepId/recovery` with an explicit decision —
+`resume` (confirms delivery, records message-accepted, continues the same
+session), or `fail`/`complete`/`cancel` (terminal + lease release). Every
+decision is persisted as a `recovery-decision` event with its reason and
+surfaced in the run UI.
+
+## 2026-09-13 — The opencode external-server password lives in the environment, never on disk
+
+The external opencode server credential is loaded from the
+`OPENCODE_SERVER_PASSWORD` environment variable; the on-disk
+`settings.json` `serverPassword` field is only a legacy fallback. The
+previously documented credential is treated as compromised and rotated (the
+old value is rejected by the running server). The replacement is kept in a
+local secret file outside the repository and passed only through process
+environments. Framework exports, normalized events, provider payloads, and
+provider diagnostics must carry no credentials: `redactSensitiveText` scrubs
+authorization headers, bearer tokens, and password-like values from
+`openCodeRuntimeErrorDetail` output, and a regression suite locks the
+containment boundary.
+
 ## 2026-09-12 — Frameworks are versioned, immutable definitions; routing stops at unresolved models
 
 `FrameworkDefinition` pins exact or capability-based model selectors for the

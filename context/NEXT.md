@@ -1,6 +1,6 @@
 # Next steps
 
-## Active plan — September 12, T3 successor completion phase
+## Active plan — September 13, T3 successor completion phase
 
 Execute new product work in `C:\Users\madha\projects\review-workspace-next`.
 Preserve this repository as the original implementation and context record.
@@ -13,19 +13,24 @@ at rest) with regression tests, focused suites re-run. See
 Checkpoint 1 (real-provider vertical slice) is **COMPLETE via OpenCode**:
 Codex turns still fail on an upstream T3↔codex `thread/start` schema mismatch,
 and Claude was session-limited, so OpenCode became the primary provider path.
-OpenCode is enabled in T3 against a persistent external server (settings
-`serverUrl` http://127.0.0.1:41902, Basic auth `opencode:<password>`; schtasks
-task `t3-oc-server`). The implementer stall was diagnosed and fixed in commit
-`27ac8f894` (coordinator-proposed step targets now carry the conversation's
-`projectId`, so `harness.createSession` no longer fails with `invalid-input`).
-A full real slice completed: coordinator proposal → approval by fingerprint →
-implementer dispatch on `fireworks-ai/accounts/fireworks/models/deepseek-v4p1-
-flash` → edit permissions answered → git change (main.py `multiply` +
-README.md) → verify fingerprint → acceptance gate allowed → acceptance
-recorded. See `sessions/2026-09-12-opencode-slice.md`. Note: runs stuck in
-`dispatching` after `createSession` failure keep their lease by design
-(restart-window retry); release stale leases in the disposable slice DB
-manually after such failures.
+OpenCode is enabled in T3 against a persistent external server (`serverUrl`
+http://127.0.0.1:41902; schtasks task `t3-oc-server`; the server password is
+loaded from the `OPENCODE_SERVER_PASSWORD` environment variable, never from
+settings.json or the repo). The implementer stall was diagnosed and fixed in
+commit `27ac8f894` (coordinator-proposed step targets now carry the
+conversation's `projectId`). A full real slice completed (coordinator proposal
+→ approval → dispatch → permissions → git change → verify → acceptance). See
+`sessions/2026-09-12-opencode-slice.md`.
+
+**Phase 1 (recovery + credentials) is complete** (commit `b0f071c80`): no run
+is ever stranded in `dispatching` — pre-delivery failures become durable
+terminal failures that release the lease; ambiguous delivery enters an explicit
+recovery-decision state resolved via `POST /runs/:planId/:stepId/recovery`;
+openccode credentials moved to the environment and rotated; diagnostics redact
+secrets. No manual database editing is required for normal recovery anymore.
+Tests: 154 passed / 1 skipped (the single skip and the unrelated
+`orchestrationEngine` checkpoint-revert timeout are pre-existing). See
+`sessions/2026-09-13-phase1-recovery-credentials.md`.
 
 Checkpoint 2 (automatic approved pipeline execution) is **complete**
 (commit `14f08f447`): durable scheduler + daemon, one-approval fan-out,
@@ -45,22 +50,40 @@ Checkpoint 8 (packaging) is **documented** (commit `e99e8f0d8`):
 `docs/internals/review-workspace-local-beta.md` plus live loopback/401/timing
 checks.
 
-Remaining checkpoints, in order:
+Remaining phases, in order:
 
-1. **Original review workspace integration.** Project rail, worktrees,
-   summary/files/diff/checks/activity, per-file reviewed state, current vs
-   stale evidence, conflict and merge readiness, archive surface, pagination.
-2. **Launch-quality custom UI.** Distinct Review Workspace interface, all
-   surfaces, empty/loading/offline/reconnect/blocked/stale/failed/cancelled/
-   verified/accepted states, keyboard navigation, a11y audit, browser workflow
-   tests, ~900px minimum.
-3. **Multi-provider beta scenarios.** Two projects, three backends where
-   available, two frameworks, coordinator-selected and named models, fan-out,
-   reviewer, correction, denial, cancellation, restart, failed check, false
-   completion claim.
-4. **Remaining security/performance/package items.** Bounded diff rendering
-   verification, warm-workspace timing at ~20 work units, exported-framework
-   credential check, release-checklist execution.
+1. **Phase 2 — Integrate the original review workspace.** Project-first
+   navigation (project rail, worktrees nested under project, current branch/Git
+   state, active plan + pipeline, attention items, previous runs + acceptances,
+   archived worktrees read/restore); review surfaces (Summary/Files/Diff/Checks/
+   Activity/findings/acceptance history) preserving the original guarantees
+   (Git-authoritative evidence, hash-bound reviewed state, stale-vs-current,
+   one-file-at-a-time diff with explicit unified view, paginated large lists,
+   no path escape, archive never deletes). Commit backend review integration
+   separately from the interface integration. Add any missing authenticated
+   successor APIs + durable migrations preserving existing data.
+2. **Phase 3 — Finish the custom product interface.** All surfaces, state
+   coverage (empty/loading/offline/reconnecting/awaiting-approval/running/
+   blocked/failed/ambiguous/needs-recovery/cancelled/unverified/failed-check/
+   stale/conflicted/verified/accepted/rejected), a clear next action for every
+   nonterminal state, deliberate desktop workspace, ~900px usable, keyboard +
+   a11y, browser-verified (not just jsdom).
+3. **Phase 4 — Real approved multi-agent pipeline via OpenCode.** One approval
+   launches coordinator + two independent implementers (separate worktrees) + a
+   dependent reviewer + trusted checks + final human acceptance; real restart
+   proof; non-secret ledger.
+4. **Phase 5 — Provider-neutral beta scenarios.** Codex `thread/start` protocol
+   fix inside the harness boundary with a regression test and one real turn;
+   one Claude diagnostic (no retry on quota); scenario gate where providers are
+   available.
+5. **Phase 6 — Security, performance, release gate.** Loopback-only, auth on
+   every endpoint, no credential in persistence/exports/logs, bounded diff
+   rendering, plan preview performs no provider call, shell < 2 s, warm ~20
+   worktrees useful < 5 s, restart survival, migrations from every supported
+   schema, local-beta startup from clean docs, T3 attribution preserved;
+   execute the release checklist.
+6. **Final report + classification** (`LAUNCH-READY BETA` / `PARTIAL` /
+   `BLOCKED`).
 
 ## Historical pre-T3 roadmap
 

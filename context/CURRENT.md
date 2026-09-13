@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-09-12
+Last updated: 2026-09-13
 
 ## T3 successor continuation
 
@@ -19,6 +19,54 @@ verified and accepted end-to-end through the product path. The UI is a
 functional prototype. Do not describe it as a shipped cockpit or a completed
 migration.
 
+## September 13 — Phase 1: deterministic failed-dispatch recovery and env-only credentials
+
+Commit `b0f071c80` in `review-workspace-next`. Phase 1 removes the
+launch-blocking failure modes:
+
+- **No run is ever stranded in `dispatching`.** A known pre-delivery failure —
+  session creation failure (window 1), failure after session creation but
+  before delivery (window 2), or a confirmed message rejection — now
+  transitions the run to a durable terminal **failed** state, marks the
+  dispatch outcome, and **releases the writer lease**. This applies both on
+  uninterrupted `startRun` and after restart (window 1/2 retry reaches the
+  same decision). No path requires manual SQLite edits.
+- **Ambiguous delivery is never resent.** When the product cannot prove
+  delivery (window 3), the run enters `needs-recovery-decision` and keeps the
+  lease. A new `POST /api/product/runs/:planId/:stepId/recovery` endpoint
+  (`{decision: resume|fail|complete|cancel, reason}`) lets the operator confirm
+  delivery (resume, records message-accepted and continues the same session) or
+  terminate the run; every decision is persisted as a `recovery-decision`
+  event with the reason and is visible through the API and the `/workspace` UI
+  (a dedicated recovery-decision block in the run panel).
+- **Tests for every delivery window.** 32 `ProductRun` unit tests plus a
+  product-HTTP integration test: pre-delivery failure durability + lease
+  release, confirmed-rejection terminal failure, ambiguous → recovery +
+  lease-held, recovery decisions (resume/fail and refused-when-not-pending),
+  provider-session-disappearance → recovery, and a fresh-store restart that
+  resolves a stranded dispatch to the same terminal failure with duplicate-send
+  assertions.
+- **OpenCode credentials moved out of settings and rotated.** The external
+  opencode server password is loaded from the `OPENCODE_SERVER_PASSWORD`
+  environment variable (a local secret file outside the repo; the settings
+  field is only a legacy fallback). The previous credential is invalidated.
+  `redactSensitiveText` scrubs authorization headers, bearer tokens, and
+  password-like values from provider diagnostics. Regression tests prove
+  framework exports, normalized events (including `recovery-decision`),
+  provider payloads, and diagnostics carry no credentials.
+- **Test results.** product-store + product-domain + harness + harness-t3 +
+  server product integration + credential redaction + web workspace: 154
+  passed, 1 skipped. One unrelated pre-existing orchestration checkpoint-revert
+  integration test (`orchestrationEngine.integration.test.ts`) times out on
+  this machine both with and without the Phase-1 changes (git-ref trimming on
+  Windows); it is not a regression.
+- **Environment note.** Processes launched from a terminal session are killed
+  when that session ends, so a full real-server verification (external opencode
+  server + T3 server + probe) must run in a single shell invocation. Verified
+  in one invocation: rotated password accepted, old password rejected, and
+  `opencode status=ready` through the product providers API with the env-loaded
+  credential.
+
 The September 12 session progressed Checkpoints 1 through 4 and cleared the
 live-provider block:
 
@@ -26,28 +74,29 @@ live-provider block:
   The earlier provider blocks were worked around and fixed. Codex turns still
   fail on an upstream T3↔codex `thread/start` schema mismatch (fork
   incompatibility, not a product defect). Claude was session-limited. **OpenCode
-  was enabled in T3** (`t3home/userdata/settings.json`: `{"providers":
-  {"opencode":{"enabled":true,"serverUrl":"http://127.0.0.1:41902",
-  "serverPassword":"review-workspace-local-beta"}}}`) against a **persistent
-  external opencode server** on 127.0.0.1:41902 (schtasks task `t3-oc-server`,
-  password auth is Basic `opencode:<password>`). The root cause of the
-  implementer stall was found: T3 spawns a per-session opencode server bound to
-  the session scope that dies, and coordinator-proposed plan step targets
-  lacked `projectId`, so `harness.createSession` failed with `invalid-input`
-  and the durable-dispatch path left the run stuck in `dispatching` with a held
-  lease. Fixed in commit `27ac8f894`: `proposalToStructuredPlan` now pins the
-  conversation's `projectId` on every step target (matching the
-  framework-routing path). The full slice then completed: real opencode
-  coordinator proposal (`plan-conv-oc4-20260911193532-1`) → approved by
-  fingerprint → implementer dispatched on
-  `fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash` → edit
-  permissions answered (`acceptForSession`) → provider edited `main.py`
+  was enabled in T3** against a **persistent external opencode server** on
+  127.0.0.1:41902 (schtasks task `t3-oc-server`; Basic auth
+  `opencode:<password>`). The external-server password is **rotated and loaded
+  from the `OPENCODE_SERVER_PASSWORD` environment variable** (a local secret
+  file outside the repo, never in settings.json, context, logs, or exports; see
+  the Phase-1 entry below). The root cause of the implementer stall was found:
+  T3 spawns a per-session opencode server bound to the session scope that dies,
+  and coordinator-proposed plan step targets lacked `projectId`, so
+  `harness.createSession` failed with `invalid-input` and the durable-dispatch
+  path left the run stuck in `dispatching` with a held lease. Fixed in commit
+  `27ac8f894`: `proposalToStructuredPlan` now pins the conversation's
+  `projectId` on every step target (matching the framework-routing path). The
+  full slice then completed: real opencode coordinator proposal
+  (`plan-conv-oc4-20260911193532-1`) → approved by fingerprint → implementer
+  dispatched on `fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash` →
+  edit permissions answered (`acceptForSession`) → provider edited `main.py`
   (`multiply`) + `README.md` → run `completed` → verify fingerprint
   `9a6ce27a…ee8f1` over `README.md,main.py` → acceptance gate allowed →
-  acceptance recorded. Event trail: session-created, message-accepted, tool
-  reads/edits, two permission-requests, assistant "Done.", completed. The
-  self-contained slice script `run-slice-opencode.ps1` now auto-answers run
-  permission requests.
+  acceptance recorded. The self-contained slice script `run-slice-opencode.ps1`
+  now auto-answers run permission requests.
+- **Phase 1 (recovery + credentials) is COMPLETE** (commit `b0f071c80`). See the
+  September 13 entry below for the deterministic failed-dispatch recovery model
+  and the env-only opencode credential handling.
 - **Checkpoint 2 (automatic approved pipeline execution) is complete.**
   A `PipelineScheduler` + daemon dispatches every dependency-free step on
   approval, starts dependents only after prerequisites complete, runs
