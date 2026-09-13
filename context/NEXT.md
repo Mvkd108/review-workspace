@@ -5,6 +5,19 @@
 Execute new product work in `C:\Users\madha\projects\review-workspace-next`.
 Preserve this repository as the original implementation and context record.
 
+**Adaptive workspace integration (Slice 1) is COMPLETE** (commit `322cfe758`):
+the adaptive-workspace-v2 module is cherry-picked onto `codex/t3-foundation`
+(preserving the isolated adaptive worktree), the real product facts adapter is
+wired, and `AdaptiveWorkspaceSurface` is the principal `/workspace` surface with
+adaptive/standard modes, resettable overrides, fixed safety frame, and
+submission-guarded approval/cancel/recovery/verify/acceptance. Approval uses a
+server-computed plan fingerprint exposed on awaiting-approval attention items.
+Baseline adaptive tests 60/60; workspace suite 11/11.
+
+**Review-detail backend is COMPLETE** (commit `deee883af`): per-file diff
+endpoint (traversal-proof), hash-bound reviewed markers (migration 10) that
+reset on patch change, and a merge-readiness verdict over the review endpoint.
+
 Checkpoint 0 (independent audit) is **complete**: claims verified, three store
 defects fixed (evidence ordering, lease race typing, approved-plan immutability
 at rest) with regression tests, focused suites re-run. See
@@ -26,7 +39,7 @@ conversation's `projectId`). A full real slice completed (coordinator proposal
 is ever stranded in `dispatching` — pre-delivery failures become durable
 terminal failures that release the lease; ambiguous delivery enters an explicit
 recovery-decision state resolved via `POST /runs/:planId/:stepId/recovery`;
-openccode credentials moved to the environment and rotated; diagnostics redact
+opencode credentials moved to the environment and rotated; diagnostics redact
 secrets. No manual database editing is required for normal recovery anymore.
 Tests: 154 passed / 1 skipped (the single skip and the unrelated
 `orchestrationEngine` checkpoint-revert timeout are pre-existing). See
@@ -52,20 +65,26 @@ checks.
 
 Remaining phases, in order:
 
-1. **Phase 2 — Integrate the original review workspace (complete at prototype
-   level).** Backend commit `216fa3f20` (project overview: worktrees + git
-   state, run/evidence/acceptance linkage, attention items, archive/restore
-   flags) and interface commit `e89dc1bd1` (Projects tab: project rail +
-   review rail with attention, worktree git state, runs, archive toggle). The
-   per-file diff viewer and merge-readiness surface of the original product are
-   not yet carried into `/workspace`; fold them into Phase 3's Verify/diff
-   work.
-2. **Phase 3 — Finish the custom product interface.** All surfaces, state
-   coverage (empty/loading/offline/reconnecting/awaiting-approval/running/
-   blocked/failed/ambiguous/needs-recovery/cancelled/unverified/failed-check/
-   stale/conflicted/verified/accepted/rejected), a clear next action for every
-   nonterminal state, deliberate desktop workspace, ~900px usable, keyboard +
-   a11y, browser-verified (not just jsdom).
+1. **Phase 2 — review functionality UI (Slice 2).** The backend is done
+   (commit `deee883af`). Build the UI over the review-detail API for the
+   selected project/worktree/run: summary, files, one-file-at-a-time diff with
+   an explicit secondary full unified diff, required and advisory checks,
+   activity, review findings, acceptance and correction history, and concrete
+   conflict/merge-readiness explanations. Per-file reviewed state binds to the
+   current patch hash and resets on change; paginate or virtualize large file
+   sets; a 500-file change must not create hundreds of rows; selecting and
+   reviewing a file must be keyboard accessible. Commit backend and interface
+   work separately.
+2. **Phase 3 — launch-quality interface and state coverage.** All surfaces
+   (command/coordinator, plan preview and revision, framework builder, projects
+   and worktrees, live pipeline, questions and permissions, delivery recovery,
+   verify and diff review, provider/model settings, aliases and default role
+   preferences, run history, attention and pending decisions, correction,
+   human acceptance). Every nonterminal state has one clear next action. Empty/
+   loading/offline/reconnecting/awaiting-approval/running/blocked/failed/
+   ambiguous/needs-recovery/cancelled/unverified/failed-check/stale/conflicted/
+   verified/accepted/rejected. Professional desktop density, ~900px usable,
+   keyboard + a11y, **browser-verified with screenshots** (not jsdom).
 3. **Phase 4 — Real approved multi-agent pipeline via OpenCode.** One approval
    launches coordinator + two independent implementers (separate worktrees) + a
    dependent reviewer + trusted checks + final human acceptance; real restart

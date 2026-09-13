@@ -2,6 +2,57 @@
 
 Last updated: 2026-09-13
 
+## September 13 (evening) — adaptive workspace integration and review-detail backend
+
+Commits in `review-workspace-next`, in order:
+
+- **`d032a0616` — framework-to-plan HTTP construction.** `POST
+  /api/product/frameworks/:frameworkId/build` turns the latest framework
+  version plus the live catalogue into an approval-gated draft plan (implementer
+  writer steps with isolated or shared worktrees and a reviewer dependent on
+  them), saves it, and returns it with its server-computed fingerprint. This is
+  the construction path the real fan-out scenario and the framework-builder
+  surface use. Tests cover the build over HTTP, the 64-char fingerprint, and a
+  missing model stopping the build (no silent substitution).
+- **`cbb91aa5a` — unique isolated branches/worktrees per step.** `harness-t3`
+  `createWorktree` now creates the branch (newRefName) from HEAD instead of
+  passing an unborn ref, and the run's isolated-worktree resolution passes a
+  unique, ref-safe branch per step (`<planId>-<stepId>`), so parallel
+  implementers never collide on a branch or worktree path.
+- **`121daed6b` — reconciliation regression tests** independently verifying the
+  two commits above: deterministic ref-safe per-step branches, a
+  worktree-creation failure holding no writer lease and never contacting the
+  provider, real-git proof that `git worktree add -b` refuses to overwrite an
+  existing branch, porcelain parsing, and the framework-plan build over HTTP.
+  The fake harness gains a `failCreateWorktree` injection; `HarnessError`
+  gains a `worktree-creation-failed` kind.
+- **`deee883af` — review-detail backend.** The authenticated review surface for
+  a run: `GET /api/product/runs/:planId/:stepId/review` returns the latest
+  evidence, per-file reviewed state (current/stale), and a merge-readiness
+  verdict (conflicts, failed required checks, unresolved blocking findings);
+  `POST .../diff { path }` serves one file's unified diff and refuses any path
+  outside the verified change set (traversal-proof), with untracked files as a
+  new-file diff; `POST .../files/reviewed { path, reviewed }` marks a file as
+  reviewed bound to the current patch hash (migration 10 `review_reviewed_files`)
+  and reconciles on re-verification — a marker whose patch changed, or that left
+  the change set, is reset. Tests cover diff path-escape refusal and
+  reviewed-marker reset/re-stick/unmark.
+- **`322cfe758` — adaptive workspace integration (Slice 1).** The adaptive
+  workspace V2 module was cherry-picked onto `codex/t3-foundation` (four commits
+  `d76e1b4fe` → `74a61c1a7`, new files only; the isolated adaptive worktree is
+  preserved at `74a61c1a7`). The fail-closed `factsAdapter` stub is replaced by
+  a real mapping from the authenticated product wire types into
+  `AdaptiveWorkspaceFacts`; the recipe and policy engine stay wire-type free.
+  `AdaptiveWorkspaceSurface` is mounted as the principal `/workspace` surface
+  with adaptive/standard modes, resettable overrides, a fixed safety frame
+  (identity, authoritative status, verified-evidence vs agent-claim separation,
+  required next action, screen-reader live status) and submission-guarded
+  approval/cancel/recovery/verify/acceptance callbacks. Awaiting-approval
+  attention items now carry a **server-computed plan fingerprint** so the
+  operator approves the exact plan they reviewed. Panels are extracted into
+  `workspacePanels.tsx`; the page stays composition. Baseline adaptive tests
+  remain at 60/60; web workspace suite 11/11.
+
 ## T3 successor continuation
 
 New product development now targets `C:\Users\madha\projects\review-workspace-next`

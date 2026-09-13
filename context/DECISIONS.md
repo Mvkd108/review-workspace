@@ -1,5 +1,41 @@
 # Decisions
 
+## 2026-09-13 — The adaptive workspace maps wire types only at the adapter boundary; approval uses the server-computed plan fingerprint
+
+The adaptive policy and recipe engine (`facts.ts`, `recipeSchema.ts`,
+`policies.ts`, `generateRecipe.ts`, `operatorControls.ts`,
+`evaluateCandidate.ts`) never import product wire types. The only boundary
+where `productApi.ts` types enter is `factsAdapter.ts`, which maps a normalized
+wire bundle into `AdaptiveWorkspaceFacts`; a recipe can therefore rearrange
+blocks but can never assert a count, status, path, or label. Approval in the
+surface is fingerprint-correct: awaiting-approval attention items now carry the
+**server-computed** `computePlanFingerprint(stored plan)` so the operator
+approves the exact plan they reviewed, and the client never re-derives or
+invents a fingerprint (a stale-approval would otherwise break dispatch).
+
+## 2026-09-13 — Framework plans are built over HTTP, and isolated steps get unique ref-safe branches
+
+`POST /api/product/frameworks/:frameworkId/build` constructs an approval-gated
+draft plan from the latest framework version plus the live catalogue, saves it,
+and returns the server fingerprint; a missing model stops the build (no silent
+substitution). This is the construction path for the real fan-out scenario and
+the framework-builder surface. Each isolated-worktree step dispatches onto a
+unique, ref-safe branch (`<planId>-<stepId>`, `~^:?*[\` and spaces removed,
+≤100 chars) created from HEAD, so parallel implementers never collide on a
+branch or worktree path; a worktree-creation failure precedes lease acquisition
+and therefore holds no writer lease and never contacts the provider.
+
+## 2026-09-13 — Per-file reviewed state is hash-bound; diff serving is change-set-scoped and traversal-proof
+
+The review-detail surface (`deee883af`) keeps the original product's safety
+contract: a reviewed marker is valid only while the patch it reviewed is
+unchanged (migration 10 `review_reviewed_files`, reconciled on re-verification
+— a marker whose patch changed, or that left the change set, is reset). The
+per-file diff endpoint serves exactly one verified file and refuses any
+client-supplied path outside the change set, so traversal is impossible and no
+Git operation mutates the repository. Merge readiness is a server verdict over
+conflicts, failed required checks, and unresolved blocking findings.
+
 ## 2026-09-13 — The project-first review surface is server-derived from native git and the durable store
 
 The `/workspace` project rail is built from the host's git, not from agent
