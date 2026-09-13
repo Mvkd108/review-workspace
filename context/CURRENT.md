@@ -23,7 +23,6 @@ migration.
 
 Commit `b0f071c80` in `review-workspace-next`. Phase 1 removes the
 launch-blocking failure modes:
-
 - **No run is ever stranded in `dispatching`.** A known pre-delivery failure —
   session creation failure (window 1), failure after session creation but
   before delivery (window 2), or a confirmed message rejection — now
@@ -66,6 +65,34 @@ launch-blocking failure modes:
   in one invocation: rotated password accepted, old password rejected, and
   `opencode status=ready` through the product providers API with the env-loaded
   credential.
+
+## September 13 — Phase 2 (backend): project-first review surface
+
+Commit `216fa3f20` in `review-workspace-next`. A new `ProjectReview` service
+(server-owned, over the harness + durable store) gives `/workspace` a
+project-first surface:
+
+- **Worktrees + live Git state.** For a registered project it lists the
+  repository's worktrees (native `git worktree list --porcelain`) with current
+  branch, short HEAD, dirty count, and ahead/behind (native git, `shell:
+  false`). Paths are canonicalized (forward slashes) so comparisons are
+  Windows-safe.
+- **Runs linked to each worktree** with evidence staleness (latest evidence
+  fingerprint vs the current Git fingerprint) and acceptance outcomes.
+- **Attention items** derived per run/plan: awaiting-approval, blocked-on-
+  question/permission, needs-recovery-decision, failed, stale-evidence,
+  completed-but-unaccepted, and awaiting-approval plans.
+- **Archive/restore** are persisted read-and-restore flags (migration 9,
+  `review_archived_worktrees`) that never delete, reset, clean, or overwrite a
+  worktree. Archive validates the worktree belongs to the project's repository.
+
+HTTP: `GET /api/product/projects/:projectId/overview`,
+`POST .../worktrees/archive` and `.../worktrees/restore`, all authenticated.
+Tests: 3 ProjectReview integration tests over a real temp Git repo + worktree
+(list/state/linkage/attention, archive/restore never-touch-disk, blocked +
+awaiting-approval attention), plus route-layer smoke assertions in the product
+HTTP integration test. Focused suites green; the interface integration (Phase 2
+UI / Phase 3) is next.
 
 The September 12 session progressed Checkpoints 1 through 4 and cleared the
 live-provider block:

@@ -1,5 +1,17 @@
 # Decisions
 
+## 2026-09-13 — The project-first review surface is server-derived from native git and the durable store
+
+The `/workspace` project rail is built from the host's git, not from agent
+claims: `git worktree list --porcelain` discovers worktrees, and native git
+(`shell: false`) supplies branch, short HEAD, dirty count, and ahead/behind.
+Runs, evidence, and acceptance stay durable store facts linked by canonical
+worktree path (forward-slash normalized). Attention items are derived — blocked
+question/permission, needs-recovery-decision, failed, stale evidence, complete-
+but-unaccepted, awaiting-approval — never asserted by an agent. Archive is a
+persisted flag (migration 9) that never deletes, resets, cleans, or overwrites
+a worktree; restore only clears the flag.
+
 ## 2026-09-13 — Failed dispatch is terminal; ambiguous delivery is a recovery decision, never a resend
 
 A run whose dispatch intent was recorded but whose message was never delivered
