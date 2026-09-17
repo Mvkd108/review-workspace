@@ -47,12 +47,49 @@ Commits in `review-workspace-next`, in order. Full detail:
   walks the declared API and asserts all 46 endpoints — and all state-changing
   endpoints — carry `EnvironmentAuthenticatedAuth`.
 
+- **`a3d24a76d` / `504776221` — the workspace had never been loaded in a real
+  browser, and four defects were hiding there.** `/workspace` did not render at
+  all (a type re-exported in a value position throws at runtime). The workspace
+  polled a hardcoded `project-1` that cannot exist, 404ing every 4 s. The
+  identity frame named a different run than the evidence beneath it. And every
+  void-returning endpoint — approval, acceptance, cancel, recovery decisions,
+  question/permission answers, reviewed markers, worktree archive/restore —
+  threw *after* succeeding, because the client treated an empty successful body
+  as a failure. Also: verification refusals returned 500 instead of 400/404, the
+  Verify tab could not open a completed or failed run, and the selected file's
+  diff was never fetched until clicked.
+
+### Verified in a real browser on 2026-09-17
+
+Against a purpose-built scratch repository, an isolated `--home-dir`, and real
+Git evidence:
+
+- The review surface renders summary, merge readiness with concrete reasons,
+  changed files with working-tree status and filtering, one-file-at-a-time diff
+  with an explicit full-diff view, checks, findings, activity, and acceptance
+  history — at 900px and desktop width with no horizontal scroll.
+- `reviewDetail.mergeReadiness.reasons` equals `acceptanceGate.reasons`, before
+  and after evidence went stale.
+- Editing a reviewed file reset its hash-bound marker automatically.
+- Diff traversal and out-of-change-set paths refused with 400; no content leaked.
+- Accept disabled with an accessible reason; Reject and Re-verify stay enabled.
+- Approval fails closed without the server-computed plan fingerprint; the
+  browser never computes it.
+- Projects, runs, and evidence survived a server restart.
+- The server binds `127.0.0.1` only.
+
 ### Still unproven after this session
 
-Browser verification and screenshots, the real multi-agent OpenCode pipeline,
-a Claude provider diagnostic, performance measurements, and clean local-beta
-packaging startup were **not** re-run on 2026-09-17. Nothing below should be
-read as browser-verified unless it says so.
+The real multi-agent pipeline (one approval → two implementers in separate
+worktrees → dependent reviewer → trusted checks → restart → human acceptance)
+was **not** exercised: Codex is blocked by the operator's own
+`~/.codex/config.toml:8`, Claude hit a ~13-day usage limit mid-run, and the
+OpenCode server is not running. Trusted checks were never run against real
+evidence, no run reached `completed` with current evidence so a genuine human
+acceptance was never performed, the ~20-worktree performance target is
+unmeasured (and at risk — `projectOverview` costs 936 ms for one worktree), a
+500-file change set was not rendered, and clean local-beta packaging startup was
+not re-verified.
 
 ## September 13 (evening) — adaptive workspace integration and review-detail backend
 

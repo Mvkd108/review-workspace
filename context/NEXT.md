@@ -27,6 +27,17 @@ the panel had landed but was never mounted and was shadowed by an older
 same-named panel. It is now the single review surface in the Verify tab.
 Remaining gap: it has **not** been browser-verified.
 
+**The workspace is browser-verified** (`a3d24a76d`, `504776221`). It had never
+been loaded in a real browser before 2026-09-17, and four defects were hiding
+there: the route did not render at all, the workspace polled a hardcoded
+`project-1`, the identity frame named a different run than its evidence, and
+every void-returning endpoint threw after succeeding. All fixed and tested.
+
+**Both providers are externally blocked.** Codex by the operator's own
+`~/.codex/config.toml:8`; Claude by a ~13-day usage limit hit mid-run; OpenCode's
+`t3-oc-server` task is not running. Phase 4 cannot proceed until one is
+available. **Correcting the codex config line is the cheapest unblock.**
+
 **Codex is NOT blocked by a protocol mismatch** (`9d2095a1a`). The recorded
 "T3↔codex `thread/start` schema mismatch" does not exist — the installed
 codex 0.125.0 accepts the product's exact params. The blocker is the host's own
@@ -107,7 +118,7 @@ Remaining phases, in order:
    ambiguous/needs-recovery/cancelled/unverified/failed-check/stale/conflicted/
    verified/accepted/rejected. Professional desktop density, ~900px usable,
    keyboard + a11y, **browser-verified with screenshots** (not jsdom).
-3. **Phase 4 — Real approved multi-agent pipeline via OpenCode.** One approval
+3. **Phase 4 — Real approved multi-agent pipeline (BLOCKED on a provider).** One approval
    launches coordinator + two independent implementers (separate worktrees) + a
    dependent reviewer + trusted checks + final human acceptance; real restart
    proof; non-secret ledger.

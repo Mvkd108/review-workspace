@@ -1,4 +1,4 @@
-# Review surface correctness + security/migration gates — 2026-09-17
+# Review surface correctness, browser verification, security/schema gates — 2026-09-17
 
 Owner: `codex/t3-foundation` (implementation, `C:\Users\madha\projects\review-workspace-next`)
 and `codex/t3-continuation-context` (context, this repository).
@@ -49,6 +49,10 @@ Worktrees are unchanged and both remain registered:
   reachable interface. The product surface now refuses to start and names the
   configured host. Scoped to the product surface so the T3 foundation's own
   remote capabilities are untouched.
+- `a3d24a76d` — **the workspace route now loads, and its identity frame names
+  the right run.** Three browser-only defects; see below.
+- `504776221` — **a successful empty response is no longer a failed request.**
+  See below.
 
 ## Codex diagnosis — correcting a recorded blocker
 
@@ -75,17 +79,115 @@ happened, that no model was contacted, and the exact file position and reason to
 correct — instead of an opaque RPC error. Codex-specific shapes stay at that
 boundary; the harness still normalizes to `session-creation-failed`.
 
+## Browser verification (second half of the session)
+
+An isolated dev server was started against a scratch `--home-dir` (never the
+developer's `~/.t3/userdata`) with a purpose-built demo repository in the
+session scratchpad. Only processes started here were stopped, by PID resolved
+from the listening port and confirmed by command line. T3 onboarding offered to
+import the developer's real projects; that was **declined** and only the demo
+repository was registered.
+
+Browser verification found four more defects that no test had caught, because
+`/workspace` had **never been loaded in a real browser**:
+
+- `a3d24a76d` — **the route did not render at all.** `WorkspacePage` imported
+  and re-exported `DraftPlanWire` (a type) in a value position: it typechecks
+  but throws at runtime, so the lazy route import failed to the error boundary.
+  Present since `322cfe758`.
+- `a3d24a76d` — **the workspace polled a project that cannot exist.**
+  `selectedProjectId` started at the literal `"project-1"`, so every 4-second
+  refresh 404'd, silently swallowed.
+- `a3d24a76d` — **the identity frame named a different run than the evidence
+  under it.** `taskLabel` read `overview.runs[0]` rather than the selected run.
+  This is precisely the mismatch the fixed safety frame exists to prevent.
+- `504776221` — **every void-returning endpoint threw on success.** The API
+  client parsed the body first and treated `null` as failure, so approval,
+  acceptance, cancel, recovery decisions, question/permission answers, reviewed
+  markers, and worktree archive/restore all threw *after the work landed*: the
+  follow-up refresh never ran and the operator saw an error for a request that
+  succeeded.
+
+Also fixed across those two commits: verification refusals returned `500` with
+an opaque message (now `400` naming the path, `404` for an unknown run); the
+Verify tab could not open a completed or failed run because `refreshRuns` only
+tracked running/blocked runs; the selected file's diff was never requested until
+clicked.
+
+### Verified live, against real Git evidence
+
+- `reviewDetail.mergeReadiness.reasons` **equals** `acceptanceGate.reasons`,
+  both before and after the evidence went stale. Before `d1487d849` the surface
+  would have reported `ready: true` here while the gate refused.
+- Editing a reviewed file on disk **automatically reset its marker**
+  (`reviewedFiles` → `[]`) and flipped evidence to stale, with both surfaces
+  agreeing and the UI showing both reasons.
+- Diff path safety: `../../../../Windows/System32/drivers/etc/hosts`, an
+  absolute Windows path, and an unchanged in-repo file were all refused with
+  `400 path is not part of the verified change set: <path>`; no filesystem
+  content leaked. Untracked files render as new-file diffs.
+- Accept is genuinely disabled with `aria-describedby` + `title` carrying the
+  reason; Reject and Re-verify stay enabled.
+- Per-row accessible names (`"calc.py, modified, reviewed"`), ArrowDown moves
+  file selection, no horizontal scroll at 900px.
+- Adaptive vs standard mode: standard drops the recipe-arranged context region
+  while the fixed safety frame stays intact.
+- Server bound to `127.0.0.1:13773` only (netstat); all product requests 200.
+- Fresh-tab console clean apart from expected `404`s from polling
+  `latestEvidence` for a run that has no evidence yet (cosmetic; see below).
+
+Evidence files (non-secret, in the session scratchpad under `evidence/`):
+`review-surface.txt`, `provider-readiness.txt`, `performance.txt`.
+
+## Provider status — both externally blocked
+
+- **Codex: blocked by the operator's own environment.** The product UI reports
+  it verbatim: *"Codex app-server provider probe failed: failed to reload
+  config: `~/.codex/config.toml:8:16`: unknown variant `default`, expected
+  `fast` or `flex`."* The provider is listed `status: error` with `models: []` —
+  it degrades visibly and is never substituted. **The fix is one line in the
+  operator's config file, which was deliberately not modified.**
+- **Claude: authenticated and ready, then quota-limited.** A real run was
+  dispatched through the product path (`session-created`, `message-accepted`,
+  `activity`), and the provider returned *"Claude usage limit reached. This turn
+  is paused until the limit resets in 316h 8m."* The run became a durable
+  terminal `failed` — **not stranded in `dispatching`** — and a duplicate start
+  was refused with `already-dispatched`. **Not retried**, per the mandate.
+- **OpenCode: not running.** The `t3-oc-server` scheduled task exists but is in
+  `Ready` (not running) state and port 41902 is closed. Starting the
+  developer's scheduled task was not attempted.
+
+Proven live along the way: approval **fails closed** without the server-computed
+plan fingerprint (`run refused: stale-approval`), the fingerprint is supplied by
+the server on the awaiting-approval attention item (the browser never computes
+it), and registered projects, runs, and evidence **survived a server restart**.
+
+## Performance (measured, not inferred)
+
+Dev build, one project, one worktree, 2-file change set:
+
+| Call | Time |
+| --- | --- |
+| Web shell DOMContentLoaded / load | 102 ms / 103 ms |
+| `GET /projects/:id/overview` | **936 ms** |
+| `GET /runs/:p/:s/review` | 197 ms |
+| `POST /runs/:p/:s/diff` | 87 ms |
+| `GET /providers` | 8 ms |
+
+**Risk:** `projectOverview` shells out to git per worktree and costs 936 ms for a
+*single* worktree, and the workspace polls it every 4 s. The contract's "warm
+useful workspace with ~20 work units within 5 s" is **not demonstrated** and is
+at risk. A 500-file change set was also not exercised.
+
 ## Checks run
 
 | Suite | Result |
 | --- | --- |
-| `apps/web/src/features/workspace` + `adaptive-workspace-v2` | 77 passed (5 files) |
+| `apps/web/src/features/workspace` + `adaptive-workspace-v2` | 82 passed (6 files) |
 | `apps/server/src/product` + `packages/product-store` | 113 passed (13 files) |
 | `apps/server/src/provider/Layers/CodexSessionRuntime.test.ts` | 44 passed |
 | `apps/server/integration/productHttp` + `coordinatorHttp` | 3 passed |
-| `apps/web` typecheck (`tsgo --noEmit`) | clean |
-| `apps/server` typecheck | clean (pre-existing suggestions only) |
-| `packages/product-store` typecheck | clean |
+| `apps/web` / `apps/server` / `packages/product-store` typecheck | clean |
 | `vp lint` on changed areas | warnings only, all pre-existing patterns |
 
 New tests added this session:
@@ -95,36 +197,55 @@ New tests added this session:
   a required check that never ran blocks even though nothing is marked failed.
 - `reviewDetailState.test.ts` — step contract beats global flag; `not run`;
   advisory failure stays out of required; file filtering.
+- `productApi.test.ts` — empty successful responses resolve; error statuses
+  still fail and carry the server's message and code. **Mutation-checked**: the
+  empty-body cases fail without the fix.
 - `CodexSessionRuntime.test.ts` — `thread/start` params decode against the
   generated schema for every runtime mode; a verbatim 0.125.0 reply decodes;
   the config failure is rewritten; unrelated failures are left alone.
 - `migrations.test.ts` — ordered application, restart preservation including
   migration-10 reviewed markers, newer-schema refusal.
 - `httpAuth.test.ts` — all 46 endpoints and all state-changing endpoints carry
-  `EnvironmentAuthenticatedAuth`. Mutation-checked: with a wrong middleware key
-  the test fails listing every endpoint, so it is not vacuous.
+  `EnvironmentAuthenticatedAuth`. **Mutation-checked**: with a wrong middleware
+  key the test fails listing every endpoint, so it is not vacuous.
 - `loopbackBinding.test.ts` — loopback forms accepted, wildcard and LAN
   addresses refused, malformed addresses not mistaken for loopback.
+- `productHttp.integration.test.ts` — review-surface refusals map to 404/400,
+  not 500.
 
 ## Not done / still open
 
-- **Browser verification and screenshots** were not reached in this session.
-  Every state-coverage claim in `NEXT.md` Phase 3 remains unproven in a real
-  browser.
-- **Real multi-agent OpenCode pipeline (Phase 4)** not re-run this session.
-- **Claude provider diagnostic** not run this session.
-- **Performance measurements** (shell < 2 s, warm workspace < 5 s, 500-file
-  bound) not measured this session.
+- **The real multi-agent pipeline (Phase 4) is unproven.** One approval, two
+  independent implementers in separate worktrees, a dependent reviewer, trusted
+  checks, a daemon restart mid-run, and final human acceptance were **not**
+  exercised end to end — no provider was available to do the work.
+- **Trusted checks were never executed against real evidence** (the demo step
+  declared none), so `requiredChecks` pass/fail/stale behaviour is covered only
+  by focused tests.
+- **Human acceptance of a genuinely merge-ready change was not performed**, only
+  its refusal. No run reached `completed` with current evidence.
+- **The ~20-worktree performance target is unmeasured** and at risk (above).
+- **A 500-file change set** was not rendered; pagination is implemented and
+  unit-tested but not measured.
 - **Packaging / clean local-beta startup** not re-verified this session.
 - The loopback refusal is scoped to the product HTTP surface. The T3 host still
   accepts `--host`, `--share`, Tailscale, and relay for its own surfaces; a
   decision on whether the product build should disable those host-wide is still
   open and was deliberately not taken here.
+- **Cosmetic:** the workspace polls `latestEvidence` for a run with no evidence
+  and the browser logs a 404 each cycle. Harmless and caught by the client, but
+  it is console noise that would bury real errors. Fixing it means changing the
+  endpoint's wire contract, judged riskier than the noise late in the session.
 
 ## First recommended action for the next session
 
-Browser verification: start an isolated dev server against repository-local
-state, walk the review surface and the adaptive workspace at ~900px and a normal
-desktop width, exercise keyboard-only navigation, capture screenshots for the
-launch states listed in `NEXT.md` Phase 3, and check the console for errors and
-for any secret in rendered output.
+Correct `~/.codex/config.toml:8` in the operator's environment — change
+`service_tier = "default"` to `"fast"` or `"flex"`. That single line is the only
+thing standing between the current state and a working provider: Claude is
+quota-limited for ~13 days and OpenCode's server is not running, so Codex is the
+nearest path to the Phase 4 multi-agent pipeline, trusted checks against real
+evidence, and a genuine human acceptance of a merge-ready change.
+
+Then, before the pipeline work, measure `projectOverview` against a project with
+~20 registered worktrees; if it scales linearly it will miss the 5 s target and
+needs batching or caching.
