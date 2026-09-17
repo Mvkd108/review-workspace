@@ -17,6 +17,27 @@ Baseline adaptive tests 60/60; workspace suite 11/11.
 **Review-detail backend is COMPLETE** (commit `deee883af`): per-file diff
 endpoint (traversal-proof), hash-bound reviewed markers (migration 10) that
 reset on patch change, and a merge-readiness verdict over the review endpoint.
+Corrected `d1487d849`: that verdict was weaker than the acceptance gate and is
+now one shared computation, plus the step's `requiredCheckIds` and per-file
+working-tree status.
+
+**Review-detail UI is COMPLETE and mounted** (`b9086dbb8`, `ed9a4401e`,
+`78f53c86e`, `d1487d849`). Earlier notes calling this future work were stale:
+the panel had landed but was never mounted and was shadowed by an older
+same-named panel. It is now the single review surface in the Verify tab.
+Remaining gap: it has **not** been browser-verified.
+
+**Codex is NOT blocked by a protocol mismatch** (`9d2095a1a`). The recorded
+"T3↔codex `thread/start` schema mismatch" does not exist — the installed
+codex 0.125.0 accepts the product's exact params. The blocker is the host's own
+`~/.codex/config.toml:8` (`service_tier = "default"`, invalid for 0.125.0),
+which makes the app-server refuse every thread operation. Correcting that one
+line in the operator's environment should unblock real Codex turns; the product
+now explains the failure instead of surfacing an opaque RPC error.
+
+**Schema and security gates landed** (`2d35bfed7`, `f1c66d925`): a newer unknown
+product schema is refused, a non-loopback bind of the product surface is
+refused, and auth coverage across all 46 endpoints is asserted by test.
 
 Checkpoint 0 (independent audit) is **complete**: claims verified, three store
 defects fixed (evidence ordering, lease race typing, approved-plan immutability
@@ -24,8 +45,9 @@ at rest) with regression tests, focused suites re-run. See
 `sessions/2026-09-12-independent-audit.md` and commit `79a76df55`.
 
 Checkpoint 1 (real-provider vertical slice) is **COMPLETE via OpenCode**:
-Codex turns still fail on an upstream T3↔codex `thread/start` schema mismatch,
-and Claude was session-limited, so OpenCode became the primary provider path.
+Codex turns failed at the time (later diagnosed in `9d2095a1a` as the host's own
+codex config, **not** a schema mismatch) and Claude was session-limited, so
+OpenCode became the primary provider path.
 OpenCode is enabled in T3 against a persistent external server (`serverUrl`
 http://127.0.0.1:41902; schtasks task `t3-oc-server`; the server password is
 loaded from the `OPENCODE_SERVER_PASSWORD` environment variable, never from
@@ -89,15 +111,18 @@ Remaining phases, in order:
    launches coordinator + two independent implementers (separate worktrees) + a
    dependent reviewer + trusted checks + final human acceptance; real restart
    proof; non-secret ledger.
-4. **Phase 5 — Provider-neutral beta scenarios.** Codex `thread/start` protocol
-   fix inside the harness boundary with a regression test and one real turn;
-   one Claude diagnostic (no retry on quota); scenario gate where providers are
-   available.
-5. **Phase 6 — Security, performance, release gate.** Loopback-only, auth on
-   every endpoint, no credential in persistence/exports/logs, bounded diff
-   rendering, plan preview performs no provider call, shell < 2 s, warm ~20
-   worktrees useful < 5 s, restart survival, migrations from every supported
-   schema, local-beta startup from clean docs, T3 attribution preserved;
+4. **Phase 5 — Provider-neutral beta scenarios.** Codex is diagnosed and
+   regression-tested (`9d2095a1a`); what remains is one real Codex turn, which
+   needs `~/.codex/config.toml:8` corrected in the operator's environment first
+   (`service_tier` must be `fast` or `flex`). Then one Claude diagnostic (no
+   retry on quota) and the scenario gate where providers are available.
+5. **Phase 6 — Security, performance, release gate.** Loopback-only and auth on
+   every endpoint are **done and gated by test** (`f1c66d925`); migrations in
+   order, restart preservation, and newer-schema refusal are **done**
+   (`2d35bfed7`). Still open: no credential in persistence/exports/logs
+   re-verified, bounded diff rendering measured, plan preview performs no
+   provider call, shell < 2 s, warm ~20 worktrees useful < 5 s, restart
+   survival, local-beta startup from clean docs, T3 attribution preserved;
    execute the release checklist.
 6. **Final report + classification** (`LAUNCH-READY BETA` / `PARTIAL` /
    `BLOCKED`).

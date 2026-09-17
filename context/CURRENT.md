@@ -1,6 +1,58 @@
 # Current state
 
-Last updated: 2026-09-13
+Last updated: 2026-09-17
+
+## September 17 — review-surface correctness, Codex diagnosis, security and schema gates
+
+Commits in `review-workspace-next`, in order. Full detail:
+`sessions/2026-09-17-review-surface-security-gates.md`.
+
+- **`d1487d849` — one merge-readiness truth, and the review surface is mounted.**
+  `reviewDetail` previously computed a weaker verdict than `canAccept`: it only
+  looked for a check result explicitly marked `failed` and ignored evidence
+  staleness, run state, and required checks that never ran, so the surface could
+  offer an acceptance the gate would refuse. Both now come from one
+  `readinessReasons` computation and are asserted equal by test. The review
+  payload also carries the step's `requiredCheckIds` and current per-file
+  working-tree status.
+  On the web side the review-detail panel existed but **was never mounted**, and
+  an older panel of the same exported name shadowed it. The real panel is now
+  the single review surface in the Verify tab, driven by `useReviewDetail` over
+  the selected run; the duplicate is gone. Required/advisory now follows the
+  step contract rather than a global definition flag, a required check with no
+  result reads `not run`, rejection is no longer disabled when the change is not
+  merge ready, "Re-verify" re-runs verification against Git, and the file list
+  has working-tree status, filtering, arrow-key navigation, and per-row
+  accessible names.
+- **`9d2095a1a` — the recorded Codex `thread/start` schema mismatch does not
+  exist.** Probing the installed `codex app-server` (codex-cli 0.125.0) with the
+  exact params the product builds returns a valid reply that decodes into the
+  runtime's metadata. The real failure is the host's `~/.codex/config.toml:8`
+  (`service_tier = "default"`, which 0.125.0 rejects); the app-server then
+  refuses every thread operation with `-32600 failed to load configuration`.
+  Supplying a valid `service_tier` made the same request succeed. The config
+  file was not modified — it is the developer's environment. `openCodexThread`
+  now reports what happened, that no model was contacted, and the exact position
+  and reason to correct.
+- **`2d35bfed7` — a product database written by a newer build is refused.** The
+  migrator only applies migrations it is missing, so an older build opening a
+  newer database proceeded silently against a schema it does not understand.
+  Opening now fails closed naming the offending migration ids.
+- **`f1c66d925` — non-loopback bind refused; auth coverage gated.** `host` came
+  from flags/env/bootstrap unvalidated, so a non-loopback value would serve
+  approvals, dispatch, worktree writes, and human acceptance on a reachable
+  interface. The product surface now refuses to start and names the configured
+  host; a wildcard bind counts as reachable. Scoped to the product surface, so
+  the T3 foundation's own remote capabilities are untouched. A separate test
+  walks the declared API and asserts all 46 endpoints — and all state-changing
+  endpoints — carry `EnvironmentAuthenticatedAuth`.
+
+### Still unproven after this session
+
+Browser verification and screenshots, the real multi-agent OpenCode pipeline,
+a Claude provider diagnostic, performance measurements, and clean local-beta
+packaging startup were **not** re-run on 2026-09-17. Nothing below should be
+read as browser-verified unless it says so.
 
 ## September 13 (evening) — adaptive workspace integration and review-detail backend
 
