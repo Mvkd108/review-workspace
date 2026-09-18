@@ -284,6 +284,73 @@ than incidental.
   itself in the reasons; **a failing advisory check** is recorded with its bound
   fingerprint and does not block. Both tested against real processes.
 
+## Continuation 2 — Codex unblocked, local beta proven, and a stranded run made visible
+
+### The documented local-beta path works end to end
+
+Exercised exactly as written in `docs/internals/review-workspace-local-beta.md`,
+on a fresh `--base-dir`:
+
+- `node apps/server/src/bin.ts serve --base-dir <dir> --no-browser --port 4317`
+  starts headless and prints a pairing URL. **Bound to `127.0.0.1` only**
+  (netstat), LAN refused.
+- `node apps/server/src/bin.ts pair --base-dir <dir>` mints a fresh token; the
+  documented OAuth token-exchange returns a bearer with
+  `orchestration:read`/`orchestration:operate`.
+- `node apps/server/src/bin.ts project add <path> --base-dir <dir>` registers a
+  project, immediately visible on `GET /api/product/projects`.
+- The authenticated product API answers on the bearer.
+- Restarting on a different port against the same `--base-dir` preserved the
+  project, plan, run, and evidence.
+
+### Codex is unblocked without touching the operator's config
+
+`codex app-server --config service_tier=fast` accepts `thread/start` with no
+inline config, confirming the config file is the only obstacle. With
+`T3CODE_CODEX_LAUNCH_ARGS="--config service_tier=fast"`, **`GET
+/api/product/providers` reports codex `ready` with 5 models** (it reports
+`error` without it). Claude also reports `ready` with 10 models.
+
+### One approval really does start the pipeline
+
+Saving a plan, reading its **server-computed** fingerprint from the
+awaiting-approval attention item, and approving with it dispatched the run
+automatically through the scheduler — the operator approves once and the
+pipeline starts. Approving without the fingerprint is refused
+(`run refused: stale-approval`), and a duplicate start is refused
+(`already-dispatched`).
+
+### A real defect: a silent run was invisible
+
+`6332ad3cc`. The dispatched Codex run reached `message-accepted` and
+`session-created` and then produced **nothing** — for minutes, on two
+independent server instances, with no terminal transition, no error, and no
+attention item. No codex session rollout file was ever created, so the provider
+thread never opened.
+
+The product half of this is now fixed. The run state stays `running` on purpose
+— the product cannot prove the agent stopped, and claiming failure would be the
+same kind of lie as claiming success — but the overview now reports a `stalled`
+attention item carrying how long the run has been silent and that cancelling is
+available. Verified against the real stuck run after a restart: *"the run has
+reported nothing for 6 minutes; … Cancel it if it is not making progress."*
+
+### Still open on Codex — precise blocker
+
+**Why the Codex thread never opens is not diagnosed.** Facts, no inference:
+
+- The provider probe reports `ready` with 5 models, so discovery reaches codex.
+- The spawned `codex app-server` process command line does **not** contain the
+  `service_tier` override, so `T3CODE_CODEX_LAUNCH_ARGS` is not reaching the
+  spawned process even though the probe path evidently honours it.
+- No codex session rollout file appears for a dispatched run, and the server log
+  records nothing about the dispatch.
+
+The next step is to establish whether `resolveCodexLaunchArgs` is being called
+with a filtered `environment` on the session path (`CodexAdapter.ts` passes
+`options?.environment`, not `process.env`), and whether a `thread/start` failure
+on that path is swallowed rather than surfaced as a run event.
+
 ## Not done / still open
 
 - **The real multi-agent pipeline (Phase 4) is unproven.** One approval, two
@@ -297,7 +364,9 @@ than incidental.
   its refusal. No run reached `completed` with current evidence.
 - **A 500-file change set has not been rendered in a browser.** The server side
   is measured and bounded; DOM row counts at that size are still unproven.
-- **Packaging / clean local-beta startup** not re-verified this session.
+- **A production build was not produced.** The documented local-beta path runs
+  from source; `pnpm build` across apps, the desktop artifact, and the native
+  resource monitor were not exercised.
 - The loopback refusal is scoped to the product HTTP surface. The T3 host still
   accepts `--host`, `--share`, Tailscale, and relay for its own surfaces; a
   decision on whether the product build should disable those host-wide is still

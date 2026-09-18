@@ -94,6 +94,19 @@ Git evidence:
   same class (`timedOut`/`durationMs` dropped from check results). A check's
   captured `stdout`/`stderr` stay off the wire deliberately, now asserted.
 
+- **`6332ad3cc` — a silent run was invisible.** A dispatched run whose provider
+  stops reporting stayed `running` indefinitely with no terminal transition, no
+  error, and no attention item, so a stuck run looked exactly like a working
+  one. Reproduced on two independent server instances. The run state stays
+  `running` deliberately — the product cannot prove the agent stopped — but the
+  overview now reports a `stalled` attention item with how long it has been
+  silent and that cancelling is available.
+- **The documented local-beta path is proven end to end**: `serve` on a fresh
+  `--base-dir` (loopback only), `pair`, the OAuth token exchange, `project add`,
+  the authenticated product API, and project/plan/run/evidence surviving a
+  restart onto a different port. Codex reports `ready` with 5 models when
+  started with `T3CODE_CODEX_LAUNCH_ARGS="--config service_tier=fast"`.
+
 ### Still unproven after this session
 
 The real multi-agent pipeline (one approval → two implementers in separate

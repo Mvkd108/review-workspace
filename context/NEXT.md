@@ -33,10 +33,24 @@ there: the route did not render at all, the workspace polled a hardcoded
 `project-1`, the identity frame named a different run than its evidence, and
 every void-returning endpoint threw after succeeding. All fixed and tested.
 
-**Both providers are externally blocked.** Codex by the operator's own
-`~/.codex/config.toml:8`; Claude by a ~13-day usage limit hit mid-run; OpenCode's
-`t3-oc-server` task is not running. Phase 4 cannot proceed until one is
-available. **Correcting the codex config line is the cheapest unblock.**
+**Codex reports `ready` with 5 models** when the server is started with
+`T3CODE_CODEX_LAUNCH_ARGS="--config service_tier=fast"` — no edit to the
+operator's config file needed. Claude reports `ready` but is quota-limited for
+~13 days; OpenCode's `t3-oc-server` task is not running.
+
+**Phase 4 is still blocked, but for a different and narrower reason.** A
+dispatched Codex run reaches `message-accepted` / `session-created` and then
+never opens a provider thread and never reports again. The product now surfaces
+that as a `stalled` attention item (`6332ad3cc`) instead of leaving it
+invisible, but the underlying Codex non-start is undiagnosed. Two concrete
+leads: the spawned `codex app-server` command line does not carry the
+`service_tier` override even though the probe path honours it, and
+`CodexAdapter.ts` resolves launch args from `options?.environment` rather than
+`process.env`.
+
+**The documented local-beta path is proven**: `serve`, `pair`, token exchange,
+`project add`, authenticated product API, loopback-only binding, and state
+surviving a restart onto a different port with the same `--base-dir`.
 
 **Codex is NOT blocked by a protocol mismatch** (`9d2095a1a`). The recorded
 "T3↔codex `thread/start` schema mismatch" does not exist — the installed
