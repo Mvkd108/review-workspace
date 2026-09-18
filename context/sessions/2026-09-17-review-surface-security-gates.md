@@ -213,20 +213,90 @@ New tests added this session:
 - `productHttp.integration.test.ts` — review-surface refusals map to 404/400,
   not 500.
 
+## Continuation — performance at scale and the trusted-check contract
+
+Four more commits after the browser pass, all reachable without a provider.
+
+### Performance: both recorded risks closed, measured against real repositories
+
+`bbfe184af`. The earlier 936 ms single-worktree reading was the tip of a
+sequential-git problem in both hot paths.
+
+| Scenario | Before | After |
+| --- | --- | --- |
+| `projectOverview`, 21 worktrees + 20 work units | 6992 ms | **2859 ms** |
+| `verifyRun`, 500-file change set | 23495 ms | **1001 ms** |
+| `reviewDetail`, 500-file change set | 23027 ms | **1056 ms** |
+
+Three changes: worktree inspection runs concurrently (bounded by CPU count)
+instead of four serial git calls per worktree, one worktree at a time; evidence
+staleness is computed once per worktree rather than once per run; and
+`changedFileIdentities` takes the whole change set from a single `git diff HEAD`
+instead of a process per file.
+
+That last one is load-bearing for reviewed markers — the batched split must
+produce byte-identical patch text to the per-file path, or every marker would
+reset on the next verification. `gitEvidence.test.ts` pins that equality across
+nested paths and a path with spaces, and any section that cannot be identified
+in the combined output falls back to its own `git diff`.
+
+Both budgets are now committed as benchmarks (`projectReviewScale.test.ts`,
+`verificationScale.test.ts`), so they keep being checked. The 500-file test also
+asserts the review payload carries no file contents.
+
+### Trusted checks could not actually be used
+
+`2a79b0343`, `95c271e4a`. Two defects, found by asking what advisory checks
+actually do.
+
+- **`PlanStepWire` carried no check contract at all.** A plan saved through the
+  product's own HTTP API had `requiredChecks` silently stripped on decode, so
+  `canAccept` iterated an empty list and gated on nothing. Proven with an
+  integration test that saves a plan with a check contract and reads it back:
+  before the fix, `expected undefined to deeply equal ['git-status']`.
+- **Advisory checks did not exist.** `TrustedCheckConfig.required` was never
+  consulted for execution and `verifyRun` ran only the required list, so no
+  advisory result could ever be recorded — the review surface's Advisory section
+  could never populate and the contract's "advisory check failure" state was
+  unreachable. Steps now carry `advisoryChecks`, which execute and are recorded
+  like required checks but never gate.
+
+A round-trip guard (`wireRoundTrip.test.ts`) then found a second instance of the
+same class: `TrustedCheckResultWire` dropped `timedOut` and `durationMs`, so an
+operator blocked by a required check could not tell a failure from a timeout.
+Both now cross, and the UI reads a timed-out check as "timed out". The captured
+`stdout`/`stderr` stay off the wire **deliberately** — arbitrary process output
+must not reach UI state or exports — and that exclusion is now asserted rather
+than incidental.
+
+### Verified, not assumed
+
+- **Trusted-check provenance is host-owned.** The only writer is the
+  authenticated `POST /api/product/check-definitions`; the only executor reads by
+  `checkId` from the approved step. Nothing reads a command from the worktree or
+  repository, so no repository-controlled command execution is possible.
+- **The runner's safety properties are already covered** by
+  `runTrustedCheck.test.ts`: hash-pinned definitions refused when modified,
+  `shell: false` with punctuation passed literally, an environment allowlist,
+  directory traversal outside the registered worktree refused, bounded output,
+  and a timeout that kills the process tree and never passes.
+- **A required check that really runs and fails** blocks acceptance and names
+  itself in the reasons; **a failing advisory check** is recorded with its bound
+  fingerprint and does not block. Both tested against real processes.
+
 ## Not done / still open
 
 - **The real multi-agent pipeline (Phase 4) is unproven.** One approval, two
   independent implementers in separate worktrees, a dependent reviewer, trusted
   checks, a daemon restart mid-run, and final human acceptance were **not**
   exercised end to end — no provider was available to do the work.
-- **Trusted checks were never executed against real evidence** (the demo step
-  declared none), so `requiredChecks` pass/fail/stale behaviour is covered only
-  by focused tests.
+- **Trusted checks have not run in a browser session**, though they are now
+  covered against real processes at the service level (pass, fail, advisory,
+  timeout, traversal refusal, hash-pin refusal).
 - **Human acceptance of a genuinely merge-ready change was not performed**, only
   its refusal. No run reached `completed` with current evidence.
-- **The ~20-worktree performance target is unmeasured** and at risk (above).
-- **A 500-file change set** was not rendered; pagination is implemented and
-  unit-tested but not measured.
+- **A 500-file change set has not been rendered in a browser.** The server side
+  is measured and bounded; DOM row counts at that size are still unproven.
 - **Packaging / clean local-beta startup** not re-verified this session.
 - The loopback refusal is scoped to the product HTTP surface. The T3 host still
   accepts `--host`, `--share`, Tailscale, and relay for its own surfaces; a

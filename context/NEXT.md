@@ -46,6 +46,15 @@ which makes the app-server refuse every thread operation. Correcting that one
 line in the operator's environment should unblock real Codex turns; the product
 now explains the failure instead of surfacing an opaque RPC error.
 
+**Performance budgets are met and benchmarked** (`bbfe184af`): the overview over
+21 worktrees and 20 work units runs in 2859 ms (budget 5000 ms), and a 500-file
+change set verifies in ~1 s where it previously took ~23 s.
+
+**Trusted-check gating works now** (`2a79b0343`, `95c271e4a`): a plan saved
+through the API used to lose its `requiredChecks` entirely, so acceptance gated
+on nothing; advisory checks were never executed at all. Both fixed, with a wire
+round-trip guard to stop the same class of silent field drop recurring.
+
 **Schema and security gates landed** (`2d35bfed7`, `f1c66d925`): a newer unknown
 product schema is refused, a non-loopback bind of the product surface is
 refused, and auth coverage across all 46 endpoints is asserted by test.

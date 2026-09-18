@@ -78,6 +78,22 @@ Git evidence:
 - Projects, runs, and evidence survived a server restart.
 - The server binds `127.0.0.1` only.
 
+- **`bbfe184af` — both performance risks closed, measured against real
+  repositories.** `projectOverview` over 21 worktrees and 20 work units went
+  6992 ms → **2859 ms**; `verifyRun` over a 500-file change set went 23495 ms →
+  **1001 ms** and `reviewDetail` 23027 ms → **1056 ms**. Worktree inspection and
+  staleness now run concurrently and are computed once per worktree, and
+  `changedFileIdentities` takes the whole change set from one `git diff HEAD`
+  instead of a process per file. Both budgets are committed as benchmarks.
+- **`2a79b0343` / `95c271e4a` — trusted-check gating could not actually be
+  used.** `PlanStepWire` carried no check contract, so a plan saved through the
+  product's own API had `requiredChecks` silently stripped and acceptance gated
+  on nothing. Advisory checks did not exist at all: only the required list was
+  ever executed, so the review surface's Advisory section could never populate.
+  Both fixed, and a wire round-trip guard then caught a second instance of the
+  same class (`timedOut`/`durationMs` dropped from check results). A check's
+  captured `stdout`/`stderr` stay off the wire deliberately, now asserted.
+
 ### Still unproven after this session
 
 The real multi-agent pipeline (one approval → two implementers in separate
@@ -85,11 +101,11 @@ worktrees → dependent reviewer → trusted checks → restart → human accept
 was **not** exercised: Codex is blocked by the operator's own
 `~/.codex/config.toml:8`, Claude hit a ~13-day usage limit mid-run, and the
 OpenCode server is not running. Trusted checks were never run against real
-evidence, no run reached `completed` with current evidence so a genuine human
-acceptance was never performed, the ~20-worktree performance target is
-unmeasured (and at risk — `projectOverview` costs 936 ms for one worktree), a
-500-file change set was not rendered, and clean local-beta packaging startup was
-not re-verified.
+evidence, and no run reached `completed` with current evidence, so a genuine human
+acceptance was never performed. Trusted checks are covered against real
+processes at the service level but have not run in a browser session, a
+500-file change set has not been rendered in a browser, and clean local-beta
+packaging startup was not re-verified.
 
 ## September 13 (evening) — adaptive workspace integration and review-detail backend
 
