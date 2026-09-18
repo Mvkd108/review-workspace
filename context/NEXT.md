@@ -38,15 +38,25 @@ every void-returning endpoint threw after succeeding. All fixed and tested.
 operator's config file needed. Claude reports `ready` but is quota-limited for
 ~13 days; OpenCode's `t3-oc-server` task is not running.
 
+**A stuck run blocks its worktree permanently, and that is the top defect.**
+Cancellation asks the provider to interrupt and waits for an acknowledgement
+that never comes when the provider is silent; the run stays `running` and its
+write lease is never released, so every later run on that worktree is refused
+`lease-held`. The operator is now told this clearly (`6332ad3cc`, `b978e3f80`),
+but **the lease is still not releasable without a restart**. Deciding how an
+operator breaks a held lease — forced terminal transition, recovery-decision
+handoff, or an acknowledged steal — is the next design decision and was
+deliberately not taken.
+
 **Phase 4 is still blocked, but for a different and narrower reason.** A
 dispatched Codex run reaches `message-accepted` / `session-created` and then
 never opens a provider thread and never reports again. The product now surfaces
 that as a `stalled` attention item (`6332ad3cc`) instead of leaving it
-invisible, but the underlying Codex non-start is undiagnosed. Two concrete
-leads: the spawned `codex app-server` command line does not carry the
-`service_tier` override even though the probe path honours it, and
-`CodexAdapter.ts` resolves launch args from `options?.environment` rather than
-`process.env`.
+invisible, but the underlying Codex non-start is undiagnosed. The `CodexAdapter` launch-args lead was real and is fixed
+(the session path resolved the override from a curated environment while the
+probe falls back to `process.env`), but whether it caused the stall is **not**
+established. The other "lead" recorded earlier — a spawned app-server without
+the override — was measuring the operator's Codex desktop app and is withdrawn.
 
 **The documented local-beta path is proven**: `serve`, `pair`, token exchange,
 `project add`, authenticated product API, loopback-only binding, and state

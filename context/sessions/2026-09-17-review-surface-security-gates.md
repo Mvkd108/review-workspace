@@ -351,6 +351,72 @@ with a filtered `environment` on the session path (`CodexAdapter.ts` passes
 `options?.environment`, not `process.env`), and whether a `thread/start` failure
 on that path is swallowed rather than surfaced as a run event.
 
+## Continuation 3 — the Codex stall diagnosed, and cancellation found broken
+
+### Correcting my own earlier inference
+
+Continuation 2 recorded that "the spawned `codex app-server` command line does
+not carry the `service_tier` override". **That observation was measuring the
+wrong process.** Its parent is `ChatGPT.exe` — the operator's Codex *desktop
+app*, which runs its own app-server. Any conclusion drawn from it is withdrawn.
+
+### What the stall actually was
+
+Working from the real run rather than the wrong process:
+
+- `plan-beta-1` went silent and stayed `running`.
+- Two later runs on the same worktree failed immediately with `lease-held`.
+
+That is **the one-writer-per-worktree invariant working correctly** — the later
+runs were refused rather than queued, stolen, or run concurrently. They never
+reached Codex at all, which is why no provider thread appeared for them.
+
+So the original question narrows to a single silent run, and to something worse
+that it exposed.
+
+### `6332ad3cc` / `b978e3f80` — cancellation did not work
+
+`cancelRun` asks the provider to interrupt and relies entirely on the provider
+reporting back before the run terminates and the write lease is released. When
+the provider goes silent — exactly when an operator reaches for cancel — the
+request returns `200`, the run stays `running` forever, and **the write lease is
+never released**. One stuck run therefore blocks its worktree permanently while
+the operator is told nothing.
+
+Reproduced end to end: cancel returned 200 and changed nothing, twice, on two
+server instances; subsequent runs failed `lease-held`.
+
+Two fixes, both verified against the real stuck run:
+
+- A run that has reported nothing past a threshold is surfaced as a `stalled`
+  attention item. The run state stays `running` on purpose — the product cannot
+  prove the agent stopped, and inventing a terminal state would be the same
+  class of lie as trusting an agent's claim.
+- A cancellation request is recorded as a durable run event **before** the
+  provider is asked, so an unacknowledged interrupt survives a restart. The
+  attention item then distinguishes a run that is merely quiet from one that was
+  told to stop and did not, and says the worktree stays blocked until it ends:
+  *"cancellation was requested but the provider has not acknowledged it, and the
+  run has reported nothing for 32 minutes. It still holds the write lease on
+  this worktree…"*
+
+Also in `b978e3f80`: the Codex **session** path resolved
+`T3CODE_CODEX_LAUNCH_ARGS` from a curated environment that does not carry it,
+while the **probe** path falls back to `process.env`. Discovery could therefore
+report `ready` while the session that runs the turn launched without the
+override. Aligned and tested. Whether this was the cause of the original stall is
+**not** established — the lease finding intervened before it could be isolated.
+
+### The open design decision
+
+Releasing a write lease held by a run whose agent may still be writing is a
+deliberate safety constraint, not an oversight. How an operator breaks that lease
+— a forced terminal transition, a `needs-recovery-decision` handoff, or a
+lease-steal with explicit acknowledgement — is a product decision that should be
+made deliberately. It was **not** taken here. Until it is, a silent run must be
+ended by restarting against the same `--base-dir` and reconciling, or the
+worktree stays blocked.
+
 ## Not done / still open
 
 - **The real multi-agent pipeline (Phase 4) is unproven.** One approval, two
