@@ -7,6 +7,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project uses [semantic versioning](https://semver.org/spec/v2.0.0.html).
 While the project is pre-1.0, minor versions may change the schema.
 
+## [0.5.0-beta.0] — 2026-12-01
+
+First slice toward T3 Code parity, by owner decision recorded in
+`context/LAUNCH_CONTRACT.md` (2026-12-01 amendment).
+
+### Added
+
+- **Managed threads.** Start Claude Code or Codex in a registered worktree from
+  the new **Thread** tab, follow the turn live, send follow-ups that resume the
+  provider session, and stop a running turn. Permission modes: Plan,
+  Auto-accept edits (default), Auto, Full access. One running turn per worktree.
+- Schema types `Thread`, `ThreadEvent`, `ThreadItem`, `ThreadDetail`,
+  `ProviderKind`, `RuntimeMode`, and the threads routes in OpenAPI:
+  `GET|POST /work-units/{id}/threads`, `GET /threads/{id}`,
+  `POST /threads/{id}/turns`, `POST /threads/{id}/stop`, and the SSE stream
+  `GET /threads/{id}/events?after=<seq>`.
+- Storage migration 3 (`threads`, `thread_events`). Turns cut off by a host
+  restart are recorded as interrupted.
+- A running managed turn shows as `working` agent activity in the queue.
+
+### Security
+
+- Mutating requests with a non-loopback `Origin` are refused with 403. A
+  text/plain POST from any web page previously skipped CORS preflight.
+
+### Changed
+
+- Archiving or unregistering a work unit stops its running turn first.
+
 ## [0.4.0-beta.0] — 2026-08-25
 
 First public release. This is a **beta**: the software is used daily against

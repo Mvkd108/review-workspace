@@ -1,6 +1,6 @@
 {
   "name": "@review-workspace/adapter-api",
-  "version": "0.4.0-beta.0",
+  "version": "0.5.0-beta.0",
   "description": "Adapter interfaces for Review Workspace",
   "license": "Apache-2.0",
   "repository": {

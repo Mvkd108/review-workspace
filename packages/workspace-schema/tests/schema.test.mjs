@@ -5,14 +5,14 @@ import test from 'node:test';
 test('published JSON schema and OpenAPI share the package version', async () => {
   const schema = JSON.parse(await readFile(new URL('../schema/workspace.schema.json', import.meta.url)));
   const openapi = JSON.parse(await readFile(new URL('../openapi.json', import.meta.url)));
-  assert.equal(schema.properties.schemaVersion.const, '0.4.0-beta.0');
-  assert.equal(openapi.info.version, '0.4.0-beta.0');
+  assert.equal(schema.properties.schemaVersion.const, '0.5.0-beta.0');
+  assert.equal(openapi.info.version, '0.5.0-beta.0');
 });
 
 // The launch contract forbids releasing with the schema, the OpenAPI document,
 // and the schema version out of step. The npm version is what a consumer pins,
 // so it has to say the same thing as the payload it ships; publishing 0.2.0 with
-// a 0.4.0-beta.0 body would misdescribe the contract to anyone installing it.
+// a 0.5.0-beta.0 body would misdescribe the contract to anyone installing it.
 test('the npm package version matches the schema version it ships', async () => {
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url)));
   const source = await readFile(new URL('../src/index.ts', import.meta.url), 'utf8');
@@ -53,4 +53,18 @@ test('OpenAPI covers the archive, unarchive, and bulk archive operations', async
   assert.equal(openapi.paths['/work-units/{id}/archive'].post.summary.includes('Archive'), true);
   assert.equal(openapi.paths['/work-units/{id}/unarchive'].post.summary.includes('Restore'), true);
   assert.equal(openapi.paths['/work-units/archive'].post.summary.includes('multiple'), true);
+});
+
+test('managed threads use the T3 Code vocabulary and stay out of snapshots', async () => {
+  const schema = JSON.parse(await readFile(new URL('../schema/workspace.schema.json', import.meta.url)));
+  const openapi = JSON.parse(await readFile(new URL('../openapi.json', import.meta.url)));
+  const thread = schema.$defs.thread;
+  assert.deepEqual(thread.properties.provider.enum, ['claude-code', 'codex']);
+  assert.deepEqual(thread.properties.runtimeMode.enum, ['plan', 'auto-accept-edits', 'auto', 'full-access']);
+  assert.deepEqual(thread.properties.status.enum, ['idle', 'running']);
+  assert.ok(!('threads' in schema.properties), 'thread content is served by the threads API, not in snapshots');
+  assert.ok(!('threads' in schema.$defs.workUnitView.properties));
+  for (const route of ['/work-units/{id}/threads', '/threads/{threadId}', '/threads/{threadId}/turns', '/threads/{threadId}/stop', '/threads/{threadId}/events']) {
+    assert.ok(openapi.paths[route], `OpenAPI documents ${route}`);
+  }
 });

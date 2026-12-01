@@ -7,7 +7,9 @@ to merge. Review Workspace watches the Git worktrees on your machine, ranks them
 by concrete review reasons, runs only the checks you approved, and says whether a
 branch is ready — with the evidence attached.
 
-It observes. It never drives an agent, and it never deletes a worktree.
+It observes any worktree, and since 0.5.0 it can also run Claude Code or Codex
+in one as a managed thread, built on T3 Code's thread model. Either way, Git and
+your approved checks decide merge readiness, and it never deletes a worktree.
 
 ```
 pnpm start -- --data-dir .review-workspace
@@ -46,6 +48,25 @@ reports what an agent *believes* it did, and only Git says what changed.
 Anything the agent channel cannot determine reads as `unknown` rather than a
 guess. An absent agent and an unrecognised transcript format look the same on
 purpose.
+
+## Managed threads
+
+Open a work unit's **Thread** tab to run an agent in its worktree, after
+[T3 Code](https://github.com/pingdotgg/t3code)'s thread model: a thread is a
+durable conversation, each message runs one turn, and later turns resume the
+provider's own session.
+
+| Provider | Launched as | Resumed with |
+| --- | --- | --- |
+| Claude Code | `claude -p --output-format stream-json` | `--resume <session>` |
+| Codex | `codex exec --json` | `codex exec resume <thread>` |
+
+Each thread has a permission mode — **Plan** (read-only), **Auto-accept edits**
+(the default), **Auto**, or **Full access** — mapped onto the provider's own
+flags. Only one turn runs per worktree at a time, **Stop** interrupts it, and the
+agent's edits appear in Files, Diff, and Checks like any other change. Set
+`REVIEW_WORKSPACE_CLAUDE_BIN` or `REVIEW_WORKSPACE_CODEX_BIN` if the CLI is not
+on your `PATH`; it must already be installed and signed in.
 
 ## Trusted gates
 
@@ -102,11 +123,12 @@ needs pairing, lockout, and device revocation, and none of that exists yet.
   is never rendered.
 - Existing worktrees are never deleted implicitly.
 - Never invent monetary cost estimates from token usage.
-- Observation over control: the workspace reads agent output, it does not steer.
+- Control is explicit: an agent runs only in a thread the operator started, and
+  its claims never stand in for Git evidence.
 
 ## Project status
 
-**Beta — `0.4.0-beta.0`.** Used daily against real worktrees, with integration,
+**Beta — `0.5.0-beta.0`.** Used daily against real worktrees, with integration,
 security, accessibility, and packaging suites green on Linux and Windows.
 
 Pre-1.0, so the schema may still change. Two things are worth knowing before you
@@ -120,9 +142,10 @@ rely on it:
   cannot yet distinguish an interrupted agent from one inside a long tool call.
   Expect the occasional false positive there.
 
-The repo channel and the read-only agent channel are implemented. Managed agent
-sessions, steering, approvals, cancellation, phone access, and generated UI are
-**not**, and are gated behind a feasibility spike that has not run. See
+The repo channel, the read-only agent channel, and managed threads (start,
+follow-up, stop) are implemented. Interactive approvals, worktree creation,
+commit/push/PR, terminals, more providers, and remote or phone access — the rest
+of T3 Code parity — are **not** yet. See
 [`context/`](context/) for the full state, the decision log, and the ordered next
 steps; it is the durable handoff for both people and agents.
 

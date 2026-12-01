@@ -3,7 +3,8 @@ import { readFile, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { GateDefinitionInput, ReviewedFilesInput, WorkUnitRegistration } from '@review-workspace/schema';
+import type { GateDefinitionInput, ReviewedFilesInput, ThreadCreateInput, ThreadStreamEvent, TurnInput, WorkUnitRegistration } from '@review-workspace/schema';
+import { ThreadConflictError, ThreadNotFoundError } from './thread-service.js';
 import type { WorkspaceService } from './workspace-service.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -70,9 +71,22 @@ async function serveFile(response: ServerResponse, requestedPath: string): Promi
   }
 }
 
+const LOOPBACK_ORIGIN = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
+
+/**
+ * A browser attaches Origin to every cross-site POST, including the "simple"
+ * text/plain requests that skip CORS preflight. Agent turns run commands, so a
+ * mutating request from any non-loopback page is refused before routing.
+ */
+function crossSiteMutation(request: IncomingMessage): boolean {
+  if (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS') return false;
+  const origin = request.headers.origin;
+  return origin !== undefined && !LOOPBACK_ORIGIN.test(origin);
+}
+
 function localCors(request: IncomingMessage, response: ServerResponse): void {
   const origin = request.headers.origin;
-  if (origin && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) {
+  if (origin && LOOPBACK_ORIGIN.test(origin)) {
     response.setHeader('access-control-allow-origin', origin);
     response.setHeader('vary', 'origin');
     response.setHeader('access-control-allow-methods', 'GET,POST,DELETE,OPTIONS');
@@ -89,6 +103,7 @@ export async function startServer(service: WorkspaceService, host: string, port:
   const server = createServer(async (request, response) => {
     localCors(request, response);
     if (request.method === 'OPTIONS') return noContent(response);
+    if (crossSiteMutation(request)) return json(response, 403, { error: 'Cross-origin requests may not change the workspace.' });
     const url = new URL(request.url ?? '/', `http://${request.headers.host ?? `${host}:${port}`}`);
     const pathname = url.pathname;
 
@@ -174,6 +189,43 @@ export async function startServer(service: WorkspaceService, host: string, port:
         await service.setReviewed(decodeURIComponent(reviewedMatch[1] ?? ''), await readJson<ReviewedFilesInput>(request));
         return json(response, 200, service.current());
       }
+      const unitThreadsMatch = pathname.match(/^\/api\/v1\/work-units\/([^/]+)\/threads$/);
+      if (unitThreadsMatch) {
+        const id = decodeURIComponent(unitThreadsMatch[1] ?? '');
+        if (request.method === 'GET') return json(response, 200, service.threads.list(id));
+        if (request.method === 'POST') return json(response, 201, await service.threads.create(id, await readJson<ThreadCreateInput>(request)));
+      }
+      const threadMatch = pathname.match(/^\/api\/v1\/threads\/([^/]+)(?:\/(turns|stop|events))?$/);
+      if (threadMatch) {
+        const threadId = decodeURIComponent(threadMatch[1] ?? '');
+        const action = threadMatch[2];
+        if (request.method === 'GET' && action === undefined) return json(response, 200, service.threads.detail(threadId));
+        if (request.method === 'POST' && action === 'turns') return json(response, 202, await service.threads.sendTurn(threadId, await readJson<TurnInput>(request)));
+        if (request.method === 'POST' && action === 'stop') return json(response, 200, await service.threads.stop(threadId));
+        if (request.method === 'GET' && action === 'events') {
+          const after = Number(url.searchParams.get('after') ?? request.headers['last-event-id'] ?? 0) || 0;
+          const detail = service.threads.detail(threadId);
+          response.writeHead(200, {
+            'content-type': 'text/event-stream',
+            'cache-control': 'no-cache',
+            connection: 'keep-alive',
+            'x-accel-buffering': 'no',
+          });
+          const send = (event: ThreadStreamEvent) => {
+            const id = event.type === 'thread.event' ? `id: ${event.event.seq}\n` : '';
+            response.write(`event: ${event.type}\n${id}data: ${JSON.stringify(event)}\n\n`);
+          };
+          // Subscribe before replaying so nothing appended in between is lost;
+          // the client drops duplicates by seq.
+          const unsubscribe = service.threads.subscribe(threadId, send);
+          send({ type: 'thread.updated', thread: detail.thread });
+          for (const event of detail.events) if (event.seq > after) send({ type: 'thread.event', event });
+          const heartbeat = setInterval(() => response.write(': heartbeat\n\n'), 20_000);
+          heartbeat.unref();
+          request.once('close', () => { clearInterval(heartbeat); unsubscribe(); });
+          return;
+        }
+      }
       if (request.method === 'GET' && pathname === '/workspace.schema.json') {
         const schema = await readFile(path.join(assetsDirectory, 'workspace.schema.json'));
         response.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-length': schema.length });
@@ -187,7 +239,8 @@ export async function startServer(service: WorkspaceService, host: string, port:
       if (request.method === 'GET' && await serveFile(response, pathname)) return;
       json(response, 404, { error: 'Not found.' });
     } catch (error) {
-      json(response, 400, { error: error instanceof Error ? error.message : String(error) });
+      const status = error instanceof ThreadNotFoundError ? 404 : error instanceof ThreadConflictError ? 409 : 400;
+      json(response, status, { error: error instanceof Error ? error.message : String(error) });
     }
   });
 

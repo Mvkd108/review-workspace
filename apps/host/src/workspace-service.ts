@@ -28,6 +28,8 @@ import { LocalProcessGateProvider } from './gate-provider.js';
 import { assessRisk } from './risk.js';
 import { WorkspaceStore, isWithinPath } from './store.js';
 import { inferPathTokens } from './task-scope.js';
+import { defaultProviders, type ProviderRegistry } from './providers/index.js';
+import { ThreadService } from './thread-service.js';
 
 type Subscriber = (event: WorkspaceEvent) => void;
 
@@ -163,8 +165,18 @@ export class WorkspaceService {
   /** Paths whose last Git inspection failed. */
   private readonly inspectionFailures = new Set<string>();
 
-  constructor(readonly store: WorkspaceStore, deps: { git?: GitCliRepositoryAdapter } = {}) {
+  /** Managed agent threads on registered worktrees. */
+  readonly threads: ThreadService;
+  private stopping = false;
+
+  constructor(readonly store: WorkspaceStore, deps: { git?: GitCliRepositoryAdapter; providers?: ProviderRegistry } = {}) {
     this.git = deps.git ?? new GitCliRepositoryAdapter();
+    this.threads = new ThreadService(store, deps.providers ?? defaultProviders(), {
+      resolveUnit: (id) => this.store.getWorkUnit(id),
+      onActivityChange: () => {
+        if (!this.stopping) void this.refresh({ agentOnly: true });
+      },
+    });
   }
 
   current(): WorkspaceSnapshot {
@@ -253,6 +265,9 @@ export class WorkspaceService {
   }
 
   async stop(): Promise<void> {
+    // Running agent turns are interrupted, never orphaned; their threads record it.
+    await this.threads.stopAll();
+    this.stopping = true;
     if (this.interval) clearInterval(this.interval);
     if (this.refreshDebounce) clearTimeout(this.refreshDebounce);
     // A reconciliation may be in flight (start kicks one off immediately). Close
@@ -322,6 +337,7 @@ export class WorkspaceService {
   }
 
   async unregister(id: string): Promise<boolean> {
+    await this.threads.stopForUnit(id);
     const unit = this.store.getWorkUnit(id);
     const removed = this.store.unregisterWorkUnit(id);
     if (removed && unit) {
@@ -338,6 +354,8 @@ export class WorkspaceService {
   async archive(id: string): Promise<WorkUnit | undefined> {
     const unit = this.store.getWorkUnit(id);
     if (!unit) return undefined;
+    // An archived unit is no longer observed, so an agent must not keep writing in it.
+    await this.threads.stopForUnit(id);
     this.store.setVisibility(id, 'archived');
     await this.watcher?.unwatch(unit.worktreePath);
     this.views.delete(id);
@@ -356,6 +374,7 @@ export class WorkspaceService {
   }
 
   async archiveMany(ids: readonly string[]): Promise<string[]> {
+    for (const id of ids) await this.threads.stopForUnit(id);
     const affected = this.store.setVisibilityMany(ids, 'archived');
     for (const id of affected) {
       const unit = this.store.getWorkUnit(id, { includeArchived: true });
@@ -465,11 +484,17 @@ export class WorkspaceService {
 
   /** Agent observation is advisory; a failure here must not break the repo channel. */
   private async collectAgentSessions(): Promise<AgentSession[]> {
+    // A running managed turn is known directly, without reading its transcript,
+    // and replaces any transcript-derived record of the same provider session.
+    const managed = this.threads.runningSessions();
+    const managedIds = new Set(managed.map((session) => session.sessionId));
+    let observed: AgentSession[] = [];
     try {
-      return await this.agents.collect();
+      observed = await this.agents.collect();
     } catch {
-      return [];
+      observed = [];
     }
+    return [...managed, ...observed.filter((session) => !managedIds.has(session.sessionId))];
   }
 
   private async drainRefresh(): Promise<void> {

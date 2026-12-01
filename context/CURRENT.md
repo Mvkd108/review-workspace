@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-08-22
+Last updated: 2026-12-01
 
 The architecture is frozen by `LAUNCH_CONTRACT.md`, which defines the product
 identity, the four authoritative state vocabularies, the worktree-preservation
@@ -20,6 +20,39 @@ The first Phase 0b slice, the read-only agent channel, is also implemented. It
 was started before its two gates were met, by owner decision recorded in
 `DECISIONS.md`. The seven-day kill test still has no recorded days and the AHP
 reducer spike has not run.
+
+## Managed threads (2026-12-01, schema 0.5.0-beta.0)
+
+The owner decided to build toward T3 Code parity (see the 2026-12-01 amendment
+in `LAUNCH_CONTRACT.md`). The first slice is implemented and verified:
+
+- `apps/host/src/thread-service.ts` runs threads on registered, non-archived
+  work units: create (first turn), follow-up turns that resume the provider
+  session, stop (SIGTERM then SIGKILL after 3 s; `taskkill /T` on Windows), one
+  running turn per worktree (409 otherwise), and recovery of turns cut off by a
+  host restart as `interrupted`.
+- Provider adapters in `apps/host/src/providers/`: Claude Code via
+  `claude -p --output-format stream-json` with host-assigned `--session-id` and
+  `--resume`; Codex via `codex exec --json` and `codex exec resume <id>`.
+  Prompts go on stdin. Tool output is capped at 16 kB per result before storage.
+- Storage migration 3 adds `threads` and `thread_events` (dense per-thread seq).
+- HTTP: `GET|POST /api/v1/work-units/{id}/threads`, `GET /api/v1/threads/{id}`,
+  `POST .../turns`, `POST .../stop`, SSE `GET .../events?after=<seq>`.
+- Any mutating request with a non-loopback `Origin` is refused (403).
+- Running turns appear as `working` agent sessions; they never feed readiness.
+- Web: a **Thread** tab (thread list, live transcript with paired tool
+  call/output rows, reasoning, turn dividers, composer with agent and
+  permission pickers, Stop). Transcripts render at most 300 rows until "Show
+  earlier" is pressed.
+
+Verified: 89 host tests (12 new: adapters, turns, resume, stop, 409, SSE
+replay, failures, validation, CSRF, restart recovery), 81 web tests (4 new plus
+an axe scan of the Thread tab), 7 schema tests, typecheck, build, smoke, and
+context check. A live run against the real Claude Code CLI 2.1.333 completed a
+plan-mode turn and a resumed follow-up that recalled the first turn.
+**The Codex adapter is not verified against a real `codex` binary**: it was not
+installed in the build environment, so its flags and event names come from the
+documented `codex exec --json` format and unit fixtures only.
 
 ## Working behavior
 

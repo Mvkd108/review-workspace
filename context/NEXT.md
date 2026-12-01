@@ -1,5 +1,43 @@
 # Next steps
 
+## T3 Code parity roadmap (owner decision 2026-12-01)
+
+Slice 1 (managed threads: start, follow-up, stop, Claude Code and Codex CLIs)
+is done. Continue in this order; each slice keeps Git and trusted gates as the
+only merge authority.
+
+1. **Verify Codex for real.** Install and sign in to `codex`, run one plan-mode
+   turn and a resumed follow-up through the host, and fix any flag or event-name
+   drift in `apps/host/src/providers/codex.ts`. Acceptance: a recorded live run
+   like the Claude one in `CURRENT.md`.
+2. **Interactive approvals (T3 Code's Supervised mode).** Move Claude Code to
+   the Claude Agent SDK (`canUseTool`) and Codex to `codex app-server` (JSON-RPC
+   approval requests), as T3 Code does. Add a `supervised` runtime mode, an
+   `approval-requested` thread item, and approve/decline endpoints. Acceptance:
+   a pending approval blocks the turn until answered, and stopping the turn
+   declines it.
+3. **Worktree per thread.** "New thread in a new worktree" creates a branch and
+   `git worktree add` under a host-chosen directory and registers it as a work
+   unit. Creation only: removing a worktree stays an explicit operator action.
+4. **Git actions.** Commit, push, and open a pull request from the review
+   detail, gated on merge readiness `ready` and shown with the exact commands.
+5. **Checkpoints and revert per turn** (T3 Code stores hidden Git refs).
+6. **Composer parity:** model picker per provider, markdown rendering,
+   attachments, keyboard shortcuts and command palette.
+7. **Terminal panel** (node-pty) bound to the worktree.
+8. **More providers** through ACP (Cursor, OpenCode, and others).
+9. **Remote and mobile.** Still excluded by the contract; needs a pairing,
+   authentication, and device-revocation design before any binding beyond
+   `127.0.0.1`.
+10. **Desktop shell** (Electron) bundling the host.
+
+The project instructions (`AGENTS.md`, mirrored from the ChatGPT project) still
+call the product "not an agent orchestrator". The owner should update them at
+the source to match the amendment, since local edits to that file may be
+overwritten.
+
+## Review workspace (pre-amendment plan)
+
 1. Use the agent channel during ordinary work and judge one question: does the
    queue now tell you whether an agent is still working without opening its
    terminal? That was the gap that justified starting Phase 0b early.

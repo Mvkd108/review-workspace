@@ -271,3 +271,47 @@ impossible and no Git operation mutates the repository.
 - The packed-install smoke runs the built CLI as the shipped artifact would be
   run. A true tarball-install smoke waits until the `@review-workspace` packages
   are published; the CLI/HTTP surface and pack shape are already covered.
+
+## 2026-12-01 — Build toward T3 Code parity; managed threads first
+
+The owner stated that Review Workspace is built on top of T3 Code and asked for
+parity, choosing it over toolchain-only alignment, review-UX-only borrowing, or
+a gap report. `LAUNCH_CONTRACT.md` carries the dated amendment.
+
+The approach: reimplement T3 Code's model inside this codebase in slices rather
+than vendoring its ~34k-file monorepo, which uses Effect, Electron, React Native,
+and a hosted relay that this host does not share. Terms come from T3 Code's
+glossary so the two stay mappable.
+
+Slice 1 choices:
+
+- **Providers through their headless CLIs.** Claude Code runs as
+  `claude -p --output-format stream-json`, with the host choosing the session id
+  (`--session-id`) and resuming it (`--resume`). Codex runs as
+  `codex exec --json` and is resumed with `codex exec resume <id>`. The prompt
+  always travels on stdin, never in argv. T3 Code uses the Claude Agent SDK and
+  `codex app-server` instead; those are needed for interactive approvals and are
+  the next slice.
+- **Runtime modes map to native flags**, not to host-mediated approvals:
+  `plan` → Claude `plan` / Codex read-only sandbox; `auto-accept-edits` →
+  `acceptEdits` / workspace-write; `auto` → `auto` / `--full-auto`;
+  `full-access` → `bypassPermissions` / bypass sandbox. T3 Code's Supervised mode
+  is deliberately absent until approvals exist, so no mode claims supervision it
+  cannot provide.
+- **Default mode is `auto-accept-edits`**, not T3 Code's Full access. A review
+  workspace makes the unsupervised option an explicit choice.
+- **Threads live in host SQLite** (migration 3: `threads`, `thread_events`) and
+  stream over a per-thread SSE endpoint with `?after=<seq>` replay. They are not
+  embedded in workspace snapshots, so the snapshot stays small and the
+  privacy guarantee on transcript-derived `AgentSession` is unchanged.
+- **Running turns feed agent activity** directly as `working` sessions,
+  replacing any transcript-derived record of the same provider session. They
+  never feed merge readiness.
+- **Cross-site mutation guard.** Any non-GET request with a non-loopback
+  `Origin` is refused. Before this, a text/plain POST from any web page skipped
+  CORS preflight and reached the API; with agent turns that would be remote
+  code execution.
+- **Windows `.cmd` shims** (how npm installs `claude` and `codex`) run through
+  `cmd.exe` only after every argument is checked against a no-metacharacter
+  allowlist; model names are validated for the same reason.
+

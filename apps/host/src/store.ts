@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { GateDefinition, GateRun, TaskScope, WorkUnit, WorkUnitVisibility } from '@review-workspace/schema';
+import type { GateDefinition, GateRun, TaskScope, Thread, ThreadEvent, ThreadItem, WorkUnit, WorkUnitVisibility } from '@review-workspace/schema';
 import { isWithinPath } from './paths.js';
 
 export { isWithinPath };
@@ -9,7 +9,7 @@ export { isWithinPath };
 type SqlValue = string | number | bigint | null;
 
 /** The storage schema version, tracked with SQLite's PRAGMA user_version. */
-export const DATABASE_SCHEMA_VERSION = 2;
+export const DATABASE_SCHEMA_VERSION = 3;
 
 interface Migration {
   version: number;
@@ -95,7 +95,54 @@ const MIGRATIONS: ReadonlyArray<Migration> = [
       }
     },
   },
+  {
+    // Version 3: managed threads. A thread is the durable conversation bound to
+    // a work unit; its events are append-only and ordered by a per-thread seq.
+    version: 3,
+    up(database) {
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS threads (
+          id TEXT PRIMARY KEY,
+          work_unit_id TEXT NOT NULL REFERENCES work_units(id) ON DELETE CASCADE,
+          provider TEXT NOT NULL,
+          runtime_mode TEXT NOT NULL,
+          model TEXT,
+          title TEXT NOT NULL,
+          status TEXT NOT NULL,
+          provider_session_id TEXT,
+          last_turn_outcome TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS threads_by_unit ON threads(work_unit_id, updated_at DESC);
+        CREATE TABLE IF NOT EXISTS thread_events (
+          thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
+          seq INTEGER NOT NULL,
+          turn_id TEXT NOT NULL,
+          at TEXT NOT NULL,
+          item_json TEXT NOT NULL,
+          PRIMARY KEY (thread_id, seq)
+        );
+      `);
+    },
+  },
 ];
+
+function threadFromRow(row: Record<string, SqlValue>): Thread {
+  return {
+    id: String(row.id),
+    workUnitId: String(row.work_unit_id),
+    provider: String(row.provider) as Thread['provider'],
+    runtimeMode: String(row.runtime_mode) as Thread['runtimeMode'],
+    ...(row.model ? { model: String(row.model) } : {}),
+    title: String(row.title),
+    status: String(row.status) as Thread['status'],
+    ...(row.provider_session_id ? { providerSessionId: String(row.provider_session_id) } : {}),
+    ...(row.last_turn_outcome ? { lastTurnOutcome: String(row.last_turn_outcome) as NonNullable<Thread['lastTurnOutcome']> } : {}),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
 
 export class WorkspaceStore {
   private readonly database: DatabaseSync;
@@ -331,5 +378,51 @@ export class WorkspaceStore {
       }
     }
     return cleared;
+  }
+
+  saveThread(thread: Thread): void {
+    this.database.prepare(`
+      INSERT INTO threads (
+        id, work_unit_id, provider, runtime_mode, model, title, status,
+        provider_session_id, last_turn_outcome, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET runtime_mode=excluded.runtime_mode, model=excluded.model,
+        title=excluded.title, status=excluded.status, provider_session_id=excluded.provider_session_id,
+        last_turn_outcome=excluded.last_turn_outcome, updated_at=excluded.updated_at
+    `).run(
+      thread.id, thread.workUnitId, thread.provider, thread.runtimeMode, thread.model ?? null, thread.title,
+      thread.status, thread.providerSessionId ?? null, thread.lastTurnOutcome ?? null, thread.createdAt, thread.updatedAt,
+    );
+  }
+
+  getThread(id: string): Thread | undefined {
+    const row = this.database.prepare('SELECT * FROM threads WHERE id = ?').get(id) as Record<string, SqlValue> | undefined;
+    return row ? threadFromRow(row) : undefined;
+  }
+
+  listThreads(workUnitId?: string): Thread[] {
+    const rows = (workUnitId === undefined
+      ? this.database.prepare('SELECT * FROM threads ORDER BY updated_at DESC').all()
+      : this.database.prepare('SELECT * FROM threads WHERE work_unit_id = ? ORDER BY updated_at DESC').all(workUnitId)) as Record<string, SqlValue>[];
+    return rows.map(threadFromRow);
+  }
+
+  appendThreadEvent(threadId: string, turnId: string, item: ThreadItem): ThreadEvent {
+    const row = this.database.prepare('SELECT COALESCE(MAX(seq), 0) AS seq FROM thread_events WHERE thread_id = ?').get(threadId) as { seq: number };
+    const event: ThreadEvent = { threadId, seq: Number(row.seq) + 1, turnId, at: new Date().toISOString(), item };
+    this.database.prepare('INSERT INTO thread_events (thread_id, seq, turn_id, at, item_json) VALUES (?, ?, ?, ?, ?)')
+      .run(threadId, event.seq, turnId, event.at, JSON.stringify(item));
+    return event;
+  }
+
+  listThreadEvents(threadId: string, afterSeq = 0): ThreadEvent[] {
+    const rows = this.database.prepare('SELECT * FROM thread_events WHERE thread_id = ? AND seq > ? ORDER BY seq').all(threadId, afterSeq) as Record<string, SqlValue>[];
+    return rows.map((row) => ({
+      threadId: String(row.thread_id),
+      seq: Number(row.seq),
+      turnId: String(row.turn_id),
+      at: String(row.at),
+      item: JSON.parse(String(row.item_json)) as ThreadItem,
+    }));
   }
 }

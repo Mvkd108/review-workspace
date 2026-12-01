@@ -1,4 +1,4 @@
-export const WORKSPACE_SCHEMA_VERSION = '0.4.0-beta.0' as const;
+export const WORKSPACE_SCHEMA_VERSION = '0.5.0-beta.0' as const;
 
 /**
  * How current the evidence in a snapshot is. `fresh` means every active work
@@ -231,3 +231,86 @@ export type WorkspaceEvent = {
   seq: number;
   snapshot: WorkspaceSnapshot;
 };
+
+// ---------------------------------------------------------------------------
+// Managed threads (0.5.0). Vocabulary follows T3 Code: a thread is the durable
+// conversation bound to a work unit, a turn is one user-to-agent run, a
+// provider is the agent runtime the host drives, and the runtime mode is the
+// thread's permission policy. Threads never feed merge readiness: only Git and
+// trusted gates do.
+// ---------------------------------------------------------------------------
+
+/** The agent runtimes the host can drive. */
+export type ProviderKind = 'claude-code' | 'codex';
+
+/**
+ * Permission policy for a thread, mapped onto each provider's native flags.
+ * `plan` is read-only; `auto-accept-edits` allows file edits; `auto` uses the
+ * provider's own automatic review; `full-access` runs without prompts.
+ */
+export type RuntimeMode = 'plan' | 'auto-accept-edits' | 'auto' | 'full-access';
+
+/** `running` while a turn's provider process is alive; otherwise `idle`. */
+export type ThreadStatus = 'idle' | 'running';
+
+export type TurnOutcome = 'completed' | 'failed' | 'interrupted';
+
+export interface Thread {
+  id: string;
+  workUnitId: string;
+  provider: ProviderKind;
+  runtimeMode: RuntimeMode;
+  /** Provider model override; absent means the provider's default. */
+  model?: string;
+  title: string;
+  status: ThreadStatus;
+  /** The provider's own session identifier, used to resume the conversation. */
+  providerSessionId?: string;
+  /** Outcome of the most recent finished turn. */
+  lastTurnOutcome?: TurnOutcome;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ThreadItem =
+  | { kind: 'user-message'; text: string }
+  | { kind: 'assistant-message'; text: string }
+  | { kind: 'reasoning'; text: string }
+  | { kind: 'tool-call'; toolCallId: string; name: string; summary: string }
+  | { kind: 'tool-result'; toolCallId: string; output: string; isError: boolean }
+  | { kind: 'turn-started'; runtimeMode: RuntimeMode; model?: string }
+  | { kind: 'turn-finished'; outcome: TurnOutcome; detail?: string; durationMs: number }
+  | { kind: 'notice'; text: string };
+
+/** One persisted fact in a thread. `seq` is dense and ordered per thread. */
+export interface ThreadEvent {
+  threadId: string;
+  seq: number;
+  turnId: string;
+  at: string;
+  item: ThreadItem;
+}
+
+export interface ThreadDetail {
+  thread: Thread;
+  events: ThreadEvent[];
+}
+
+export interface ThreadCreateInput {
+  provider: ProviderKind;
+  prompt: string;
+  runtimeMode?: RuntimeMode;
+  model?: string;
+  title?: string;
+}
+
+export interface TurnInput {
+  prompt: string;
+  runtimeMode?: RuntimeMode;
+  model?: string;
+}
+
+/** Messages on `GET /threads/{id}/events`. */
+export type ThreadStreamEvent =
+  | { type: 'thread.event'; event: ThreadEvent }
+  | { type: 'thread.updated'; thread: Thread };

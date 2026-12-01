@@ -12,17 +12,19 @@ import { GatesPanel } from '../gates/GatesPanel';
 import { FilesPanel } from './FilesPanel';
 import { PerFileDiff } from './PerFileDiff';
 import { ReviewSummary } from './ReviewSummary';
+import { ThreadPanel } from '../threads/ThreadPanel';
 import './review.css';
 
 const TABS: readonly Tab[] = [
   { id: 'summary', label: 'Summary' },
+  { id: 'thread', label: 'Thread' },
   { id: 'files', label: 'Files' },
   { id: 'diff', label: 'Diff' },
   { id: 'checks', label: 'Checks' },
   { id: 'activity', label: 'Activity' },
 ];
 
-type TabId = 'summary' | 'files' | 'diff' | 'checks' | 'activity';
+type TabId = 'summary' | 'thread' | 'files' | 'diff' | 'checks' | 'activity';
 
 export function Detail({
   view,
@@ -93,6 +95,7 @@ export function Detail({
             <ReviewSummary view={view} />
             <AgentPanel view={view} />
           </div>}
+          {tab === 'thread' && <ThreadPanel view={view} />}
           {tab === 'files' && <div className="detail-content"><FilesPanel view={view} onRefresh={onRefresh} onOpenFile={openFile} /></div>}
           {tab === 'diff' && <PerFileDiff view={view} paths={filePaths} selectedPath={filePaths.includes(diffPath) ? diffPath : (filePaths[0] ?? '')} onSelectPath={setDiffPath} />}
           {tab === 'checks' && <div className="detail-content"><GatesPanel view={view} onRefresh={onRefresh} /></div>}

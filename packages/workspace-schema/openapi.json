@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Review Workspace Local API",
-    "version": "0.4.0-beta.0",
+    "version": "0.5.0-beta.0",
     "license": { "name": "Apache-2.0" }
   },
   "servers": [{ "url": "http://127.0.0.1:4317/api/v1" }],
@@ -19,6 +19,14 @@
     "/work-units/{id}/gates": { "post": { "summary": "Approve and store a host-owned gate definition", "responses": { "201": { "description": "Gate stored" } } } },
     "/work-units/{id}/gates/{gateId}/run": { "post": { "summary": "Run a trusted gate", "responses": { "200": { "description": "Gate result" } } } },
     "/work-units/{id}/gates/{gateId}": { "delete": { "summary": "Remove a host-owned trusted gate", "responses": { "204": { "description": "Gate removed" } } } },
-    "/work-units/{id}/reviewed": { "post": { "summary": "Mark changed files reviewed or unreviewed", "responses": { "200": { "description": "Updated workspace" } } } }
+    "/work-units/{id}/reviewed": { "post": { "summary": "Mark changed files reviewed or unreviewed", "responses": { "200": { "description": "Updated workspace" } } } },
+    "/work-units/{id}/threads": {
+      "get": { "summary": "List the managed agent threads bound to a work unit", "responses": { "200": { "description": "Threads, newest first" } } },
+      "post": { "summary": "Start a managed agent thread on a work unit's worktree and run its first turn", "responses": { "201": { "description": "Thread detail" }, "409": { "description": "Another thread is already running in this worktree" } } }
+    },
+    "/threads/{threadId}": { "get": { "summary": "Read a thread and its ordered events", "responses": { "200": { "description": "Thread detail" }, "404": { "description": "Thread not found" } } } },
+    "/threads/{threadId}/turns": { "post": { "summary": "Send a follow-up message, running a new turn that resumes the provider session", "responses": { "202": { "description": "Turn started" }, "409": { "description": "A turn is already running in this worktree" } } } },
+    "/threads/{threadId}/stop": { "post": { "summary": "Interrupt the running turn; the thread and worktree are kept", "responses": { "200": { "description": "Thread" } } } },
+    "/threads/{threadId}/events": { "get": { "summary": "Subscribe to a thread's events over server-sent events, replaying after ?after=<seq>", "responses": { "200": { "description": "Event stream" } } } }
   }
 }

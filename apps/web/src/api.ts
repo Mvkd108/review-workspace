@@ -1,6 +1,11 @@
 import type {
   GateDefinitionInput,
   GateRun,
+  Thread,
+  ThreadCreateInput,
+  ThreadDetail,
+  ThreadStreamEvent,
+  TurnInput,
   WorkUnit,
   WorkUnitRegistration,
   WorkspaceEvent,
@@ -35,6 +40,13 @@ export interface ApiLike {
   removeGate(id: string, gateId: string): Promise<void>;
   setReviewed(id: string, files: string[], reviewed: boolean): Promise<unknown>;
   events(onEvent: (event: WorkspaceEvent) => void, onState: (connected: boolean) => void): () => void;
+  threads(workUnitId: string): Promise<Thread[]>;
+  thread(threadId: string): Promise<ThreadDetail>;
+  createThread(workUnitId: string, input: ThreadCreateInput): Promise<ThreadDetail>;
+  sendTurn(threadId: string, input: TurnInput): Promise<Thread>;
+  stopThread(threadId: string): Promise<Thread>;
+  /** Follow a thread; replays events after `afterSeq`, then streams new ones. */
+  threadEvents(threadId: string, afterSeq: number, onEvent: (event: ThreadStreamEvent) => void): () => void;
 }
 
 export const api: ApiLike = {
@@ -64,6 +76,18 @@ export const api: ApiLike = {
     source.addEventListener('workspace.snapshot', (message) => onEvent(JSON.parse((message as MessageEvent<string>).data) as WorkspaceEvent));
     source.onopen = () => onState(true);
     source.onerror = () => onState(false);
+    return () => source.close();
+  },
+  threads: (workUnitId) => request<Thread[]>(`/work-units/${encodeURIComponent(workUnitId)}/threads`),
+  thread: (threadId) => request<ThreadDetail>(`/threads/${encodeURIComponent(threadId)}`),
+  createThread: (workUnitId, input) => request<ThreadDetail>(`/work-units/${encodeURIComponent(workUnitId)}/threads`, { method: 'POST', body: JSON.stringify(input) }),
+  sendTurn: (threadId, input) => request<Thread>(`/threads/${encodeURIComponent(threadId)}/turns`, { method: 'POST', body: JSON.stringify(input) }),
+  stopThread: (threadId) => request<Thread>(`/threads/${encodeURIComponent(threadId)}/stop`, { method: 'POST' }),
+  threadEvents: (threadId, afterSeq, onEvent) => {
+    const source = new EventSource(`/api/v1/threads/${encodeURIComponent(threadId)}/events?after=${afterSeq}`);
+    const handle = (message: Event) => onEvent(JSON.parse((message as MessageEvent<string>).data) as ThreadStreamEvent);
+    source.addEventListener('thread.event', handle);
+    source.addEventListener('thread.updated', handle);
     return () => source.close();
   },
 };

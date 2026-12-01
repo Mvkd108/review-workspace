@@ -1,4 +1,4 @@
-import { WORKSPACE_SCHEMA_VERSION, type AgentActivity, type AgentLabel, type AttentionItem, type ChangeFile, type ChangeSummary, type GateDefinition, type GateProposal, type GateRun, type MergeReadiness, type RiskAssessment, type WorkUnit, type WorkUnitLifecycle, type WorkUnitView, type WorkUnitVisibility, type WorkspaceSnapshot } from '@review-workspace/schema';
+import { WORKSPACE_SCHEMA_VERSION, type AgentActivity, type AgentLabel, type AttentionItem, type ChangeFile, type ChangeSummary, type GateDefinition, type GateProposal, type GateRun, type MergeReadiness, type RiskAssessment, type ThreadDetail, type WorkUnit, type WorkUnitLifecycle, type WorkUnitView, type WorkUnitVisibility, type WorkspaceSnapshot } from '@review-workspace/schema';
 
 let serial = 0;
 const nextId = (): string => `unit-${++serial}`;
@@ -118,6 +118,8 @@ export interface Fixture {
   snapshot: WorkspaceSnapshot;
   /** Optional unified-diff text served by the harness instead of the real host. */
   diff?: string;
+  /** Optional managed threads, keyed by work-unit id, served by the harness. */
+  threads?: Record<string, ThreadDetail[]>;
 }
 
 export const fixtures: Fixture[] = [

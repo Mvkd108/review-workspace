@@ -1,6 +1,7 @@
 # Launch contract
 
 Freeze date: 2026-08-22
+Amended: 2026-12-01 — managed threads admitted (see "2026-12-01 amendment" below)
 
 This document is the architecture freeze and scope guard for Review Workspace.
 Every subsequent model must work from these definitions. Changing this contract
@@ -134,8 +135,9 @@ without an owner decision is a contract violation.
 The following are out of scope for the beta and must not be built without a new
 owner decision:
 
-- **Agent control:** launching, steering, approving, cancelling, or holding
-  agent sessions. The agent channel observes transcripts and nothing else.
+- **Agent control:** ~~launching, steering, approving, cancelling, or holding
+  agent sessions.~~ *Lifted for managed threads by the 2026-12-01 amendment.*
+  The transcript-reading agent channel itself still observes and nothing else.
 - **LAN access:** any binding beyond `127.0.0.1`, pairing, or remote use.
 - **Phone access:** any mobile or non-desktop client surface.
 - **Cursor transcript reading:** Cursor stores chat in a VS Code SQLite database,
@@ -178,3 +180,40 @@ The beta fails — and the AHP spike, managed sessions, and control surfaces do
   worktree.
 - The operator abandons the test because the workspace is slower to use than
   the terminal it replaces.
+
+## 2026-12-01 amendment — T3 Code parity, managed threads
+
+Owner decision, 2026-12-01: Review Workspace is built on top of T3 Code
+(`pingdotgg/t3code`, MIT) and is to reach feature parity with it. The owner
+chose parity explicitly over a toolchain-only or review-only alignment, knowing
+it conflicts with the "agent control" exclusion and the Phase 0b gate. This
+amendment is the new dated freeze that change requires.
+
+What changes:
+
+- **Managed threads are in scope.** The host may launch an agent (Claude Code
+  or Codex) as a *thread* bound to a registered work unit, run *turns* in that
+  work unit's worktree, resume the provider session, and interrupt a running
+  turn. Vocabulary follows T3 Code: thread, turn, provider, adapter, runtime
+  mode (`plan`, `auto-accept-edits`, `auto`, `full-access`).
+- **`WorkUnitKind` `managed`** remains unused: a thread attaches to any
+  registered work unit, so one worktree can hold both observed and managed work.
+
+What does not change:
+
+- Git and trusted gates remain the only authority for merge readiness. Thread
+  state, transcripts, and agent claims never feed it.
+- The workspace still never deletes, cleans, or checks out over a worktree. An
+  agent the operator starts edits its worktree; those edits are reviewed like
+  any other change.
+- One running turn per worktree. Archiving or unregistering a work unit stops
+  its running turn first; host shutdown interrupts turns and records it.
+- Local-only binding. LAN, phone, and remote access stay excluded until a
+  security design exists for them, even though T3 Code ships them; they are
+  tracked as parity gaps in `NEXT.md`, not as permitted work.
+- Mutating requests carrying a non-loopback `Origin` are refused (403), because
+  a turn executes commands.
+
+Open consequence: the beta failure criteria say managed sessions do not proceed
+if the kill test fails. That gate is overridden by this decision, and the kill
+test still has only day 1 recorded. The evidence gap is recorded, not erased.

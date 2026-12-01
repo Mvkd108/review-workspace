@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://review-workspace.dev/schema/0.4.0-beta.0/workspace.schema.json",
+  "$id": "https://review-workspace.dev/schema/0.5.0-beta.0/workspace.schema.json",
   "title": "Review Workspace Snapshot",
   "type": "object",
   "required": ["schemaVersion", "seq", "generatedAt", "workUnits"],
   "properties": {
-    "schemaVersion": { "const": "0.4.0-beta.0" },
+    "schemaVersion": { "const": "0.5.0-beta.0" },
     "seq": { "type": "integer", "minimum": 0 },
     "generatedAt": { "type": "string", "format": "date-time" },
     "status": { "enum": ["fresh", "inspecting", "stale"] },
@@ -89,6 +89,42 @@
         "level": { "enum": ["low", "medium", "high"] },
         "reasons": { "type": "array" },
         "sortScore": { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "thread": {
+      "type": "object",
+      "description": "A managed agent thread bound to a work unit. Served by the threads API, never embedded in snapshots, and never an input to merge readiness.",
+      "required": ["id", "workUnitId", "provider", "runtimeMode", "title", "status", "createdAt", "updatedAt"],
+      "properties": {
+        "id": { "type": "string" },
+        "workUnitId": { "type": "string" },
+        "provider": { "enum": ["claude-code", "codex"] },
+        "runtimeMode": { "enum": ["plan", "auto-accept-edits", "auto", "full-access"] },
+        "model": { "type": "string" },
+        "title": { "type": "string" },
+        "status": { "enum": ["idle", "running"] },
+        "providerSessionId": { "type": "string" },
+        "lastTurnOutcome": { "enum": ["completed", "failed", "interrupted"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "threadEvent": {
+      "type": "object",
+      "required": ["threadId", "seq", "turnId", "at", "item"],
+      "properties": {
+        "threadId": { "type": "string" },
+        "seq": { "type": "integer", "minimum": 1 },
+        "turnId": { "type": "string" },
+        "at": { "type": "string", "format": "date-time" },
+        "item": {
+          "type": "object",
+          "required": ["kind"],
+          "properties": {
+            "kind": { "enum": ["user-message", "assistant-message", "reasoning", "tool-call", "tool-result", "turn-started", "turn-finished", "notice"] }
+          }
+        }
       }
     }
   }
