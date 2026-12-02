@@ -55,7 +55,8 @@ export interface WorkUnit {
 
 /**
  * A single agent session observed through the agent's own transcript file.
- * The workspace reads these records; it never launches or controls the agent.
+ * These records come from transcripts the workspace only reads; agents the
+ * host runs itself are managed threads (see Thread).
  *
  * This is advisory: a transcript reports what the agent believes it did, and
  * activity never affects merge readiness. The raw transcript path is

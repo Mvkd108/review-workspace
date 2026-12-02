@@ -69,12 +69,12 @@ the source, since local edits to that file may be overwritten.
   dataset (twenty worktrees, five with five-hundred-file diffs) a cold start
   serves the shell in about 130 ms, the first partial in about 1.6 s, and a
   fully fresh snapshot in about 4.4 s. Re-measure with `pnpm benchmark:startup`.
-- The "no diff row explosion" contract target is met by M5: the Files tab
+- The "no diff row explosion" target is met by M5: the Files tab
   paginates at 100 rows and per-file diffs load on demand, so a 500-file change
   never materializes hundreds of DOM rows at once.
 - New UI modules should own a directory under `apps/web/src/features/` and be
   registered in `App.tsx`, extending `src/fixtures/workspaces.ts` when a new
-  contract state needs a development surface. Shared styling lives in
+  state needs a development surface. Shared styling lives in
   `src/styles/`; feature styles stay inside their feature directory.
 - The queue is attention-first by default (Needs attention). Judge in real use
   whether that default or the per-view counts need tuning; the derivation lives

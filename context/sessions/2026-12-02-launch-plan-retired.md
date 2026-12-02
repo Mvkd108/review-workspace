@@ -22,3 +22,11 @@ their own use and for team use, built on T3 Code toward parity.
 
 `NEXT.md` step 1 (run Codex for real), then step 2 (approvals), then step 3
 (team access with authentication).
+
+## Amendment — plan documents deleted
+
+The owner repeated that the launch plan is gone, so the archive was deleted
+too, along with remaining references in DECISIONS (plan-only entries removed,
+others reworded), PRODUCT, CURRENT, NEXT, README, and two code comments. Git
+history still holds the old documents. Old CHANGELOG release notes are left as
+they were written.

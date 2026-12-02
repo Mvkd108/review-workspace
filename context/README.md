@@ -10,9 +10,6 @@ this order before inspecting the implementation:
 4. `NEXT.md` — ordered work with acceptance criteria.
 5. The newest entry under `sessions/` — the exact continuation point.
 
-`archive/launch-plan/` holds the retired launch contract and kill-test log. It
-is history only and governs nothing.
-
 ## Handoff rule
 
 After each coherent slice:

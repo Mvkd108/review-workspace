@@ -128,7 +128,7 @@ needs pairing, lockout, and device revocation, and none of that exists yet.
 
 ## Project status
 
-**Beta — `0.5.0-beta.0`.** Used daily against real worktrees, with integration,
+Version `0.5.0-beta.0`. Used daily against real worktrees, with integration,
 security, accessibility, and packaging suites green on Linux and Windows.
 
 Pre-1.0, so the schema may still change. `stalled` uses a fixed three-minute

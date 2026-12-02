@@ -12,8 +12,7 @@ While the project is pre-1.0, minor versions may change the schema.
 ### Removed
 
 - The launch plan: the launch contract, Phase 0a/0b gates, the seven-day kill
-  test, and the frozen exclusions. Moved to `context/archive/launch-plan/` as
-  history; nothing depends on it.
+  test, and the frozen exclusions, including their documents.
 
 ## [0.5.0-beta.0] — 2026-12-01
 

@@ -20,10 +20,6 @@ Git actions, checkpoints, terminals, more providers, and eventually remote and
 desktop surfaces. The review strengths of this codebase — Git evidence, trusted
 gates, reason-first ranking — stay on top of that.
 
-The earlier launch plan (phase gates, the seven-day kill test, the frozen
-exclusions) was retired by the owner on 2026-12-02. It lives in
-`archive/launch-plan/` as history only.
-
 ## Durable principles
 
 - Git CLI output is authoritative; do not substitute a JavaScript Git model.

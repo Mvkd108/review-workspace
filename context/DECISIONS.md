@@ -28,26 +28,14 @@ artifact.
 
 ## 2026-08-18 — Ordered SSE for the repo channel
 
-Phase 0a publishes full, ordered workspace snapshots over server-sent events.
-No-op reconciliation does not advance the sequence. The Phase 0b event transport
-may change without altering the public workspace types.
+The host publishes full, ordered workspace snapshots over server-sent events.
+No-op reconciliation does not advance the sequence.
 
 ## 2026-08-18 — Repository gates are proposals only
 
 `.review-workspace-gates.json` may suggest structured gate definitions. The host
 normalizes and hashes them but never executes them until explicit approval copies
 the exact definition into host-owned SQLite.
-
-## 2026-08-20 — Phase 0b started early by owner decision
-
-The plan gated Phase 0b behind a passing seven-day kill test and an AHP reducer
-spike. The owner chose to start the agent channel immediately instead, because
-the repo channel cannot answer whether an agent is still working, and that gap
-was blocking real use. Both gates are therefore unmet and remain unmet: the kill
-test has no recorded days and the AHP spike has not run.
-
-Record this rather than rewrite the plan. If the agent channel proves the wrong
-shape, the missing evidence is the reason, not a surprise.
 
 ## 2026-08-20 — Observe agent transcripts, do not control agents
 
@@ -86,47 +74,37 @@ The product is **Review Workspace**. The final repository name is
 `review-workspace`. The owner renamed the GitHub repository from
 `Mvkd108/GenUI-Harness` to `Mvkd108/review-workspace` on 2026-08-22, and the
 local `origin` remote now points there. The public npm scope is
-`@review-workspace`. These names are frozen by the launch contract.
+`@review-workspace`.
 
 ## 2026-08-22 — Semver with schema lockstep
 
-All packages use semver and stay `0.x` during the beta; breaking changes bump
+All packages use semver and stay `0.x` for now; breaking changes bump
 the minor version. `WORKSPACE_SCHEMA_VERSION`, the JSON Schema, the OpenAPI
 document, and the schema/OpenAPI contract test change in the same commit.
 `1.0.0` is the stable contract boundary, after which the public schema is
 strict-semver protected.
 
-## 2026-08-22 — Contract state vocabulary is authoritative
+## 2026-08-22 — State vocabulary
 
-`LAUNCH_CONTRACT.md` defines four authoritative vocabularies: agent
+Four state vocabularies: agent
 (`working`, `stalled`, `idle`, `no signal`), work unit (`active`, `archived`,
 `unavailable`), review (`needs attention`, `needs review`, `blocked`, `ready`,
 `clean`), and checks (`missing`, `running`, `passed`, `failed`, `stale`). The
-contract names are truth. The schema currently maps to some of them directly
-(`AgentActivityState`, `GateRunStatus`) and conflicts on others:
-`WorkUnitLifecycle`'s `ready-for-review` and `blocked` are review states, not
-lifecycle states. Aligning the schema names with the contract vocabulary is a
-follow-up, not part of the documentation freeze.
+schema maps to them directly (`AgentActivityState`, `GateRunStatus`) or by
+derivation.
 
 ## 2026-08-22 — Worktrees are never deleted by the workspace
 
 Archived and unregistered worktrees are never deleted, overwritten, or cleaned
 by any code path. This generalizes the existing "never delete worktrees
-implicitly" principle into a load-bearing contract constraint.
+implicitly" principle.
 
-## 2026-08-22 — Performance targets are contract constraints
+## 2026-08-22 — Performance targets
 
-The launch contract freezes: a UI shell within two seconds; a useful workspace
+Targets: a UI shell within two seconds; a useful workspace
 within five seconds at approximately twenty work units; and no diff row
 explosion, meaning a 500-file change never materializes hundreds of simultaneous
-DOM rows (paged or virtualized diff rendering). A change that trades any of
-these away without an owner decision is a contract violation.
-
-## 2026-08-22 — Launch contract freezes exclusions
-
-The beta explicitly excludes agent control, LAN access, phone access, Cursor
-transcript reading, and generated UI. These are recorded in
-`LAUNCH_CONTRACT.md` and must not be built without a new owner decision.
+DOM rows (paged or virtualized diff rendering).
 
 ## 2026-08-22 — The queue is attention-first, with operator-owned views
 
@@ -276,7 +254,7 @@ impossible and no Git operation mutates the repository.
 
 The owner stated that Review Workspace is built on top of T3 Code and asked for
 parity, choosing it over toolchain-only alignment, review-UX-only borrowing, or
-a gap report. `LAUNCH_CONTRACT.md` carries the dated amendment.
+a gap report.
 
 The approach: reimplement T3 Code's model inside this codebase in slices rather
 than vendoring its ~34k-file monorepo, which uses Effect, Electron, React Native,
@@ -315,18 +293,11 @@ Slice 1 choices:
   `cmd.exe` only after every argument is checked against a no-metacharacter
   allowlist; model names are validated for the same reason.
 
-## 2026-12-02 — Launch plan retired; built for personal and team use
+## 2026-12-02 — No launch plan; built for personal and team use
 
-The owner retired the launch plan outright: the launch contract, the Phase
-0a/0b gates, the seven-day kill test, the beta completion and failure criteria,
-and the frozen exclusions. The documents moved to `context/archive/launch-plan/`
-as history and nothing reads them. Entries above that cite the contract are
-historical.
-
-The goal is now a tool that is good for the owner's own use and for team use,
-built on T3 Code toward parity. Engineering rules that were never really about
-the plan stay: Git and trusted gates decide merge readiness, worktrees are
-never deleted implicitly, risk is shown as reasons, and the host binds to
-`127.0.0.1` until team access ships with real authentication. Team access moved
-to step 3 of the roadmap.
-
+The owner dropped the launch plan entirely (contract, phase gates, kill test,
+exclusions) and deleted its documents. The goal is a tool that is good for the
+owner's own use and for team use, built on T3 Code toward parity. The
+engineering rules above still hold: Git and trusted gates decide merge
+readiness, worktrees are never deleted implicitly, risk is shown as reasons,
+and the host binds to `127.0.0.1` until team access ships with authentication.

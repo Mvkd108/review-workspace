@@ -1,7 +1,7 @@
 import type { GateDefinition, GateRun, WorkUnitView } from '@review-workspace/schema';
 
 /**
- * The five states the contract defines for a check result. `error` is a subcase
+ * The five states defined for a check result. `error` is a subcase
  * of `failed` and is normalized to it for display.
  */
 export type GateState = 'missing' | 'running' | 'passed' | 'failed' | 'stale';
@@ -11,7 +11,7 @@ export interface GateStatusInfo {
   run?: GateRun;
 }
 
-/** The latest run for a gate, normalized to the contract's five states. */
+/** The latest run for a gate, normalized to the five check states. */
 export function gateStatus(view: WorkUnitView, gateId: string): GateStatusInfo {
   const run = view.gateRuns.find((candidate) => candidate.gateId === gateId);
   if (!run) return { state: 'missing' };

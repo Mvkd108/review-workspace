@@ -2,9 +2,7 @@
 
 Last updated: 2026-12-02
 
-The launch plan (contract, phase gates, kill test) was retired by the owner on
-2026-12-02 and moved to `archive/launch-plan/`; nothing is gated on it. The
-work-unit vocabulary in the schema is:
+The work-unit vocabulary in the schema is:
 `visibility` (`active`/`archived`) is persisted and operator-controlled, while
 `lifecycle` (`observing`/`unavailable`) is derived observability. Review state
 lives in `mergeReadiness` and attention, never in lifecycle.
@@ -97,7 +95,7 @@ documented `codex exec --json` format and unit fixtures only.
   into tokens, layout, shared components, and per-feature stylesheets. `App.tsx`
   is primarily composition and data connection; the api is injectable through
   `ApiContext` so fixtures and tests substitute a stub.
-- A fixture-driven development page (`?harness` URL) serves contract-state
+- A fixture-driven development page (`?harness` URL) serves state
   snapshots through an in-memory api, code-split out of the main bundle.
 - React component tests run in jsdom with Testing Library, covering render,
   error, loading, selection, tabs, the registration dialog, and fixture
@@ -281,6 +279,6 @@ worktrees. Gate arguments are entered one argument per line.
   `@review-workspace` npm scope has not been reserved and nothing is published.
   The GitHub repository is renamed to `review-workspace`; the npm scope remains
   the only outstanding publication action.
-- The contract's `needs review` and `clean` review states still have no single
+- The `needs review` and `clean` review states still have no single
   serialized schema value; they are derivable from review state, change presence,
   and gate results. This is a follow-up, not a contradiction.
