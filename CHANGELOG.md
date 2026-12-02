@@ -7,7 +7,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project uses [semantic versioning](https://semver.org/spec/v2.0.0.html).
 While the project is pre-1.0, minor versions may change the schema.
 
-## [Unreleased]
+## [0.6.0] — 2026-12-02
+
+Orchestration, shared context, mission control, and team access.
+
+### Added
+
+- **Projects and tasks.** A project groups a product's repositories. Starting
+  an agent on a task creates its own branch and worktree and registers it.
+- **Shared board over MCP.** The host serves an MCP endpoint every agent gets
+  through a stdio bridge: board overview, tasks, path claims, updates, and tools
+  to start, follow, message, and stop other agents. Every write is attributed.
+- **Orchestrator and swarms.** One orchestrator per project plans and drives
+  agents across providers; agents can start sub-agents; a finished agent wakes
+  the one that started it. Limits: depth 3, 8 concurrent agents, 25 automatic
+  turns.
+- **Supervised mode** for Claude Code: tool use waits for a person's Allow or
+  Deny in Needs you or the transcript.
+- **Mission control** UI: projects, needs-you, task board, agents, orchestrator
+  chat, and activity feed.
+- **Team access:** `--lan`, users and tokens (`review-workspace users`, Team
+  dialog), sign-in with an HttpOnly SameSite=Strict cookie.
+- `--worktrees-dir`; `REVIEW_WORKSPACE_MAX_AGENTS`.
+- Schema `0.6.0`: `Project`, `Task`, `BoardEntry`, `Approval`, `User`, `Actor`,
+  `ProjectOverview`; `Thread` gains `role`, `projectId`, `taskId`,
+  `parentThreadId`, `createdBy`, and `workUnitId` becomes optional.
+
+### Changed
+
+- Unknown `/api/*` routes return a JSON 404 instead of the app shell.
 
 ### Removed
 

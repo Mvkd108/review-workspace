@@ -301,3 +301,38 @@ owner's own use and for team use, built on T3 Code toward parity. The
 engineering rules above still hold: Git and trusted gates decide merge
 readiness, worktrees are never deleted implicitly, risk is shown as reasons,
 and the host binds to `127.0.0.1` until team access ships with authentication.
+
+## 2026-12-02 — Orchestration through a host MCP server and a shared board
+
+The owner's goal: drive many agents from several providers, with an
+orchestrator and sub-agent swarms, sharing context about who works on what, and
+see it all in one place — first for one person across many products, then for
+a team. Built in one pass as five steps (projects and tasks, board and MCP,
+orchestrator and swarms, mission control and approvals, team access).
+
+- **Coordination is a host-owned MCP server**, not files in the repo and not a
+  provider feature. Every MCP client (Claude Code, Codex) can use it, every
+  write is attributed by a per-turn token, and the board is the same data the
+  UI shows. A stdio bridge is the transport because every client supports
+  stdio; `node:http` is used so a long approval wait is not cut off.
+- **Tasks own worktrees.** Starting an agent on a task creates a branch and
+  worktree outside the user's checkouts and registers it, so every agent's work
+  is in the review queue from its first edit. Creation only; removal stays a
+  person's Git action.
+- **Claims are advisory and conservative.** Overlap is decided on the literal
+  prefix of each glob; conflicts are reported to the claiming agent and posted
+  to the board rather than blocked, because agents need to negotiate, not stall.
+- **Parents are woken by results.** A finished agent's summary is delivered to
+  the thread that started it, queued while that thread is busy. Limits keep a
+  swarm bounded: depth 3, 8 concurrent agents, 25 automatic turns per thread
+  before a person must speak.
+- **Only people grant Full access.** Agents may start sub-agents in plan,
+  supervised, auto-accept-edits, or auto mode.
+- **Supervised uses Claude Code's permission-prompt tool**, routed to the same
+  MCP server. Codex refuses supervised until it moves to `codex app-server`.
+- **Team access is tokens plus a SameSite=Strict cookie**, with the host-machine
+  user exempt only when both socket and Host header are loopback. Members can
+  run agents, so an account equals shell access on the host; that is stated in
+  SECURITY.md rather than hidden. TLS is left to a VPN or proxy.
+- **Schema 0.6.0** drops the `-beta` suffix along with the launch plan.
+

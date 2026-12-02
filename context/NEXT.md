@@ -1,39 +1,30 @@
 # Next steps
 
-## T3 Code parity roadmap
+## Roadmap
 
-Slice 1 (managed threads: start, follow-up, stop, Claude Code and Codex CLIs)
-is done. Continue in this order; each slice keeps Git and trusted gates as the
-only merge authority.
+Done: managed threads, projects and tasks with a worktree per task, the shared
+board over MCP, the orchestrator with sub-agent swarms, supervised approvals for
+Claude Code, mission control, and team access.
 
-1. **Verify Codex for real.** Install and sign in to `codex`, run one plan-mode
-   turn and a resumed follow-up through the host, and fix any flag or event-name
-   drift in `apps/host/src/providers/codex.ts`. Acceptance: a recorded live run
-   like the Claude one in `CURRENT.md`.
-2. **Interactive approvals (T3 Code's Supervised mode).** Move Claude Code to
-   the Claude Agent SDK (`canUseTool`) and Codex to `codex app-server` (JSON-RPC
-   approval requests), as T3 Code does. Add a `supervised` runtime mode, an
-   `approval-requested` thread item, and approve/decline endpoints. Acceptance:
-   a pending approval blocks the turn until answered, and stopping the turn
-   declines it.
-3. **Team access.** The goal is personal use plus team use, so this moves up.
-   Bind beyond `127.0.0.1` only behind authentication: per-user accounts or
-   paired devices, session tokens, origin checks, and revocation; record who
-   started each thread and who approved each gate; show who is running what.
-   Acceptance: a second person on the network can sign in, see the queue, and
-   start a thread, and an unauthenticated request is refused.
-4. **Worktree per thread.** "New thread in a new worktree" creates a branch and
-   `git worktree add` under a host-chosen directory and registers it as a work
-   unit. Creation only: removing a worktree stays an explicit operator action.
-5. **Git actions.** Commit, push, and open a pull request from the review
-   detail, gated on merge readiness `ready` and shown with the exact commands.
-6. **Checkpoints and revert per turn** (T3 Code stores hidden Git refs).
+1. **Run it for real on your machine.** Start the host, create a project, and
+   give the orchestrator a small goal with Claude Code. Confirm the agents list
+   the `workspace` tools, post to the board, and that a supervised agent's
+   approval appears in Needs you. This could not be checked in the cloud build
+   environment (its Claude Code loads no extra MCP servers). Then do the same
+   with Codex, which has never run against a real binary here.
+2. **Codex through `codex app-server`.** Gives Codex supervised approvals and
+   streaming, as T3 Code does.
+3. **Git actions from mission control.** Commit, push, and open a pull request
+   for a task's branch, gated on merge readiness `ready`, showing exact commands.
+4. **Trusted checks after each turn.** Run a project's required gates
+   automatically when a worker's turn ends, and show the result on the task card.
+5. **Per-turn checkpoints and revert** (hidden Git refs, as T3 Code does).
+6. **Notifications.** Desktop or phone push when something lands in Needs you.
 7. **Composer parity:** model picker per provider, markdown rendering,
-   attachments, keyboard shortcuts and command palette.
-8. **Terminal panel** (node-pty) bound to the worktree.
-9. **More providers** through ACP (Cursor, OpenCode, and others).
-10. **Mobile client.** Builds on the team-access authentication in step 3.
-11. **Desktop shell** (Electron) bundling the host.
+   attachments, keyboard shortcuts.
+8. **More providers** through ACP (Cursor, OpenCode, and others).
+9. **Terminal panel** bound to a task worktree.
+10. **Mobile client and desktop shell**, on top of team access.
 
 The project instructions (`AGENTS.md`, mirrored from the ChatGPT project) still
 call the product "not an agent orchestrator". The owner should update them at

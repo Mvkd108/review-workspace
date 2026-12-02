@@ -15,8 +15,8 @@ time before public disclosure.
 
 ## What this software does on your machine
 
-Review Workspace is a local daemon. Understanding its four points of contact
-with your system is the fastest way to judge whether a report matters.
+Review Workspace is a local daemon. Understanding its points of contact with
+your system is the fastest way to judge whether a report matters.
 
 **It executes processes you approved.** Trusted gates run real commands. They
 are spawned with `shell: false` and an explicit argument vector, so there is no
@@ -35,13 +35,35 @@ the agent channel reads or exposes as security-relevant.
 
 **It runs Git against your repositories.** Inspection is read-only and
 non-mutating, including conflict detection, which uses `merge-tree` rather than
-an actual merge. Worktrees are never deleted implicitly.
+an actual merge. The one write is `git worktree add` when an agent starts on a
+task: it creates a new branch and a new worktree outside your checkouts.
+Worktrees are never deleted implicitly.
 
-**It serves a local HTTP API.** The server binds to `127.0.0.1` only. There is no
-authentication, because the trust boundary is the loopback interface. CORS is
-restricted to loopback origins. The `--lan` flag is deliberately refused: exposing
-this daemon to a network needs pairing, lockout, and device revocation, and none
-of that is implemented.
+**It runs coding agents.** Threads launch Claude Code or Codex with a working
+directory in a task's worktree, the prompt on stdin, and `shell: false`. An
+agent's permission mode decides what it may do; **Full access** runs commands
+without prompts, and only a person can choose it — an agent starting a
+sub-agent cannot. Agents reach the host through its MCP endpoint at `/mcp`,
+which accepts only loopback connections bearing a per-turn token. The token is
+written to a `0600` run file under the data directory, never to argv or the
+environment, and stops working when the turn ends.
+
+**It serves an HTTP API.** By default the server binds to `127.0.0.1` and the
+person at the machine needs no sign-in. A request counts as local only when it
+arrives on the loopback interface *and* names a loopback host, so DNS rebinding
+cannot pose as it. Mutating requests with a foreign `Origin` are refused.
+
+With `--lan` the server listens on every interface for team use. Everyone not
+at the host machine must sign in with a token created by
+`review-workspace users add` or the Team dialog. Tokens are stored only as
+SHA-256 hashes, can be rotated (revoking the old one) or removed, and a sign-in
+sets an `HttpOnly; SameSite=Strict` cookie. Traffic is **plain HTTP**: use a
+trusted network or a VPN such as Tailscale, or put a TLS proxy in front.
+
+**Every signed-in person can run agents on the host machine**, including with
+Full access, so a teammate's account is equivalent to shell access as the user
+running the host. Members differ from owners only in managing users. Only give
+accounts to people you would give that access.
 
 ## Things that are in scope
 
@@ -53,14 +75,22 @@ of that is implemented.
 - Path traversal out of the static asset root or an observed worktree.
 - Any mutation of an observed repository, including a stray commit, checkout,
   reset, or worktree removal.
-- Reaching the API from off-host in a default configuration.
+- Reaching the API from off-host in a default configuration, or without a
+  valid token under `--lan`.
+- Calling `/mcp` without a live agent token, from off-host, or acting as a
+  different agent than the token's.
+- An agent starting another agent with Full access.
 - A merge-readiness claim that reports `ready` for a branch Git says conflicts.
 
 ## Things that are not vulnerabilities
 
 - Anything requiring an attacker who already has your user account. A local
   daemon cannot defend against that.
-- The absence of authentication on `127.0.0.1`. That is the design.
+- The absence of authentication for the person at the host machine on
+  `127.0.0.1`. That is the design.
+- A signed-in teammate running commands on the host through an agent. That is
+  what an account grants.
+- Token interception on a network you chose to run `--lan` over without TLS.
 - A gate you approved doing something destructive. Approval is the control, and
   the definition is shown before you approve it.
 - Reading transcripts from your own home directory. That is the feature.

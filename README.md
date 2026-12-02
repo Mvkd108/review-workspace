@@ -1,15 +1,19 @@
 # Review Workspace
 
-A local-first workspace for reviewing what coding agents actually did.
+Run many coding agents across many products, and always know where everything
+stands.
 
-Agents are good at producing branches and bad at telling you which ones are safe
-to merge. Review Workspace watches the Git worktrees on your machine, ranks them
-by concrete review reasons, runs only the checks you approved, and says whether a
-branch is ready — with the evidence attached.
+Give a project's orchestrator a goal. It splits the work into tasks and starts
+Claude Code and Codex agents on them, each in its own branch and worktree; those
+agents can start sub-agents of their own. Every agent works from a shared board
+— who is on what, which paths are claimed, decisions, blockers — and everything
+lands in **Mission control**, where whatever needs you shows up first. Then the
+**Review queue** ranks each worktree by concrete reasons, runs only the checks you
+approved, and says whether a branch is ready, with the evidence attached.
 
-It observes any worktree, and since 0.5.0 it can also run Claude Code or Codex
-in one as a managed thread, built on T3 Code's thread model. Either way, Git and
-your approved checks decide merge readiness, and it never deletes a worktree.
+Agents' reports are claims. Git and your approved checks decide merge readiness,
+and the workspace never deletes a worktree. Built on
+[T3 Code](https://github.com/pingdotgg/t3code)'s thread model.
 
 ```
 pnpm start -- --data-dir .review-workspace
@@ -49,21 +53,42 @@ Anything the agent channel cannot determine reads as `unknown` rather than a
 guess. An absent agent and an unrecognised transcript format look the same on
 purpose.
 
-## Managed threads
+## Mission control
 
-Open a work unit's **Thread** tab to run an agent in its worktree, after
-[T3 Code](https://github.com/pingdotgg/t3code)'s thread model: a thread is a
-durable conversation, each message runs one turn, and later turns resume the
-provider's own session.
+- **Projects** group the repositories of one product. The left rail shows every
+  project with how many agents are running, how many tasks are open, and how
+  many things need you.
+- **Tasks** move through To do, In progress, Blocked, Review, and Done. Starting
+  an agent on a task creates a branch `rw/<task>-<id>` and a worktree beside the
+  data directory (change it with `--worktrees-dir`) and registers it, so the
+  Review queue covers the agent's work from its first edit.
+- **The orchestrator** runs read-only, plans with the board tools, starts agents
+  on any provider, and is woken with each agent's result. Agents it starts can
+  start sub-agents up to a depth of 3. At most 8 agents run at once
+  (`REVIEW_WORKSPACE_MAX_AGENTS`), one per worktree.
+- **The shared board** is an MCP server the host gives every agent: `board_overview`,
+  `list_tasks`, `get_task`, `create_task`, `update_task`, `claim_paths`,
+  `post_update`, `start_agent`, `agent_status`, `read_agent_output`,
+  `message_agent`, `stop_agent`. Every write is attributed to the agent or person
+  who made it.
+- **Needs you** collects pending approvals, failed turns, blocked tasks, work an
+  agent says is ready for review, merge conflicts, and failed checks.
+
+## Threads
+
+A thread is a durable conversation with one agent; each message runs one turn,
+and later turns resume the provider's own session. Start one from a task, from
+the orchestrator, or from a work unit's **Thread** tab.
 
 | Provider | Launched as | Resumed with |
 | --- | --- | --- |
 | Claude Code | `claude -p --output-format stream-json` | `--resume <session>` |
 | Codex | `codex exec --json` | `codex exec resume <thread>` |
 
-Each thread has a permission mode — **Plan** (read-only), **Auto-accept edits**
-(the default), **Auto**, or **Full access** — mapped onto the provider's own
-flags. Only one turn runs per worktree at a time, **Stop** interrupts it, and the
+Each thread has a permission mode — **Plan** (read-only), **Supervised** (asks
+you before each tool; Claude Code only), **Auto-accept edits** (the default),
+**Auto**, or **Full access** — mapped onto the provider's own flags. Only a
+person can grant Full access; an agent starting a sub-agent cannot. Only one turn runs per worktree at a time, **Stop** interrupts it, and the
 agent's edits appear in Files, Diff, and Checks like any other change. Set
 `REVIEW_WORKSPACE_CLAUDE_BIN` or `REVIEW_WORKSPACE_CODEX_BIN` if the CLI is not
 on your `PATH`; it must already be installed and signed in.
@@ -92,7 +117,7 @@ linter, your build.
 ## Install and run
 
 ```bash
-npx @review-workspace/host@beta
+npx @review-workspace/host
 ```
 
 Nothing is installed permanently and no configuration is needed. Review state and
@@ -110,11 +135,20 @@ pnpm install && pnpm build && pnpm start
 ```
 
 ```
-review-workspace [--data-dir PATH] [--port PORT] [--open] [--version]
+review-workspace [--data-dir PATH] [--worktrees-dir PATH] [--port PORT] [--lan] [--open] [--version]
+review-workspace users add NAME [--owner] | list | remove NAME | token NAME
 ```
 
-The server binds to `127.0.0.1`. `--lan` is deliberately refused: remote access
-needs pairing, lockout, and device revocation, and none of that exists yet.
+By default the server binds to `127.0.0.1` and you need no sign-in.
+
+## Team use
+
+Run the host with `--lan` and add people with `review-workspace users add NAME`
+or the **Team** dialog. Each person signs in once with their token; everything
+they and their agents do is attributed on the boards. Rotate a token to revoke
+it. Traffic is plain HTTP, so use a trusted network or a VPN such as Tailscale.
+A signed-in teammate can run agents on the host machine, so an account is
+equivalent to shell access there — see [SECURITY.md](SECURITY.md).
 
 ## Design principles
 
@@ -128,17 +162,18 @@ needs pairing, lockout, and device revocation, and none of that exists yet.
 
 ## Project status
 
-Version `0.5.0-beta.0`. Used daily against real worktrees, with integration,
+Version `0.6.0`. Used daily against real worktrees, with integration,
 security, accessibility, and packaging suites green on Linux and Windows.
 
 Pre-1.0, so the schema may still change. `stalled` uses a fixed three-minute
 threshold of transcript silence and cannot yet distinguish an interrupted agent
 from one inside a long tool call, so expect the occasional false positive.
 
-The repo channel, the read-only agent channel, and managed threads (start,
-follow-up, stop) are implemented. Interactive approvals, worktree creation,
-commit/push/PR, terminals, more providers, and remote or phone access — the rest
-of T3 Code parity — are **not** yet. See
+Projects, tasks, the shared board over MCP, the orchestrator with sub-agent
+swarms, supervised approvals for Claude Code, mission control, and team access
+are implemented, alongside the repo and agent channels. Commit/push/PR from the
+UI, per-turn checkpoints, terminals, more providers, and mobile clients — the
+rest of T3 Code parity — are **not** yet. See
 [`context/`](context/) for the full state, the decision log, and the ordered next
 steps; it is the durable handoff for both people and agents.
 

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Review Workspace Local API",
-    "version": "0.5.0-beta.0",
+    "version": "0.6.0",
     "license": { "name": "Apache-2.0" }
   },
   "servers": [{ "url": "http://127.0.0.1:4317/api/v1" }],
@@ -27,6 +27,39 @@
     "/threads/{threadId}": { "get": { "summary": "Read a thread and its ordered events", "responses": { "200": { "description": "Thread detail" }, "404": { "description": "Thread not found" } } } },
     "/threads/{threadId}/turns": { "post": { "summary": "Send a follow-up message, running a new turn that resumes the provider session", "responses": { "202": { "description": "Turn started" }, "409": { "description": "A turn is already running in this worktree" } } } },
     "/threads/{threadId}/stop": { "post": { "summary": "Interrupt the running turn; the thread and worktree are kept", "responses": { "200": { "description": "Thread" } } } },
-    "/threads/{threadId}/events": { "get": { "summary": "Subscribe to a thread's events over server-sent events, replaying after ?after=<seq>", "responses": { "200": { "description": "Event stream" } } } }
+    "/threads/{threadId}/events": { "get": { "summary": "Subscribe to a thread's events over server-sent events, replaying after ?after=<seq>", "responses": { "200": { "description": "Event stream" } } } },
+    "/session": {
+      "get": { "summary": "The signed-in user, or the local owner for requests from the host machine", "responses": { "200": { "description": "Session" }, "401": { "description": "Sign in required" } } },
+      "post": { "summary": "Sign in with a user token; sets an HttpOnly SameSite=Strict cookie", "responses": { "200": { "description": "Session" }, "401": { "description": "Invalid token" } } },
+      "delete": { "summary": "Sign out", "responses": { "204": { "description": "Signed out" } } }
+    },
+    "/users": {
+      "get": { "summary": "List users (owner only)", "responses": { "200": { "description": "Users" } } },
+      "post": { "summary": "Add a user and return their first token, shown once (owner only)", "responses": { "201": { "description": "User and token" } } }
+    },
+    "/users/{userId}": { "delete": { "summary": "Remove a user and revoke their tokens (owner only)", "responses": { "204": { "description": "Removed" } } } },
+    "/users/{userId}/token": { "post": { "summary": "Revoke a user's tokens and issue a new one (owner only)", "responses": { "200": { "description": "New token" } } } },
+    "/projects": {
+      "get": { "summary": "All projects with counts of running agents, open tasks, and items needing a person", "responses": { "200": { "description": "Project summaries" } } },
+      "post": { "summary": "Create a project from one or more Git repositories", "responses": { "201": { "description": "Project" } } }
+    },
+    "/projects/{projectId}": {
+      "get": { "summary": "Mission-control overview: tasks, agents, board entries, pending approvals, work units, and what needs a person", "responses": { "200": { "description": "Project overview" } } },
+      "patch": { "summary": "Rename a project or change its repositories", "responses": { "200": { "description": "Project" } } },
+      "delete": { "summary": "Delete a project and its board; worktrees and work units are kept", "responses": { "204": { "description": "Deleted" } } }
+    },
+    "/projects/{projectId}/tasks": {
+      "get": { "summary": "List a project's tasks", "responses": { "200": { "description": "Tasks" } } },
+      "post": { "summary": "Create a task", "responses": { "201": { "description": "Task" } } }
+    },
+    "/projects/{projectId}/updates": { "post": { "summary": "Post a note, decision, blocker, or handoff to the project board", "responses": { "201": { "description": "Board entry" } } } },
+    "/projects/{projectId}/orchestrator": {
+      "get": { "summary": "The project's orchestrator thread", "responses": { "200": { "description": "Thread detail" }, "404": { "description": "No orchestrator yet" } } },
+      "post": { "summary": "Start the project's orchestrator or send it a message", "responses": { "202": { "description": "Thread detail" } } }
+    },
+    "/tasks/{taskId}": { "patch": { "summary": "Change a task's status, title, description, or claims", "responses": { "200": { "description": "Task" } } } },
+    "/tasks/{taskId}/start": { "post": { "summary": "Start an agent on a task in its own branch and worktree, created on first start", "responses": { "201": { "description": "Thread detail" } } } },
+    "/approvals": { "get": { "summary": "List approval requests, optionally ?status=pending", "responses": { "200": { "description": "Approvals" } } } },
+    "/approvals/{approvalId}": { "post": { "summary": "Allow or deny a supervised agent's pending tool use", "responses": { "200": { "description": "Approval" }, "409": { "description": "Already resolved" } } } }
   }
 }

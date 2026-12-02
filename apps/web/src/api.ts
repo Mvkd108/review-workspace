@@ -1,4 +1,19 @@
 import type {
+  Approval,
+  BoardEntry,
+  BoardEvent,
+  OrchestratorInput,
+  Project,
+  ProjectInput,
+  ProjectOverview,
+  ProjectSummary,
+  Session,
+  StartTaskInput,
+  Task,
+  TaskInput,
+  TaskPatch,
+  User,
+  UserRole,
   GateDefinitionInput,
   GateRun,
   Thread,
@@ -12,13 +27,18 @@ import type {
   WorkspaceSnapshot,
 } from '@review-workspace/schema';
 
+/** Thrown when the host needs a sign-in; the app shows the sign-in screen. */
+export class SignInRequired extends Error {}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
     ...options,
+    credentials: 'same-origin',
     headers: { 'content-type': 'application/json', ...options?.headers },
   });
   if (!response.ok) {
     const body = await response.json().catch(() => ({ error: response.statusText })) as { error?: string };
+    if (response.status === 401) throw new SignInRequired(body.error || 'Sign in required.');
     throw new Error(body.error || response.statusText);
   }
   if (response.status === 204) return undefined as T;
@@ -39,7 +59,24 @@ export interface ApiLike {
   runGate(id: string, gateId: string): Promise<GateRun>;
   removeGate(id: string, gateId: string): Promise<void>;
   setReviewed(id: string, files: string[], reviewed: boolean): Promise<unknown>;
-  events(onEvent: (event: WorkspaceEvent) => void, onState: (connected: boolean) => void): () => void;
+  events(onEvent: (event: WorkspaceEvent) => void, onState: (connected: boolean) => void, onBoard?: (event: BoardEvent) => void): () => void;
+  session(): Promise<Session>;
+  signIn(token: string): Promise<Session>;
+  signOut(): Promise<void>;
+  projects(): Promise<ProjectSummary[]>;
+  createProject(input: ProjectInput): Promise<Project>;
+  project(id: string): Promise<ProjectOverview>;
+  createTask(projectId: string, input: TaskInput): Promise<Task>;
+  updateTask(taskId: string, patch: TaskPatch): Promise<Task>;
+  startTask(taskId: string, input: StartTaskInput): Promise<ThreadDetail>;
+  postUpdate(projectId: string, input: { kind: BoardEntry['kind']; text: string; taskId?: string }): Promise<BoardEntry>;
+  orchestrator(projectId: string): Promise<ThreadDetail | null>;
+  messageOrchestrator(projectId: string, input: OrchestratorInput): Promise<ThreadDetail>;
+  resolveApproval(approvalId: string, decision: 'allow' | 'deny', message?: string): Promise<Approval>;
+  users(): Promise<User[]>;
+  createUser(name: string, role: UserRole): Promise<{ user: User; token: string }>;
+  rotateUserToken(userId: string): Promise<{ token: string }>;
+  removeUser(userId: string): Promise<void>;
   threads(workUnitId: string): Promise<Thread[]>;
   thread(threadId: string): Promise<ThreadDetail>;
   createThread(workUnitId: string, input: ThreadCreateInput): Promise<ThreadDetail>;
@@ -71,13 +108,38 @@ export const api: ApiLike = {
   runGate: (id: string, gateId: string) => request<GateRun>(`/work-units/${encodeURIComponent(id)}/gates/${encodeURIComponent(gateId)}/run`, { method: 'POST', body: JSON.stringify({ force: true }) }),
   removeGate: (id: string, gateId: string) => request<void>(`/work-units/${encodeURIComponent(id)}/gates/${encodeURIComponent(gateId)}`, { method: 'DELETE' }),
   setReviewed: (id: string, files: string[], reviewed: boolean) => request<WorkspaceSnapshot>(`/work-units/${encodeURIComponent(id)}/reviewed`, { method: 'POST', body: JSON.stringify({ files, reviewed }) }),
-  events: (onEvent: (event: WorkspaceEvent) => void, onState: (connected: boolean) => void) => {
+  events: (onEvent: (event: WorkspaceEvent) => void, onState: (connected: boolean) => void, onBoard?: (event: BoardEvent) => void) => {
     const source = new EventSource('/api/v1/events');
     source.addEventListener('workspace.snapshot', (message) => onEvent(JSON.parse((message as MessageEvent<string>).data) as WorkspaceEvent));
+    if (onBoard) source.addEventListener('board.changed', (message) => onBoard(JSON.parse((message as MessageEvent<string>).data) as BoardEvent));
     source.onopen = () => onState(true);
     source.onerror = () => onState(false);
     return () => source.close();
   },
+  session: () => request<Session>('/session'),
+  signIn: (token) => request<Session>('/session', { method: 'POST', body: JSON.stringify({ token }) }),
+  signOut: () => request<void>('/session', { method: 'DELETE' }),
+  projects: () => request<ProjectSummary[]>('/projects'),
+  createProject: (input) => request<Project>('/projects', { method: 'POST', body: JSON.stringify(input) }),
+  project: (id) => request<ProjectOverview>(`/projects/${encodeURIComponent(id)}`),
+  createTask: (projectId, input) => request<Task>(`/projects/${encodeURIComponent(projectId)}/tasks`, { method: 'POST', body: JSON.stringify(input) }),
+  updateTask: (taskId, patch) => request<Task>(`/tasks/${encodeURIComponent(taskId)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  startTask: (taskId, input) => request<ThreadDetail>(`/tasks/${encodeURIComponent(taskId)}/start`, { method: 'POST', body: JSON.stringify(input) }),
+  postUpdate: (projectId, input) => request<BoardEntry>(`/projects/${encodeURIComponent(projectId)}/updates`, { method: 'POST', body: JSON.stringify(input) }),
+  orchestrator: async (projectId) => {
+    try {
+      return await request<ThreadDetail>(`/projects/${encodeURIComponent(projectId)}/orchestrator`);
+    } catch (error) {
+      if (error instanceof Error && /No orchestrator/.test(error.message)) return null;
+      throw error;
+    }
+  },
+  messageOrchestrator: (projectId, input) => request<ThreadDetail>(`/projects/${encodeURIComponent(projectId)}/orchestrator`, { method: 'POST', body: JSON.stringify(input) }),
+  resolveApproval: (approvalId, decision, message) => request<Approval>(`/approvals/${encodeURIComponent(approvalId)}`, { method: 'POST', body: JSON.stringify({ decision, ...(message ? { message } : {}) }) }),
+  users: () => request<User[]>('/users'),
+  createUser: (name, role) => request<{ user: User; token: string }>('/users', { method: 'POST', body: JSON.stringify({ name, role }) }),
+  rotateUserToken: (userId) => request<{ token: string }>(`/users/${encodeURIComponent(userId)}/token`, { method: 'POST' }),
+  removeUser: (userId) => request<void>(`/users/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
   threads: (workUnitId) => request<Thread[]>(`/work-units/${encodeURIComponent(workUnitId)}/threads`),
   thread: (threadId) => request<ThreadDetail>(`/threads/${encodeURIComponent(threadId)}`),
   createThread: (workUnitId, input) => request<ThreadDetail>(`/work-units/${encodeURIComponent(workUnitId)}/threads`, { method: 'POST', body: JSON.stringify(input) }),

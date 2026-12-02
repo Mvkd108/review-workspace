@@ -13,6 +13,7 @@ export const PROVIDERS: readonly { id: ProviderKind; label: string }[] = [
 
 export const RUNTIME_MODES: readonly { id: RuntimeMode; label: string; hint: string }[] = [
   { id: 'plan', label: 'Plan (read-only)', hint: 'The agent reads and plans; it does not edit files or run changing commands.' },
+  { id: 'supervised', label: 'Supervised', hint: 'The agent asks you before each tool it would otherwise prompt for. Claude Code only.' },
   { id: 'auto-accept-edits', label: 'Auto-accept edits', hint: 'File edits are applied; other actions follow the provider’s own review.' },
   { id: 'auto', label: 'Auto', hint: 'The provider’s automatic review approves routine actions.' },
   { id: 'full-access', label: 'Full access', hint: 'Commands and edits run without any prompt. Use only in a worktree you can discard.' },
@@ -21,20 +22,28 @@ export const RUNTIME_MODES: readonly { id: RuntimeMode; label: string; hint: str
 /** Events beyond this many are collapsed behind "Show earlier" so a long thread never floods the DOM. */
 const VISIBLE_EVENTS = 300;
 
-const providerLabel = (kind: ProviderKind) => PROVIDERS.find((provider) => provider.id === kind)?.label ?? kind;
-const modeLabel = (mode: RuntimeMode) => RUNTIME_MODES.find((item) => item.id === mode)?.label ?? mode;
+export const providerLabel = (kind: ProviderKind) => PROVIDERS.find((provider) => provider.id === kind)?.label ?? kind;
+export const modeLabel = (mode: RuntimeMode) => RUNTIME_MODES.find((item) => item.id === mode)?.label ?? mode;
 
 type ToolPair = { call?: Extract<ThreadItem, { kind: 'tool-call' }>; result?: Extract<ThreadItem, { kind: 'tool-result' }> };
-type Row =
-  | { key: string; kind: 'item'; event: ThreadEvent }
+export type Row =
+  | { key: string; kind: 'item'; event: ThreadEvent; resolved?: Extract<ThreadItem, { kind: 'approval-resolved' }> }
   | { key: string; kind: 'tool'; pair: ToolPair };
 
 /** Pair each tool call with its result so a command and its output read as one row. */
-function toRows(events: readonly ThreadEvent[]): Row[] {
+export function toRows(events: readonly ThreadEvent[]): Row[] {
   const rows: Row[] = [];
   const open = new Map<string, ToolPair>();
+  const resolutions = new Map<string, Extract<ThreadItem, { kind: 'approval-resolved' }>>();
+  for (const event of events) if (event.item.kind === 'approval-resolved') resolutions.set(event.item.approvalId, event.item);
   for (const event of events) {
     const item = event.item;
+    if (item.kind === 'approval-resolved') continue;
+    if (item.kind === 'approval-requested') {
+      const resolved = resolutions.get(item.approvalId);
+      rows.push({ key: `e${event.seq}`, kind: 'item', event, ...(resolved ? { resolved } : {}) });
+      continue;
+    }
     if (item.kind === 'tool-call') {
       const pair: ToolPair = { call: item };
       if (item.toolCallId) open.set(`${event.turnId}:${item.toolCallId}`, pair);
@@ -56,7 +65,34 @@ function formatDuration(ms: number): string {
   return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 
-function TranscriptRow({ row }: { row: Row }) {
+function ApprovalRow({ item, resolved }: { item: Extract<ThreadItem, { kind: 'approval-requested' }>; resolved: Extract<ThreadItem, { kind: 'approval-resolved' }> | undefined }) {
+  const api = useApi();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const decide = async (decision: 'allow' | 'deny') => {
+    setBusy(true);
+    setError('');
+    try {
+      await api.resolveApproval(item.approvalId, decision);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <div className={`thread-approval ${resolved ? `approval-${resolved.decision}` : 'approval-pending'}`} role={resolved ? undefined : 'group'} aria-label={resolved ? undefined : `Approval: ${item.summary}`}>
+    <span className="approval-label">{resolved ? (resolved.decision === 'allow' ? `Allowed by ${resolved.by}` : `Denied by ${resolved.by}`) : 'Waiting for your approval'}</span>
+    <code>{item.summary}</code>
+    {resolved?.message && <span className="approval-message">{resolved.message}</span>}
+    {!resolved && <span className="approval-actions">
+      <Button variant="primary" size="small" disabled={busy} onClick={() => void decide('allow')}>Allow</Button>
+      <Button variant="secondary" size="small" disabled={busy} onClick={() => void decide('deny')}>Deny</Button>
+    </span>}
+    {error && <FieldError>{error}</FieldError>}
+  </div>;
+}
+
+export function TranscriptRow({ row }: { row: Row }) {
   if (row.kind === 'tool') {
     const { call, result } = row.pair;
     const state = !result ? 'running' : result.isError ? 'error' : 'ok';
@@ -86,6 +122,8 @@ function TranscriptRow({ row }: { row: Row }) {
       </div>;
     case 'notice':
       return <div className="thread-notice" role="note">{item.text}</div>;
+    case 'approval-requested':
+      return <ApprovalRow item={item} resolved={row.kind === 'item' ? row.resolved : undefined} />;
     default:
       return null;
   }

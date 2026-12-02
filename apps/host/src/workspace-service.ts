@@ -30,8 +30,11 @@ import { WorkspaceStore, isWithinPath } from './store.js';
 import { inferPathTokens } from './task-scope.js';
 import { defaultProviders, type ProviderRegistry } from './providers/index.js';
 import { ThreadService } from './thread-service.js';
+import { BoardService, LOCAL_OWNER } from './board.js';
+import { McpServer } from './mcp.js';
+import type { Actor, BoardEvent, ThreadCreateInput, ThreadDetail } from '@review-workspace/schema';
 
-type Subscriber = (event: WorkspaceEvent) => void;
+type Subscriber = (event: WorkspaceEvent | BoardEvent) => void;
 
 /** Bounded parallel map so a large workspace never spawns unbounded Git processes. */
 const INSPECTION_CONCURRENCY = 4;
@@ -82,6 +85,11 @@ function mergeReadiness(
   if (change.ahead === 0) return { status: 'unknown', reasons: ['The branch has no commits ahead of the base reference.'] };
   if (required.length === 0) return { status: 'unknown', reasons: ['No required trusted gates are configured.'] };
   return { status: 'ready', reasons: ['The branch is clean, conflict-free, ahead of base, and all required trusted gates passed.'] };
+}
+
+/** Task worktrees live beside the data directory, never inside a repository the user works in. */
+export function defaultWorktreesDirectory(dataDirectory: string): string {
+  return path.join(path.dirname(dataDirectory), `${path.basename(dataDirectory)}-worktrees`);
 }
 
 function describeAgents(sessions: readonly AgentSession[]): string {
@@ -167,16 +175,86 @@ export class WorkspaceService {
 
   /** Managed agent threads on registered worktrees. */
   readonly threads: ThreadService;
+  /** Projects, tasks, and the shared board. */
+  readonly board: BoardService;
+  /** The MCP server agents use to reach the board. */
+  readonly mcp: McpServer;
   private stopping = false;
+  private boardSeq = 0;
+  private readonly boardTimers = new Map<string, NodeJS.Timeout>();
 
-  constructor(readonly store: WorkspaceStore, deps: { git?: GitCliRepositoryAdapter; providers?: ProviderRegistry } = {}) {
+  constructor(
+    readonly store: WorkspaceStore,
+    deps: { git?: GitCliRepositoryAdapter; providers?: ProviderRegistry; worktreesDirectory?: string; maxRunning?: number } = {},
+  ) {
     this.git = deps.git ?? new GitCliRepositoryAdapter();
     this.threads = new ThreadService(store, deps.providers ?? defaultProviders(), {
       resolveUnit: (id) => this.store.getWorkUnit(id),
       onActivityChange: () => {
         if (!this.stopping) void this.refresh({ agentOnly: true });
       },
+      onThreadChanged: (thread) => {
+        if (thread.projectId) this.emitBoard(thread.projectId);
+      },
+      onTurnFinished: (thread, outcome, summary, detail) => {
+        if (this.stopping) return;
+        this.board.onTurnFinished(thread, outcome, summary, detail);
+        this.board.flushAll();
+      },
+    }, { runDirectory: path.join(store.dataDirectory, 'run'), ...(deps.maxRunning ? { maxRunning: deps.maxRunning } : {}) });
+    this.board = new BoardService({
+      store,
+      threads: this.threads,
+      git: this.git,
+      worktreesDirectory: deps.worktreesDirectory ?? defaultWorktreesDirectory(store.dataDirectory),
+      views: () => this.snapshot.workUnits,
+      register: (input) => this.register(input as WorkUnitRegistration),
+      resolveUnit: (id) => this.store.getWorkUnit(id),
+      onChanged: (projectId) => this.emitBoard(projectId),
     });
+    this.mcp = new McpServer(this.board, this.threads);
+  }
+
+  /** Coalesce board changes per project so a burst of agent writes is one refresh for the UI. */
+  private emitBoard(projectId: string): void {
+    if (this.stopping || this.boardTimers.has(projectId)) return;
+    const timer = setTimeout(() => {
+      this.boardTimers.delete(projectId);
+      const event: BoardEvent = { type: 'board.changed', seq: ++this.boardSeq, projectId };
+      for (const subscriber of this.subscribers) subscriber(event);
+    }, 100);
+    timer.unref();
+    this.boardTimers.set(projectId, timer);
+  }
+
+  /**
+   * Start a thread from the Thread tab. A work unit whose repository belongs to
+   * a project joins that project's board, so the agent sees and is seen by the
+   * rest of the team.
+   */
+  async createThread(workUnitId: string, input: ThreadCreateInput, actor: Actor = LOCAL_OWNER): Promise<ThreadDetail> {
+    const unit = this.store.getWorkUnit(workUnitId);
+    const project = unit ? await this.board.projectForUnit(unit) : undefined;
+    const task = input?.taskId ? this.board.requireTask(input.taskId) : undefined;
+    if (task && project && task.projectId !== project.id) throw new Error('That task belongs to a different project.');
+    const extras = project ? {
+      projectId: project.id,
+      ...(task ? { taskId: task.id } : {}),
+      preamble: task && unit
+        ? this.board.workerPreamble(project, task, unit)
+        : `You are working in ${unit?.worktreePath} for project “${project.name}”, alongside other agents. The \`workspace\` MCP tools (board_overview, claim_paths, post_update, create_task) are your shared context with them and with the people on the project.`,
+    } : {};
+    const detail = await this.threads.create(workUnitId, input, actor, extras);
+    if (task) this.store.saveTask({ ...this.board.requireTask(task.id), status: 'in-progress', assigneeThreadId: detail.thread.id, workUnitId, updatedAt: new Date().toISOString() });
+    return detail;
+  }
+
+  /** A person sent a follow-up; it resets the thread's auto-turn budget. */
+  async sendTurn(threadId: string, input: Parameters<ThreadService['sendTurn']>[1]) {
+    const thread = this.threads.get(threadId);
+    const cwd = thread && !thread.workUnitId && thread.projectId ? this.store.getProject(thread.projectId)?.repositories[0] : undefined;
+    this.board.noteHumanTurn(threadId);
+    return this.threads.sendTurn(threadId, input, cwd ? { cwd } : {});
   }
 
   current(): WorkspaceSnapshot {
@@ -266,8 +344,9 @@ export class WorkspaceService {
 
   async stop(): Promise<void> {
     // Running agent turns are interrupted, never orphaned; their threads record it.
-    await this.threads.stopAll();
     this.stopping = true;
+    await this.threads.stopAll();
+    for (const timer of this.boardTimers.values()) clearTimeout(timer);
     if (this.interval) clearInterval(this.interval);
     if (this.refreshDebounce) clearTimeout(this.refreshDebounce);
     // A reconciliation may be in flight (start kicks one off immediately). Close

@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-12-02
+Last updated: 2026-12-02 (orchestration slice)
 
 The work-unit vocabulary in the schema is:
 `visibility` (`active`/`archived`) is persisted and operator-controlled, while
@@ -15,6 +15,53 @@ commit `bebd094`. The repository was renamed from `GenUI-Harness` to
 
 The read-only agent channel and the first T3 Code parity slice (managed
 threads) are also implemented.
+
+## Orchestration, shared board, mission control, team (2026-12-02, schema 0.6.0)
+
+Verified in this slice:
+
+- **Projects and tasks** (`apps/host/src/board.ts`, storage migration 4).
+  Projects hold canonical repository roots; a work unit belongs to a project by
+  repository identity. Tasks have status, parent, claims, assignee, creator.
+  Starting a task runs `git worktree add -b rw/<slug>-<hex>` under
+  `<data-dir>-worktrees/<project>/` (override `--worktrees-dir`), registers it,
+  and starts a worker thread with a task preamble.
+- **MCP server** (`src/mcp.ts`, `POST /mcp`): JSON-RPC tools for the board and
+  for driving agents, authenticated by a per-turn bearer token held in a `0600`
+  run file; loopback only. Agents launch it through `src/mcp-bridge.ts` (stdio),
+  passed as `--mcp-config <file>` to Claude Code and `-c mcp_servers.workspace.*`
+  to Codex. On Windows `.cmd` shims, turns run without the board tools and say so.
+- **Orchestrator and swarms**: one orchestrator thread per project (plan mode,
+  project root, no worktree). `start_agent` from any agent creates the task
+  worktree and a child thread; a finished child wakes its parent with a summary,
+  queued if the parent is busy; 25 automatic turns before a person must speak;
+  swarm depth 3; 8 concurrent agents. Agents cannot grant Full access.
+- **Supervised mode** (Claude Code): `--permission-mode manual
+  --permission-prompt-tool mcp__workspace__approval_prompt`; the host holds the
+  tool call until a person allows or denies (1 h timeout, denied on stop or
+  restart). Codex refuses supervised because `codex exec` has no approval channel.
+- **Mission control UI** (`apps/web/src/features/mission/`): project rail with
+  counts, needs-you list with Allow/Deny, five-column task board with start-agent
+  form and status control, agents list with Stop, orchestrator chat, activity
+  feed with posting. Board changes arrive as `board.changed` events on the
+  workspace stream. The Thread tab renders approval rows.
+- **Team access** (`src/auth.ts`): `--lan` binds 0.0.0.0; users and hashed
+  tokens; `POST /api/v1/session` sets an HttpOnly SameSite=Strict cookie; the
+  host-machine user is the local owner without sign-in only when both the socket
+  and the Host header are loopback; owners manage users (CLI `users` command and
+  Team dialog). Same-origin writes from a signed-in teammate's page are allowed;
+  foreign origins are refused.
+- Unknown `/api/*` routes now return a JSON 404 instead of the SPA shell.
+
+Checks: host 95 tests, web 88, schema 8, typecheck, build, smoke, strict context
+check. A real-host screenshot of mission control with the fake agent posting
+through the real MCP bridge looked right.
+
+**Not verified live:** the real Claude Code CLI with the MCP board tools and
+supervised approvals. This cloud environment's Claude Code loads no extra MCP
+servers (its startup record lists none even for a trivial echo server), so the
+board-tool and approval paths are verified only with the fake agent through the
+real bridge. Codex has still never run against a real binary here.
 
 ## Managed threads (2026-12-01, schema 0.5.0-beta.0)
 

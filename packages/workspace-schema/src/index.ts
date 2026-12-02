@@ -1,4 +1,4 @@
-export const WORKSPACE_SCHEMA_VERSION = '0.5.0-beta.0' as const;
+export const WORKSPACE_SCHEMA_VERSION = '0.6.0' as const;
 
 /**
  * How current the evidence in a snapshot is. `fresh` means every active work
@@ -249,7 +249,10 @@ export type ProviderKind = 'claude-code' | 'codex';
  * `plan` is read-only; `auto-accept-edits` allows file edits; `auto` uses the
  * provider's own automatic review; `full-access` runs without prompts.
  */
-export type RuntimeMode = 'plan' | 'auto-accept-edits' | 'auto' | 'full-access';
+export type RuntimeMode = 'plan' | 'supervised' | 'auto-accept-edits' | 'auto' | 'full-access';
+
+/** A worker does a task in a worktree; an orchestrator plans and drives workers for a project. */
+export type ThreadRole = 'worker' | 'orchestrator';
 
 /** `running` while a turn's provider process is alive; otherwise `idle`. */
 export type ThreadStatus = 'idle' | 'running';
@@ -258,7 +261,14 @@ export type TurnOutcome = 'completed' | 'failed' | 'interrupted';
 
 export interface Thread {
   id: string;
-  workUnitId: string;
+  /** The worktree this thread works in. Absent for an orchestrator, which runs read-only at the project root. */
+  workUnitId?: string;
+  role: ThreadRole;
+  projectId?: string;
+  taskId?: string;
+  /** The thread that started this one, for sub-agents in a swarm. */
+  parentThreadId?: string;
+  createdBy?: Actor;
   provider: ProviderKind;
   runtimeMode: RuntimeMode;
   /** Provider model override; absent means the provider's default. */
@@ -281,7 +291,9 @@ export type ThreadItem =
   | { kind: 'tool-result'; toolCallId: string; output: string; isError: boolean }
   | { kind: 'turn-started'; runtimeMode: RuntimeMode; model?: string }
   | { kind: 'turn-finished'; outcome: TurnOutcome; detail?: string; durationMs: number }
-  | { kind: 'notice'; text: string };
+  | { kind: 'notice'; text: string }
+  | { kind: 'approval-requested'; approvalId: string; toolName: string; summary: string }
+  | { kind: 'approval-resolved'; approvalId: string; decision: 'allow' | 'deny'; by: string; message?: string };
 
 /** One persisted fact in a thread. `seq` is dense and ordered per thread. */
 export interface ThreadEvent {
@@ -299,6 +311,8 @@ export interface ThreadDetail {
 
 export interface ThreadCreateInput {
   provider: ProviderKind;
+  /** Link the thread to a task on the board. */
+  taskId?: string;
   prompt: string;
   runtimeMode?: RuntimeMode;
   model?: string;
@@ -315,3 +329,172 @@ export interface TurnInput {
 export type ThreadStreamEvent =
   | { type: 'thread.event'; event: ThreadEvent }
   | { type: 'thread.updated'; thread: Thread };
+
+
+// ---------------------------------------------------------------------------
+// Projects, tasks, and the shared board (0.6.0). A project groups the repos of
+// one product. Tasks are the units of work agents and people pick up; the
+// board is the shared context every agent reads and writes through the host's
+// MCP server: who works on what, which paths are claimed, decisions, blockers.
+// ---------------------------------------------------------------------------
+
+export type Actor =
+  | { kind: 'human'; userId: string; name: string }
+  | { kind: 'agent'; threadId: string; provider: ProviderKind; role: ThreadRole; name: string }
+  | { kind: 'system'; name: string };
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  /** Canonical repository roots that belong to this product. */
+  repositories: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProjectInput {
+  name: string;
+  description?: string;
+  repositories: string[];
+}
+
+export type TaskStatus = 'todo' | 'in-progress' | 'blocked' | 'review' | 'done' | 'cancelled';
+
+export interface Task {
+  id: string;
+  projectId: string;
+  parentTaskId?: string;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  /** The repository the task's worktree is created from. */
+  repositoryRoot?: string;
+  /** The work unit (worktree) the task runs in, once started. */
+  workUnitId?: string;
+  /** The thread currently assigned to the task. */
+  assigneeThreadId?: string;
+  /** Path globs the task claims, so parallel agents avoid colliding. */
+  claims: string[];
+  createdBy: Actor;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TaskInput {
+  title: string;
+  description?: string;
+  parentTaskId?: string;
+  repositoryRoot?: string;
+  claims?: string[];
+}
+
+export interface TaskPatch {
+  title?: string;
+  description?: string;
+  status?: TaskStatus;
+  claims?: string[];
+}
+
+/** Start an agent on a task: creates the task's branch and worktree if needed, then a worker thread. */
+export interface StartTaskInput {
+  provider: ProviderKind;
+  runtimeMode?: RuntimeMode;
+  model?: string;
+  /** Extra instructions; the task title and description are always sent. */
+  prompt?: string;
+  baseRef?: string;
+}
+
+export interface OrchestratorInput {
+  provider: ProviderKind;
+  prompt: string;
+  model?: string;
+}
+
+export type BoardEntryKind = 'created' | 'status' | 'note' | 'decision' | 'blocker' | 'handoff' | 'claim' | 'agent';
+
+export interface BoardEntry {
+  id: string;
+  projectId: string;
+  taskId?: string;
+  actor: Actor;
+  kind: BoardEntryKind;
+  text: string;
+  at: string;
+}
+
+export type ApprovalStatus = 'pending' | 'allowed' | 'denied' | 'expired';
+
+/** An agent in supervised mode asking before it runs a tool. */
+export interface Approval {
+  id: string;
+  threadId: string;
+  projectId?: string;
+  toolName: string;
+  summary: string;
+  /** The tool input as JSON, clipped. */
+  input: string;
+  status: ApprovalStatus;
+  requestedAt: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
+}
+
+export type NeedsYouKind = 'approval' | 'turn-failed' | 'task-blocked' | 'task-review' | 'merge-conflict' | 'check-failed';
+
+export interface NeedsYouItem {
+  kind: NeedsYouKind;
+  title: string;
+  detail: string;
+  taskId?: string;
+  threadId?: string;
+  workUnitId?: string;
+  approvalId?: string;
+}
+
+export interface ProjectWorkUnitSummary {
+  workUnitId: string;
+  task: string;
+  branch: string;
+  repositoryRoot: string;
+  mergeReadiness: MergeReadinessStatus;
+  changedFiles: number;
+}
+
+/** Everything mission control needs for one project. */
+export interface ProjectOverview {
+  project: Project;
+  tasks: Task[];
+  threads: Thread[];
+  entries: BoardEntry[];
+  approvals: Approval[];
+  workUnits: ProjectWorkUnitSummary[];
+  needsYou: NeedsYouItem[];
+  counts: { runningAgents: number; openTasks: number; needsYou: number };
+}
+
+/** One row per project on the all-products dashboard. */
+export interface ProjectSummary {
+  project: Project;
+  counts: ProjectOverview['counts'];
+  topNeedsYou?: NeedsYouItem;
+}
+
+export type UserRole = 'owner' | 'member';
+
+export interface User {
+  id: string;
+  name: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+export interface Session {
+  user: User;
+  /** True when the request came from the host machine without a sign-in. */
+  local: boolean;
+}
+
+/** Messages on the workspace event stream besides snapshots. */
+export type BoardEvent = { type: 'board.changed'; seq: number; projectId: string };

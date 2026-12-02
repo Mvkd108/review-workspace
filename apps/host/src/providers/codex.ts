@@ -1,8 +1,10 @@
 import type { RuntimeMode, ThreadItem } from '@review-workspace/schema';
-import { asRecord, asString, clip, oneLine, tryParse, type ParsedLine, type ProviderAdapter, type TurnLaunch, type TurnRequest } from './types.js';
+import { MCP_SERVER_NAME, asRecord, asString, clip, oneLine, tryParse, type ParsedLine, type ProviderAdapter, type TurnLaunch, type TurnRequest } from './types.js';
 
 const SANDBOX_FLAGS: Record<RuntimeMode, string[]> = {
   plan: ['--sandbox', 'read-only'],
+  // `codex exec` has no approval channel; the host refuses supervised for Codex before launch.
+  supervised: ['--sandbox', 'read-only'],
   'auto-accept-edits': ['--sandbox', 'workspace-write'],
   auto: ['--full-auto'],
   'full-access': ['--dangerously-bypass-approvals-and-sandbox'],
@@ -17,12 +19,18 @@ export class CodexAdapter implements ProviderAdapter {
   readonly kind = 'codex' as const;
   readonly displayName = 'Codex';
   readonly assignsSessionId = false;
+  readonly supportsApprovals = false;
 
   constructor(private readonly binary = process.env.REVIEW_WORKSPACE_CODEX_BIN ?? 'codex') {}
 
   launch(request: TurnRequest): TurnLaunch {
     const args = ['exec', '--json', ...SANDBOX_FLAGS[request.runtimeMode]];
     if (request.model) args.push('--model', request.model);
+    if (request.mcp) {
+      // TOML basic strings accept JSON string escapes.
+      args.push('-c', `mcp_servers.${MCP_SERVER_NAME}.command=${JSON.stringify(request.mcp.command)}`);
+      args.push('-c', `mcp_servers.${MCP_SERVER_NAME}.args=${JSON.stringify(request.mcp.args)}`);
+    }
     if (request.resume && request.sessionId) args.push('resume', request.sessionId);
     args.push('-');
     return { program: this.binary, args, stdin: request.prompt };

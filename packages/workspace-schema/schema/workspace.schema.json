@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://review-workspace.dev/schema/0.5.0-beta.0/workspace.schema.json",
+  "$id": "https://review-workspace.dev/schema/0.6.0/workspace.schema.json",
   "title": "Review Workspace Snapshot",
   "type": "object",
   "required": ["schemaVersion", "seq", "generatedAt", "workUnits"],
   "properties": {
-    "schemaVersion": { "const": "0.5.0-beta.0" },
+    "schemaVersion": { "const": "0.6.0" },
     "seq": { "type": "integer", "minimum": 0 },
     "generatedAt": { "type": "string", "format": "date-time" },
     "status": { "enum": ["fresh", "inspecting", "stale"] },
@@ -94,12 +94,17 @@
     "thread": {
       "type": "object",
       "description": "A managed agent thread bound to a work unit. Served by the threads API, never embedded in snapshots, and never an input to merge readiness.",
-      "required": ["id", "workUnitId", "provider", "runtimeMode", "title", "status", "createdAt", "updatedAt"],
+      "required": ["id", "role", "provider", "runtimeMode", "title", "status", "createdAt", "updatedAt"],
       "properties": {
         "id": { "type": "string" },
         "workUnitId": { "type": "string" },
+        "role": { "enum": ["worker", "orchestrator"] },
+        "projectId": { "type": "string" },
+        "taskId": { "type": "string" },
+        "parentThreadId": { "type": "string" },
+        "createdBy": { "$ref": "#/$defs/actor" },
         "provider": { "enum": ["claude-code", "codex"] },
-        "runtimeMode": { "enum": ["plan", "auto-accept-edits", "auto", "full-access"] },
+        "runtimeMode": { "enum": ["plan", "supervised", "auto-accept-edits", "auto", "full-access"] },
         "model": { "type": "string" },
         "title": { "type": "string" },
         "status": { "enum": ["idle", "running"] },
@@ -122,9 +127,93 @@
           "type": "object",
           "required": ["kind"],
           "properties": {
-            "kind": { "enum": ["user-message", "assistant-message", "reasoning", "tool-call", "tool-result", "turn-started", "turn-finished", "notice"] }
+            "kind": { "enum": ["user-message", "assistant-message", "reasoning", "tool-call", "tool-result", "turn-started", "turn-finished", "notice", "approval-requested", "approval-resolved"] }
           }
         }
+      }
+    },
+    "actor": {
+      "type": "object",
+      "required": ["kind", "name"],
+      "properties": {
+        "kind": { "enum": ["human", "agent", "system"] },
+        "name": { "type": "string" },
+        "userId": { "type": "string" },
+        "threadId": { "type": "string" },
+        "provider": { "enum": ["claude-code", "codex"] },
+        "role": { "enum": ["worker", "orchestrator"] }
+      }
+    },
+    "project": {
+      "type": "object",
+      "required": ["id", "name", "description", "repositories", "createdAt", "updatedAt"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "repositories": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "task": {
+      "type": "object",
+      "required": ["id", "projectId", "title", "description", "status", "claims", "createdBy", "createdAt", "updatedAt"],
+      "properties": {
+        "id": { "type": "string" },
+        "projectId": { "type": "string" },
+        "parentTaskId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "enum": ["todo", "in-progress", "blocked", "review", "done", "cancelled"] },
+        "repositoryRoot": { "type": "string" },
+        "workUnitId": { "type": "string" },
+        "assigneeThreadId": { "type": "string" },
+        "claims": { "type": "array", "items": { "type": "string" } },
+        "createdBy": { "$ref": "#/$defs/actor" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "boardEntry": {
+      "type": "object",
+      "required": ["id", "projectId", "actor", "kind", "text", "at"],
+      "properties": {
+        "id": { "type": "string" },
+        "projectId": { "type": "string" },
+        "taskId": { "type": "string" },
+        "actor": { "$ref": "#/$defs/actor" },
+        "kind": { "enum": ["created", "status", "note", "decision", "blocker", "handoff", "claim", "agent"] },
+        "text": { "type": "string" },
+        "at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "required": ["id", "threadId", "toolName", "summary", "input", "status", "requestedAt"],
+      "properties": {
+        "id": { "type": "string" },
+        "threadId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "toolName": { "type": "string" },
+        "summary": { "type": "string" },
+        "input": { "type": "string" },
+        "status": { "enum": ["pending", "allowed", "denied", "expired"] },
+        "requestedAt": { "type": "string", "format": "date-time" },
+        "resolvedAt": { "type": "string", "format": "date-time" },
+        "resolvedBy": { "type": "string" }
+      }
+    },
+    "user": {
+      "type": "object",
+      "required": ["id", "name", "role", "createdAt"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "enum": ["owner", "member"] },
+        "createdAt": { "type": "string", "format": "date-time" }
       }
     }
   }

@@ -57,3 +57,12 @@
 .composer-hint { flex: 1; min-width: 160px; font-size: 10px; color: var(--muted); }
 .composer-hint.warn { color: var(--red); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.thread-approval { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 9px 12px; border-radius: 8px; font-size: 12px; border: 1px solid var(--line); background: #fff; }
+.thread-approval code { font-family: 'DM Mono', monospace; font-size: 11px; flex: 1; min-width: 180px; overflow-wrap: anywhere; }
+.thread-approval.approval-pending { border-color: var(--amber); background: var(--amber-soft); }
+.thread-approval.approval-allow .approval-label { color: var(--accent); }
+.thread-approval.approval-deny .approval-label { color: var(--red); }
+.approval-label { font-weight: 700; }
+.approval-actions { display: flex; gap: 6px; }
+.approval-message { width: 100%; color: var(--muted); }

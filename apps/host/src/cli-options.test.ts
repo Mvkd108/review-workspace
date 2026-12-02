@@ -48,8 +48,13 @@ describe('CLI options', () => {
     expect(() => parseArgs(['--port', 'http'], cwd)).toThrow(/between 0 and 65535/);
   });
 
-  it('refuses LAN binding rather than silently ignoring it', () => {
-    expect(() => parseArgs(['--lan'], cwd)).toThrow(/pairing/);
+  it('accepts --lan, --worktrees-dir, and the users command', () => {
+    expect(parseArgs(['--lan'], cwd).lan).toBe(true);
+    expect(parseArgs(['--worktrees-dir', 'trees'], cwd).worktreesDirectory).toBe(path.resolve(cwd, 'trees'));
+    expect(parseArgs(['users', 'add', 'Ada', '--owner', '--data-dir', 'd'], cwd)).toMatchObject({
+      command: { name: 'users', args: ['add', 'Ada', '--owner'] },
+      dataDirectory: path.resolve(cwd, 'd'),
+    });
   });
 
   it('points an unknown option at the help output', () => {

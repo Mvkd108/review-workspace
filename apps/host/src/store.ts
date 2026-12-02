@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { GateDefinition, GateRun, TaskScope, Thread, ThreadEvent, ThreadItem, WorkUnit, WorkUnitVisibility } from '@review-workspace/schema';
+import type { Actor, Approval, BoardEntry, GateDefinition, GateRun, Project, Task, TaskScope, Thread, ThreadEvent, ThreadItem, User, WorkUnit, WorkUnitVisibility } from '@review-workspace/schema';
 import { isWithinPath } from './paths.js';
 
 export { isWithinPath };
@@ -9,7 +9,7 @@ export { isWithinPath };
 type SqlValue = string | number | bigint | null;
 
 /** The storage schema version, tracked with SQLite's PRAGMA user_version. */
-export const DATABASE_SCHEMA_VERSION = 3;
+export const DATABASE_SCHEMA_VERSION = 4;
 
 interface Migration {
   version: number;
@@ -126,12 +126,111 @@ const MIGRATIONS: ReadonlyArray<Migration> = [
       `);
     },
   },
+  {
+    // Version 4: projects, tasks, the shared board, approvals, and users.
+    // Threads gain a role and links to projects, tasks, and parent threads; an
+    // orchestrator has no worktree, so work_unit_id becomes nullable, which
+    // SQLite can only do by rebuilding the table.
+    version: 4,
+    up(database) {
+      database.exec(`
+        CREATE TABLE threads_v4 (
+          id TEXT PRIMARY KEY,
+          work_unit_id TEXT REFERENCES work_units(id) ON DELETE CASCADE,
+          role TEXT NOT NULL DEFAULT 'worker',
+          project_id TEXT,
+          task_id TEXT,
+          parent_thread_id TEXT,
+          created_by_json TEXT,
+          provider TEXT NOT NULL,
+          runtime_mode TEXT NOT NULL,
+          model TEXT,
+          title TEXT NOT NULL,
+          status TEXT NOT NULL,
+          provider_session_id TEXT,
+          last_turn_outcome TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        INSERT INTO threads_v4 (id, work_unit_id, provider, runtime_mode, model, title, status, provider_session_id, last_turn_outcome, created_at, updated_at)
+          SELECT id, work_unit_id, provider, runtime_mode, model, title, status, provider_session_id, last_turn_outcome, created_at, updated_at FROM threads;
+        DROP TABLE threads;
+        ALTER TABLE threads_v4 RENAME TO threads;
+        CREATE INDEX IF NOT EXISTS threads_by_unit ON threads(work_unit_id, updated_at DESC);
+        CREATE INDEX IF NOT EXISTS threads_by_project ON threads(project_id, updated_at DESC);
+        CREATE TABLE IF NOT EXISTS projects (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          description TEXT NOT NULL,
+          repositories_json TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS tasks (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+          parent_task_id TEXT,
+          title TEXT NOT NULL,
+          description TEXT NOT NULL,
+          status TEXT NOT NULL,
+          repository_root TEXT,
+          work_unit_id TEXT REFERENCES work_units(id) ON DELETE SET NULL,
+          assignee_thread_id TEXT,
+          claims_json TEXT NOT NULL,
+          created_by_json TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS tasks_by_project ON tasks(project_id, updated_at DESC);
+        CREATE TABLE IF NOT EXISTS board_entries (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+          task_id TEXT,
+          actor_json TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          text TEXT NOT NULL,
+          at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS board_by_project ON board_entries(project_id, at DESC);
+        CREATE TABLE IF NOT EXISTS approvals (
+          id TEXT PRIMARY KEY,
+          thread_id TEXT NOT NULL,
+          project_id TEXT,
+          tool_name TEXT NOT NULL,
+          summary TEXT NOT NULL,
+          input TEXT NOT NULL,
+          status TEXT NOT NULL,
+          requested_at TEXT NOT NULL,
+          resolved_at TEXT,
+          resolved_by TEXT
+        );
+        CREATE TABLE IF NOT EXISTS users (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL UNIQUE,
+          role TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS user_tokens (
+          token_hash TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          created_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
+
+const parseActor = (value: SqlValue | undefined): Actor | undefined => (value ? JSON.parse(String(value)) as Actor : undefined);
 
 function threadFromRow(row: Record<string, SqlValue>): Thread {
   return {
     id: String(row.id),
-    workUnitId: String(row.work_unit_id),
+    ...(row.work_unit_id ? { workUnitId: String(row.work_unit_id) } : {}),
+    role: (row.role ? String(row.role) : 'worker') as Thread['role'],
+    ...(row.project_id ? { projectId: String(row.project_id) } : {}),
+    ...(row.task_id ? { taskId: String(row.task_id) } : {}),
+    ...(row.parent_thread_id ? { parentThreadId: String(row.parent_thread_id) } : {}),
+    ...(row.created_by_json ? { createdBy: parseActor(row.created_by_json)! } : {}),
     provider: String(row.provider) as Thread['provider'],
     runtimeMode: String(row.runtime_mode) as Thread['runtimeMode'],
     ...(row.model ? { model: String(row.model) } : {}),
@@ -383,14 +482,16 @@ export class WorkspaceStore {
   saveThread(thread: Thread): void {
     this.database.prepare(`
       INSERT INTO threads (
-        id, work_unit_id, provider, runtime_mode, model, title, status,
+        id, work_unit_id, role, project_id, task_id, parent_thread_id, created_by_json,
+        provider, runtime_mode, model, title, status,
         provider_session_id, last_turn_outcome, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET runtime_mode=excluded.runtime_mode, model=excluded.model,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET runtime_mode=excluded.runtime_mode, model=excluded.model, task_id=excluded.task_id,
         title=excluded.title, status=excluded.status, provider_session_id=excluded.provider_session_id,
         last_turn_outcome=excluded.last_turn_outcome, updated_at=excluded.updated_at
     `).run(
-      thread.id, thread.workUnitId, thread.provider, thread.runtimeMode, thread.model ?? null, thread.title,
+      thread.id, thread.workUnitId ?? null, thread.role, thread.projectId ?? null, thread.taskId ?? null,
+      thread.parentThreadId ?? null, thread.createdBy ? JSON.stringify(thread.createdBy) : null, thread.provider, thread.runtimeMode, thread.model ?? null, thread.title,
       thread.status, thread.providerSessionId ?? null, thread.lastTurnOutcome ?? null, thread.createdAt, thread.updatedAt,
     );
   }
@@ -398,6 +499,11 @@ export class WorkspaceStore {
   getThread(id: string): Thread | undefined {
     const row = this.database.prepare('SELECT * FROM threads WHERE id = ?').get(id) as Record<string, SqlValue> | undefined;
     return row ? threadFromRow(row) : undefined;
+  }
+
+  listProjectThreads(projectId: string): Thread[] {
+    const rows = this.database.prepare('SELECT * FROM threads WHERE project_id = ? ORDER BY updated_at DESC').all(projectId) as Record<string, SqlValue>[];
+    return rows.map(threadFromRow);
   }
 
   listThreads(workUnitId?: string): Thread[] {
@@ -424,5 +530,161 @@ export class WorkspaceStore {
       at: String(row.at),
       item: JSON.parse(String(row.item_json)) as ThreadItem,
     }));
+  }
+
+  // --- projects -----------------------------------------------------------
+
+  saveProject(project: Project): void {
+    this.database.prepare(`
+      INSERT INTO projects (id, name, description, repositories_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET name=excluded.name, description=excluded.description,
+        repositories_json=excluded.repositories_json, updated_at=excluded.updated_at
+    `).run(project.id, project.name, project.description, JSON.stringify(project.repositories), project.createdAt, project.updatedAt);
+  }
+
+  listProjects(): Project[] {
+    const rows = this.database.prepare('SELECT * FROM projects ORDER BY name COLLATE NOCASE').all() as Record<string, SqlValue>[];
+    return rows.map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      description: String(row.description),
+      repositories: JSON.parse(String(row.repositories_json)) as string[],
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    }));
+  }
+
+  getProject(id: string): Project | undefined {
+    return this.listProjects().find((project) => project.id === id);
+  }
+
+  deleteProject(id: string): boolean {
+    return this.database.prepare('DELETE FROM projects WHERE id = ?').run(id).changes > 0;
+  }
+
+  // --- tasks --------------------------------------------------------------
+
+  saveTask(task: Task): void {
+    this.database.prepare(`
+      INSERT INTO tasks (id, project_id, parent_task_id, title, description, status, repository_root, work_unit_id,
+        assignee_thread_id, claims_json, created_by_json, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET title=excluded.title, description=excluded.description, status=excluded.status,
+        repository_root=excluded.repository_root, work_unit_id=excluded.work_unit_id,
+        assignee_thread_id=excluded.assignee_thread_id, claims_json=excluded.claims_json, updated_at=excluded.updated_at
+    `).run(
+      task.id, task.projectId, task.parentTaskId ?? null, task.title, task.description, task.status,
+      task.repositoryRoot ?? null, task.workUnitId ?? null, task.assigneeThreadId ?? null,
+      JSON.stringify(task.claims), JSON.stringify(task.createdBy), task.createdAt, task.updatedAt,
+    );
+  }
+
+  listTasks(projectId?: string): Task[] {
+    const rows = (projectId === undefined
+      ? this.database.prepare('SELECT * FROM tasks ORDER BY created_at').all()
+      : this.database.prepare('SELECT * FROM tasks WHERE project_id = ? ORDER BY created_at').all(projectId)) as Record<string, SqlValue>[];
+    return rows.map((row) => ({
+      id: String(row.id),
+      projectId: String(row.project_id),
+      ...(row.parent_task_id ? { parentTaskId: String(row.parent_task_id) } : {}),
+      title: String(row.title),
+      description: String(row.description),
+      status: String(row.status) as Task['status'],
+      ...(row.repository_root ? { repositoryRoot: String(row.repository_root) } : {}),
+      ...(row.work_unit_id ? { workUnitId: String(row.work_unit_id) } : {}),
+      ...(row.assignee_thread_id ? { assigneeThreadId: String(row.assignee_thread_id) } : {}),
+      claims: JSON.parse(String(row.claims_json)) as string[],
+      createdBy: parseActor(row.created_by_json)!,
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    }));
+  }
+
+  getTask(id: string): Task | undefined {
+    const row = this.database.prepare('SELECT project_id FROM tasks WHERE id = ?').get(id) as { project_id?: string } | undefined;
+    return row?.project_id ? this.listTasks(row.project_id).find((task) => task.id === id) : undefined;
+  }
+
+  // --- board --------------------------------------------------------------
+
+  addBoardEntry(entry: BoardEntry): void {
+    this.database.prepare('INSERT INTO board_entries (id, project_id, task_id, actor_json, kind, text, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(entry.id, entry.projectId, entry.taskId ?? null, JSON.stringify(entry.actor), entry.kind, entry.text, entry.at);
+  }
+
+  listBoardEntries(projectId: string, options: { taskId?: string; limit?: number } = {}): BoardEntry[] {
+    const limit = options.limit ?? 100;
+    const rows = (options.taskId
+      ? this.database.prepare('SELECT * FROM board_entries WHERE project_id = ? AND task_id = ? ORDER BY at DESC, rowid DESC LIMIT ?').all(projectId, options.taskId, limit)
+      : this.database.prepare('SELECT * FROM board_entries WHERE project_id = ? ORDER BY at DESC, rowid DESC LIMIT ?').all(projectId, limit)) as Record<string, SqlValue>[];
+    return rows.map((row) => ({
+      id: String(row.id),
+      projectId: String(row.project_id),
+      ...(row.task_id ? { taskId: String(row.task_id) } : {}),
+      actor: parseActor(row.actor_json)!,
+      kind: String(row.kind) as BoardEntry['kind'],
+      text: String(row.text),
+      at: String(row.at),
+    }));
+  }
+
+  // --- approvals ----------------------------------------------------------
+
+  saveApproval(approval: Approval): void {
+    this.database.prepare(`
+      INSERT INTO approvals (id, thread_id, project_id, tool_name, summary, input, status, requested_at, resolved_at, resolved_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET status=excluded.status, resolved_at=excluded.resolved_at, resolved_by=excluded.resolved_by
+    `).run(
+      approval.id, approval.threadId, approval.projectId ?? null, approval.toolName, approval.summary, approval.input,
+      approval.status, approval.requestedAt, approval.resolvedAt ?? null, approval.resolvedBy ?? null,
+    );
+  }
+
+  listApprovals(filter: { status?: Approval['status']; threadId?: string } = {}): Approval[] {
+    const rows = this.database.prepare('SELECT * FROM approvals ORDER BY requested_at').all() as Record<string, SqlValue>[];
+    return rows
+      .map((row): Approval => ({
+        id: String(row.id),
+        threadId: String(row.thread_id),
+        ...(row.project_id ? { projectId: String(row.project_id) } : {}),
+        toolName: String(row.tool_name),
+        summary: String(row.summary),
+        input: String(row.input),
+        status: String(row.status) as Approval['status'],
+        requestedAt: String(row.requested_at),
+        ...(row.resolved_at ? { resolvedAt: String(row.resolved_at) } : {}),
+        ...(row.resolved_by ? { resolvedBy: String(row.resolved_by) } : {}),
+      }))
+      .filter((approval) => (!filter.status || approval.status === filter.status) && (!filter.threadId || approval.threadId === filter.threadId));
+  }
+
+  // --- users --------------------------------------------------------------
+
+  saveUser(user: User): void {
+    this.database.prepare('INSERT INTO users (id, name, role, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, role=excluded.role')
+      .run(user.id, user.name, user.role, user.createdAt);
+  }
+
+  listUsers(): User[] {
+    const rows = this.database.prepare('SELECT * FROM users ORDER BY created_at').all() as Record<string, SqlValue>[];
+    return rows.map((row) => ({ id: String(row.id), name: String(row.name), role: String(row.role) as User['role'], createdAt: String(row.created_at) }));
+  }
+
+  deleteUser(id: string): boolean {
+    return this.database.prepare('DELETE FROM users WHERE id = ?').run(id).changes > 0;
+  }
+
+  addUserToken(tokenHash: string, userId: string): void {
+    this.database.prepare('INSERT INTO user_tokens (token_hash, user_id, created_at) VALUES (?, ?, ?)').run(tokenHash, userId, new Date().toISOString());
+  }
+
+  userForToken(tokenHash: string): User | undefined {
+    const row = this.database.prepare('SELECT user_id FROM user_tokens WHERE token_hash = ?').get(tokenHash) as { user_id?: string } | undefined;
+    return row?.user_id ? this.listUsers().find((user) => user.id === row.user_id) : undefined;
+  }
+
+  revokeUserTokens(userId: string): number {
+    return Number(this.database.prepare('DELETE FROM user_tokens WHERE user_id = ?').run(userId).changes);
   }
 }

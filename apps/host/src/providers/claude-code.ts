@@ -1,8 +1,9 @@
 import type { RuntimeMode, ThreadItem } from '@review-workspace/schema';
-import { asRecord, asString, clip, oneLine, tryParse, type ParsedLine, type ProviderAdapter, type TurnLaunch, type TurnRequest } from './types.js';
+import { APPROVAL_TOOL, MCP_SERVER_NAME, asRecord, asString, clip, oneLine, tryParse, type ParsedLine, type ProviderAdapter, type TurnLaunch, type TurnRequest } from './types.js';
 
 const PERMISSION_MODE: Record<RuntimeMode, string> = {
   plan: 'plan',
+  supervised: 'manual',
   'auto-accept-edits': 'acceptEdits',
   auto: 'auto',
   'full-access': 'bypassPermissions',
@@ -43,12 +44,16 @@ export class ClaudeCodeAdapter implements ProviderAdapter {
   readonly kind = 'claude-code' as const;
   readonly displayName = 'Claude Code';
   readonly assignsSessionId = true;
+  readonly supportsApprovals = true;
 
   constructor(private readonly binary = process.env.REVIEW_WORKSPACE_CLAUDE_BIN ?? 'claude') {}
 
   launch(request: TurnRequest): TurnLaunch {
     const args = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', PERMISSION_MODE[request.runtimeMode]];
     if (request.model) args.push('--model', request.model);
+    if (request.mcp) args.push('--mcp-config', request.mcp.configPath);
+    // Supervised: every prompt Claude Code would show goes to the host instead.
+    if (request.runtimeMode === 'supervised' && request.mcp) args.push('--permission-prompt-tool', `mcp__${MCP_SERVER_NAME}__${APPROVAL_TOOL}`);
     if (request.sessionId) args.push(request.resume ? '--resume' : '--session-id', request.sessionId);
     return { program: this.binary, args, stdin: request.prompt };
   }

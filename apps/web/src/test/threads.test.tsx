@@ -61,7 +61,7 @@ describe('Managed threads panel', () => {
   it('pairs tool calls with their output and shows a stop control while running', async () => {
     const user = userEvent.setup();
     const now = new Date().toISOString();
-    const thread = { id: 't1', workUnitId: 'unit-threads', provider: 'claude-code' as const, runtimeMode: 'auto' as const, title: 'Run tests', status: 'running' as const, createdAt: now, updatedAt: now };
+    const thread = { id: 't1', workUnitId: 'unit-threads', role: 'worker' as const, provider: 'claude-code' as const, runtimeMode: 'auto' as const, title: 'Run tests', status: 'running' as const, createdAt: now, updatedAt: now };
     let stopped = false;
     renderPanel({
       threads: async () => [thread],

@@ -16,7 +16,14 @@ export interface TurnRequest {
   sessionId?: string;
   /** True when `sessionId` already exists and the turn resumes it. */
   resume: boolean;
+  /** The host's MCP server for this turn, launched through the stdio bridge. */
+  mcp?: { command: string; args: string[]; configPath: string };
 }
+
+/** The MCP server name agents see; tools appear as `mcp__workspace__<tool>` in Claude Code. */
+export const MCP_SERVER_NAME = 'workspace';
+/** The MCP tool Claude Code calls for a permission decision in supervised mode. */
+export const APPROVAL_TOOL = 'approval_prompt';
 
 /** What one line of provider output contributed. */
 export interface ParsedLine {
@@ -37,6 +44,8 @@ export interface ProviderAdapter {
   readonly displayName: string;
   /** Whether the host chooses the session id up front (Claude) or learns it from output (Codex). */
   readonly assignsSessionId: boolean;
+  /** Whether the provider can route permission prompts to the host (supervised mode). */
+  readonly supportsApprovals: boolean;
   launch(request: TurnRequest): TurnLaunch;
   parseLine(line: string): ParsedLine;
 }

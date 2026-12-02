@@ -1,4 +1,4 @@
-import type { Thread, ThreadDetail, ThreadEvent, ThreadItem, ThreadStreamEvent, WorkUnitView, WorkspaceSnapshot } from '@review-workspace/schema';
+import type { Actor, Approval, BoardEntry, BoardEvent, Project, ProjectOverview, Task, Thread, ThreadDetail, ThreadEvent, ThreadItem, ThreadStreamEvent, User, WorkUnitView, WorkspaceSnapshot } from '@review-workspace/schema';
 import type { ApiLike } from '../api';
 import type { Fixture } from '../fixtures/workspaces';
 
@@ -44,12 +44,141 @@ export function stubApi(fixture: Fixture, options?: { failWorkspace?: boolean })
     return detail;
   };
 
+  // The board is simulated in memory too: projects, tasks, updates, an orchestrator, approvals, and users.
+  const me: Actor = { kind: 'human', userId: 'local', name: 'You' };
+  const projects = new Map<string, Project>((fixture.projects ?? []).map((project) => [project.id, structuredClone(project)]));
+  const tasks: Task[] = structuredClone(fixture.tasks ?? []);
+  const entries: BoardEntry[] = structuredClone(fixture.entries ?? []);
+  const approvals: Approval[] = structuredClone(fixture.approvals ?? []);
+  const users: User[] = [];
+  const boardListeners = new Set<(event: BoardEvent) => void>();
+  let boardSeq = 0;
+  const changed = (projectId: string) => { boardSeq += 1; for (const listener of boardListeners) listener({ type: 'board.changed', seq: boardSeq, projectId }); };
+  const now = () => new Date().toISOString();
+  const addEntry = (projectId: string, kind: BoardEntry['kind'], text: string, taskId?: string, actor: Actor = me) => {
+    entries.unshift({ id: `entry-${entries.length + 1}`, projectId, kind, text, at: now(), actor, ...(taskId ? { taskId } : {}) });
+  };
+  const requireProject = (id: string) => {
+    const project = projects.get(id);
+    if (!project) throw new Error('Project not found.');
+    return project;
+  };
+  const projectThreads = (projectId: string) => [...threads.values()].map((detail) => detail.thread).filter((thread) => thread.projectId === projectId);
+  const overview = (id: string): ProjectOverview => {
+    const project = requireProject(id);
+    const projectTasks = tasks.filter((task) => task.projectId === id);
+    const projectThreadList = projectThreads(id);
+    const pending = approvals.filter((approval) => approval.status === 'pending' && (approval.projectId === id || projectThreadList.some((thread) => thread.id === approval.threadId)));
+    const needsYou: ProjectOverview['needsYou'] = [
+      ...pending.map((approval) => ({ kind: 'approval' as const, title: `An agent asks to run ${approval.toolName}`, detail: approval.summary, threadId: approval.threadId, approvalId: approval.id })),
+      ...projectTasks.filter((task) => task.status === 'blocked').map((task) => ({ kind: 'task-blocked' as const, title: `Blocked: ${task.title}`, detail: 'Marked blocked.', taskId: task.id })),
+      ...projectTasks.filter((task) => task.status === 'review').map((task) => ({ kind: 'task-review' as const, title: `Review: ${task.title}`, detail: 'Ready for review.', taskId: task.id, ...(task.workUnitId ? { workUnitId: task.workUnitId } : {}) })),
+    ];
+    return {
+      project,
+      tasks: projectTasks,
+      threads: projectThreadList,
+      entries: entries.filter((entry) => entry.projectId === id),
+      approvals: pending,
+      workUnits: [],
+      needsYou,
+      counts: {
+        runningAgents: projectThreadList.filter((thread) => thread.status === 'running').length,
+        openTasks: projectTasks.filter((task) => ['todo', 'in-progress', 'blocked', 'review'].includes(task.status)).length,
+        needsYou: needsYou.length,
+      },
+    };
+  };
+  const newThread = (input: Partial<Thread> & Pick<Thread, 'provider' | 'title'>): ThreadDetail => {
+    const thread: Thread = { id: `thread-${threads.size + 1}`, role: 'worker', runtimeMode: 'auto-accept-edits', status: 'running', createdAt: now(), updatedAt: now(), ...input };
+    const detail: ThreadDetail = { thread, events: [] };
+    threads.set(thread.id, detail);
+    return detail;
+  };
+
   return {
+    session: async () => ({ user: { id: 'local', name: 'You', role: 'owner', createdAt: new Date(0).toISOString() }, local: true }),
+    signIn: async () => ({ user: { id: 'local', name: 'You', role: 'owner', createdAt: new Date(0).toISOString() }, local: false }),
+    signOut: async () => undefined,
+    projects: async () => [...projects.values()].map((project) => {
+      const view = overview(project.id);
+      return { project, counts: view.counts, ...(view.needsYou[0] ? { topNeedsYou: view.needsYou[0] } : {}) };
+    }),
+    createProject: async (input) => {
+      if (!input.name.trim()) throw new Error('A project name is required.');
+      if (input.repositories.length === 0) throw new Error('A project needs at least one repository path.');
+      const project: Project = { id: `project-${projects.size + 1}`, name: input.name.trim(), description: input.description ?? '', repositories: input.repositories, createdAt: now(), updatedAt: now() };
+      projects.set(project.id, project);
+      addEntry(project.id, 'created', `Created project ${project.name}.`);
+      return project;
+    },
+    project: async (id) => structuredClone(overview(id)),
+    createTask: async (projectId, input) => {
+      const project = requireProject(projectId);
+      const task: Task = { id: `task-${tasks.length + 1}`, projectId, title: input.title, description: input.description ?? '', status: 'todo', claims: input.claims ?? [], createdBy: me, createdAt: now(), updatedAt: now(), ...(project.repositories[0] ? { repositoryRoot: project.repositories[0] } : {}) };
+      tasks.push(task);
+      addEntry(projectId, 'created', `Created task “${task.title}”.`, task.id);
+      changed(projectId);
+      return task;
+    },
+    updateTask: async (taskId, patch) => {
+      const index = tasks.findIndex((task) => task.id === taskId);
+      if (index < 0) throw new Error('Task not found.');
+      const previous = tasks[index]!;
+      const next = { ...previous, ...patch, updatedAt: now() } as Task;
+      tasks[index] = next;
+      if (patch.status && patch.status !== previous.status) addEntry(previous.projectId, 'status', `“${previous.title}”: ${previous.status} → ${patch.status}.`, taskId);
+      changed(previous.projectId);
+      return next;
+    },
+    startTask: async (taskId, input) => {
+      const index = tasks.findIndex((task) => task.id === taskId);
+      const task = tasks[index];
+      if (!task) throw new Error('Task not found.');
+      const detail = newThread({ provider: input.provider, title: task.title, projectId: task.projectId, taskId, runtimeMode: input.runtimeMode ?? 'auto-accept-edits', createdBy: me });
+      tasks[index] = { ...task, status: 'in-progress', assigneeThreadId: detail.thread.id, updatedAt: now() };
+      addEntry(task.projectId, 'agent', `Started ${input.provider} on “${task.title}”.`, taskId);
+      changed(task.projectId);
+      return structuredClone(detail);
+    },
+    postUpdate: async (projectId, input) => {
+      requireProject(projectId);
+      addEntry(projectId, input.kind, input.text, input.taskId);
+      changed(projectId);
+      return entries[0]!;
+    },
+    orchestrator: async (projectId) => {
+      const thread = projectThreads(projectId).find((item) => item.role === 'orchestrator');
+      return thread ? structuredClone(threads.get(thread.id)!) : null;
+    },
+    messageOrchestrator: async (projectId, input) => {
+      const project = requireProject(projectId);
+      let thread = projectThreads(projectId).find((item) => item.role === 'orchestrator');
+      if (!thread) thread = newThread({ provider: input.provider, title: `Orchestrator — ${project.name}`, role: 'orchestrator', runtimeMode: 'plan', projectId }).thread;
+      runTurn(threads.get(thread.id)!, input.prompt);
+      changed(projectId);
+      return structuredClone(threads.get(thread.id)!);
+    },
+    resolveApproval: async (approvalId, decision) => {
+      const index = approvals.findIndex((approval) => approval.id === approvalId);
+      if (index < 0) throw new Error('Approval not found.');
+      approvals[index] = { ...approvals[index]!, status: decision === 'allow' ? 'allowed' : 'denied', resolvedAt: now(), resolvedBy: 'You' };
+      if (approvals[index]!.projectId) changed(approvals[index]!.projectId!);
+      return approvals[index]!;
+    },
+    users: async () => [...users],
+    createUser: async (name, role) => {
+      const user: User = { id: `user-${users.length + 1}`, name, role, createdAt: now() };
+      users.push(user);
+      return { user, token: `rw_${'0'.repeat(47)}${users.length}` };
+    },
+    rotateUserToken: async () => ({ token: `rw_${'1'.repeat(48)}` }),
+    removeUser: async (userId) => { users.splice(users.findIndex((user) => user.id === userId), 1); },
     threads: async (workUnitId) => [...threads.values()].map((detail) => detail.thread).filter((thread) => thread.workUnitId === workUnitId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     thread: async (threadId) => structuredClone(requireThread(threadId)),
     createThread: async (workUnitId, input) => {
       const now = new Date().toISOString();
-      const thread: Thread = { id: `thread-${threads.size + 1}`, workUnitId, provider: input.provider, runtimeMode: input.runtimeMode ?? 'auto-accept-edits', title: input.title ?? input.prompt.split('\n')[0]!.slice(0, 120), status: 'running', createdAt: now, updatedAt: now };
+      const thread: Thread = { id: `thread-${threads.size + 1}`, workUnitId, role: 'worker', provider: input.provider, runtimeMode: input.runtimeMode ?? 'auto-accept-edits', title: input.title ?? input.prompt.split('\n')[0]!.slice(0, 120), status: 'running', createdAt: now, updatedAt: now };
       const detail: ThreadDetail = { thread, events: [] };
       threads.set(thread.id, detail);
       runTurn(detail, input.prompt);
@@ -97,6 +226,10 @@ export function stubApi(fixture: Fixture, options?: { failWorkspace?: boolean })
     runGate: async (id, gateId) => ({ id: 'fixture-run', gateId, workUnitId: id, status: 'running', definitionHash: 'fixture', worktreeFingerprint: 'fixture', startedAt: new Date().toISOString(), output: '' }),
     removeGate: async () => undefined,
     setReviewed: async () => ({}),
-    events: (_onEvent, onState) => { onState(true); return () => {}; },
+    events: (_onEvent, onState, onBoard) => {
+      onState(true);
+      if (onBoard) boardListeners.add(onBoard);
+      return () => { if (onBoard) boardListeners.delete(onBoard); };
+    },
   };
 }
