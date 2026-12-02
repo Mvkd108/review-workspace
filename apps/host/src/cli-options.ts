@@ -69,6 +69,6 @@ export function parseArgs(args: readonly string[], cwd = process.env.INIT_CWD ??
   }
 
   if (!Number.isInteger(options.port) || options.port < 0 || options.port > 65535) throw new Error('Port must be between 0 and 65535.');
-  if (options.lan) throw new Error('LAN binding is disabled until Phase 0b pairing, lockout, and device revocation are implemented.');
+  if (options.lan) throw new Error('LAN binding is disabled until pairing, lockout, and device revocation are implemented.');
   return options;
 }

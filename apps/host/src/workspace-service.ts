@@ -306,7 +306,6 @@ export class WorkspaceService {
   async register(input: WorkUnitRegistration): Promise<WorkUnit> {
     if (!input.task?.trim()) throw new Error('Task is required.');
     if (!input.worktreePath?.trim()) throw new Error('Worktree path is required.');
-    if (input.kind === 'managed') throw new Error('Managed work units remain gated on Phase 0b. Register this worktree as unmanaged for now.');
     const identity = await this.git.resolveIdentity(input.worktreePath, input.baseRef);
     const now = new Date().toISOString();
     const workUnit: WorkUnit = {

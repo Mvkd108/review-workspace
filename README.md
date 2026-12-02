@@ -131,16 +131,9 @@ needs pairing, lockout, and device revocation, and none of that exists yet.
 **Beta — `0.5.0-beta.0`.** Used daily against real worktrees, with integration,
 security, accessibility, and packaging suites green on Linux and Windows.
 
-Pre-1.0, so the schema may still change. Two things are worth knowing before you
-rely on it:
-
-- The seven-day kill test that governs beta completion is **still running** —
-  one day recorded so far. Until it finishes, "does this hold up in daily use"
-  is an open question rather than a settled one, and the criteria it must meet
-  are written down in [`context/LAUNCH_CONTRACT.md`](context/LAUNCH_CONTRACT.md).
-- `stalled` uses a fixed three-minute threshold of transcript silence, and
-  cannot yet distinguish an interrupted agent from one inside a long tool call.
-  Expect the occasional false positive there.
+Pre-1.0, so the schema may still change. `stalled` uses a fixed three-minute
+threshold of transcript silence and cannot yet distinguish an interrupted agent
+from one inside a long tool call, so expect the occasional false positive.
 
 The repo channel, the read-only agent channel, and managed threads (start,
 follow-up, stop) are implemented. Interactive approvals, worktree creation,

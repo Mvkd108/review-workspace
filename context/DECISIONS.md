@@ -315,3 +315,18 @@ Slice 1 choices:
   `cmd.exe` only after every argument is checked against a no-metacharacter
   allowlist; model names are validated for the same reason.
 
+## 2026-12-02 — Launch plan retired; built for personal and team use
+
+The owner retired the launch plan outright: the launch contract, the Phase
+0a/0b gates, the seven-day kill test, the beta completion and failure criteria,
+and the frozen exclusions. The documents moved to `context/archive/launch-plan/`
+as history and nothing reads them. Entries above that cite the contract are
+historical.
+
+The goal is now a tool that is good for the owner's own use and for team use,
+built on T3 Code toward parity. Engineering rules that were never really about
+the plan stay: Git and trusted gates decide merge readiness, worktrees are
+never deleted implicitly, risk is shown as reasons, and the host binds to
+`127.0.0.1` until team access ships with real authentication. Team access moved
+to step 3 of the roadmap.
+

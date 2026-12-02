@@ -3,13 +3,15 @@
 This directory is the durable handoff for people and coding agents. Read it in
 this order before inspecting the implementation:
 
-1. `LAUNCH_CONTRACT.md` — the architecture freeze: names, authoritative states,
-   performance targets, exclusions, and beta completion/failure criteria.
-2. `PRODUCT.md` — why this exists and what is deliberately out of scope.
-3. `CURRENT.md` — verified implementation state and limitations.
-4. `DECISIONS.md` — architectural decisions that should not be rediscovered.
-5. `NEXT.md` — ordered work with acceptance criteria.
-6. The newest entry under `sessions/` — the exact continuation point.
+1. `PRODUCT.md` — what this is, the direction (T3 Code parity), and the
+   engineering principles that still hold.
+2. `CURRENT.md` — verified implementation state and limitations.
+3. `DECISIONS.md` — architectural decisions that should not be rediscovered.
+4. `NEXT.md` — ordered work with acceptance criteria.
+5. The newest entry under `sessions/` — the exact continuation point.
+
+`archive/launch-plan/` holds the retired launch contract and kill-test log. It
+is history only and governs nothing.
 
 ## Handoff rule
 

@@ -9,7 +9,7 @@ test('published JSON schema and OpenAPI share the package version', async () => 
   assert.equal(openapi.info.version, '0.5.0-beta.0');
 });
 
-// The launch contract forbids releasing with the schema, the OpenAPI document,
+// Never release with the schema, the OpenAPI document,
 // and the schema version out of step. The npm version is what a consumer pins,
 // so it has to say the same thing as the payload it ships; publishing 0.2.0 with
 // a 0.5.0-beta.0 body would misdescribe the contract to anyone installing it.

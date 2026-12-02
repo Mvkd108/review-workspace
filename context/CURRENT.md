@@ -1,30 +1,27 @@
 # Current state
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
-The architecture is frozen by `LAUNCH_CONTRACT.md`, which defines the product
-identity, the four authoritative state vocabularies, the worktree-preservation
-rule, the performance targets, the exclusions, and the beta completion and
-failure criteria. The schema now matches the contract's work-unit vocabulary:
+The launch plan (contract, phase gates, kill test) was retired by the owner on
+2026-12-02 and moved to `archive/launch-plan/`; nothing is gated on it. The
+work-unit vocabulary in the schema is:
 `visibility` (`active`/`archived`) is persisted and operator-controlled, while
 `lifecycle` (`observing`/`unavailable`) is derived observability. Review state
 lives in `mergeReadiness` and attention, never in lifecycle.
 
-Phase 0a is implemented as a usable local review workspace. The canonical
+The review workspace is implemented and usable locally. The canonical
 repository is published on `main` at
 `https://github.com/Mvkd108/review-workspace`; the initial source checkpoint is
 commit `bebd094`. The repository was renamed from `GenUI-Harness` to
 `review-workspace` on 2026-08-22, and the local `origin` remote tracks it.
 
-The first Phase 0b slice, the read-only agent channel, is also implemented. It
-was started before its two gates were met, by owner decision recorded in
-`DECISIONS.md`. The seven-day kill test still has no recorded days and the AHP
-reducer spike has not run.
+The read-only agent channel and the first T3 Code parity slice (managed
+threads) are also implemented.
 
 ## Managed threads (2026-12-01, schema 0.5.0-beta.0)
 
 The owner decided to build toward T3 Code parity (see the 2026-12-01 amendment
-in `LAUNCH_CONTRACT.md`). The first slice is implemented and verified:
+in `DECISIONS.md`). The first slice is implemented and verified:
 
 - `apps/host/src/thread-service.ts` runs threads on registered, non-archived
   work units: create (first turn), follow-up turns that resume the provider
@@ -123,7 +120,7 @@ documented `codex exec --json` format and unit fixtures only.
   always states the next required action. Merge ready is shown only from the host's
   readiness verdict, which requires Git and every required current check to agree;
   internal numeric risk scores never reach the UI.
-- CLI refuses `--lan`; LAN access remains closed until Phase 0b security exists.
+- CLI refuses `--lan`; LAN access stays closed until remote authentication exists.
 - CLI accepts pnpm's standalone `--` argument separator, so the documented
   root-level start command forwards host options correctly.
 - Storage defaults to the OS application-data directory. A relative `--data-dir`
@@ -252,20 +249,14 @@ pnpm start -- --data-dir .review-workspace
 Open `http://127.0.0.1:4317`, choose **Observe worktree**, and register existing
 worktrees. Gate arguments are entered one argument per line.
 
-## Intentionally gated
+## Not built yet
 
-- No ACP/AHP, managed agents, isolated-worktree creation, chat, steering,
-  approvals, cancellation, usage reporting, phone access, or generated UI. The
-  agent channel observes; it does not control.
+- Interactive approvals, worktree creation per thread, commit/push/PR, per-turn
+  checkpoints, terminals, ACP providers, remote and phone access, and a desktop
+  shell. These are the T3 Code parity roadmap in `NEXT.md`.
 - Cursor activity is not observable through transcripts.
-- The seven-day kill test started 2026-08-24; day 1 is recorded in
-  `kill-test/2026-08-24.md` (nineteen real worktrees, no incorrect merge-ready
-  claim, readiness verified against manual Git inspection, queue-first
-  demonstrated). Six days remain and require real operator usage — recording is
-  governed by an explicit anti-fabrication rule. The AHP reducer spike has no
-  definition anywhere in this repository.
 
-## Known limitations to observe during the kill test
+## Known limitations
 
 - `stalled` cannot distinguish an interrupted agent from one inside a long tool
   call. The threshold is a fixed three minutes of transcript silence. Record
@@ -284,8 +275,8 @@ worktrees. Gate arguments are entered one argument per line.
   service, and server are imported dynamically after the filter is installed.
   Anything that imports the store directly will still see the warning.
 - Risk scope matching is deterministic and intentionally conservative; record
-  false positives rather than adding model judgment during Phase 0a.
-- Automatic post-turn gates do not exist without the managed-agent channel.
+  false positives rather than adding model judgment.
+- Automatic post-turn gates do not exist yet; managed threads could trigger them.
 - The CLI is npx-ready in shape and now carries publish metadata, but the
   `@review-workspace` npm scope has not been reserved and nothing is published.
   The GitHub repository is renamed to `review-workspace`; the npm scope remains

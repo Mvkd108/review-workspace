@@ -7,10 +7,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project uses [semantic versioning](https://semver.org/spec/v2.0.0.html).
 While the project is pre-1.0, minor versions may change the schema.
 
+## [Unreleased]
+
+### Removed
+
+- The launch plan: the launch contract, Phase 0a/0b gates, the seven-day kill
+  test, and the frozen exclusions. Moved to `context/archive/launch-plan/` as
+  history; nothing depends on it.
+
 ## [0.5.0-beta.0] — 2026-12-01
 
-First slice toward T3 Code parity, by owner decision recorded in
-`context/LAUNCH_CONTRACT.md` (2026-12-01 amendment).
+First slice toward T3 Code parity, by owner decision.
 
 ### Added
 
