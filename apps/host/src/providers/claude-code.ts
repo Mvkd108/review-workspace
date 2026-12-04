@@ -19,6 +19,26 @@ function summarizeToolInput(name: string, input: Record<string, unknown> | undef
   return oneLine(JSON.stringify(input));
 }
 
+/** Paths and written text for Claude Code's file-writing tools, so the lens can trace hunks to edits. */
+export function editEvidence(name: string, input: Record<string, unknown> | undefined): { paths?: string[]; added?: string } {
+  if (!input) return {};
+  const filePath = asString(input.file_path) ?? asString(input.notebook_path) ?? asString(input.path);
+  switch (name) {
+    case 'Write':
+      return filePath ? { paths: [filePath], added: clip(asString(input.content) ?? '', 20_000) } : {};
+    case 'Edit':
+      return filePath ? { paths: [filePath], added: clip(asString(input.new_string) ?? '', 20_000) } : {};
+    case 'MultiEdit': {
+      const edits = Array.isArray(input.edits) ? input.edits.map(asRecord).filter((edit) => edit !== undefined) : [];
+      return filePath ? { paths: [filePath], added: clip(edits.map((edit) => asString(edit.new_string) ?? '').join('\n'), 20_000) } : {};
+    }
+    case 'NotebookEdit':
+      return filePath ? { paths: [filePath], added: clip(asString(input.new_source) ?? '', 20_000) } : {};
+    default:
+      return {};
+  }
+}
+
 function toolResultText(content: unknown): string {
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) {
@@ -79,7 +99,8 @@ export class ClaudeCodeAdapter implements ProviderAdapter {
           if (text?.trim()) items.push({ kind: 'reasoning', text });
         } else if (block.type === 'tool_use') {
           const name = asString(block.name) ?? 'tool';
-          items.push({ kind: 'tool-call', toolCallId: asString(block.id) ?? '', name, summary: summarizeToolInput(name, asRecord(block.input)) });
+          const input = asRecord(block.input);
+          items.push({ kind: 'tool-call', toolCallId: asString(block.id) ?? '', name, summary: summarizeToolInput(name, input), ...editEvidence(name, input) });
         } else if (block.type === 'tool_result') {
           items.push({ kind: 'tool-result', toolCallId: asString(block.tool_use_id) ?? '', output: clip(toolResultText(block.content)), isError: block.is_error === true });
         }

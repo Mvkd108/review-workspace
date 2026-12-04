@@ -179,6 +179,7 @@ describe('merge readiness is evidence-backed', () => {
 
   it('never renders internal numeric risk scores', async () => {
     render(<App api={stubApi(fixtureByName('Blocked work unit'))} />);
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Summary' }));
     await screen.findByText('Conflicts with the base branch');
     expect(screen.getByText('high')).toBeInTheDocument();
     expect(screen.queryByText('85')).not.toBeInTheDocument();

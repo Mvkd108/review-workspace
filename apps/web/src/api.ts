@@ -1,4 +1,10 @@
 import type {
+  Lens,
+  MapTree,
+  ProjectMap,
+  ReviewCommentInput,
+  ReviewCommentResult,
+  Timeline,
   Approval,
   BoardEntry,
   BoardEvent,
@@ -77,6 +83,11 @@ export interface ApiLike {
   createUser(name: string, role: UserRole): Promise<{ user: User; token: string }>;
   rotateUserToken(userId: string): Promise<{ token: string }>;
   removeUser(userId: string): Promise<void>;
+  lens(workUnitId: string, from?: string, to?: string): Promise<Lens>;
+  timeline(workUnitId: string): Promise<Timeline>;
+  comment(workUnitId: string, input: ReviewCommentInput): Promise<ReviewCommentResult>;
+  projectMap(projectId: string): Promise<ProjectMap>;
+  mapTree(projectId: string, repositoryRoot: string, dir: string): Promise<MapTree>;
   threads(workUnitId: string): Promise<Thread[]>;
   thread(threadId: string): Promise<ThreadDetail>;
   createThread(workUnitId: string, input: ThreadCreateInput): Promise<ThreadDetail>;
@@ -140,6 +151,17 @@ export const api: ApiLike = {
   createUser: (name, role) => request<{ user: User; token: string }>('/users', { method: 'POST', body: JSON.stringify({ name, role }) }),
   rotateUserToken: (userId) => request<{ token: string }>(`/users/${encodeURIComponent(userId)}/token`, { method: 'POST' }),
   removeUser: (userId) => request<void>(`/users/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
+  lens: (workUnitId, from, to) => {
+    const query = new URLSearchParams();
+    if (from) query.set('from', from);
+    if (to) query.set('to', to);
+    const suffix = query.size ? `?${query.toString()}` : '';
+    return request<Lens>(`/work-units/${encodeURIComponent(workUnitId)}/lens${suffix}`);
+  },
+  timeline: (workUnitId) => request<Timeline>(`/work-units/${encodeURIComponent(workUnitId)}/timeline`),
+  comment: (workUnitId, input) => request<ReviewCommentResult>(`/work-units/${encodeURIComponent(workUnitId)}/comments`, { method: 'POST', body: JSON.stringify(input) }),
+  projectMap: (projectId) => request<ProjectMap>(`/projects/${encodeURIComponent(projectId)}/map`),
+  mapTree: (projectId, repositoryRoot, dir) => request<MapTree>(`/projects/${encodeURIComponent(projectId)}/map/tree?repo=${encodeURIComponent(repositoryRoot)}&dir=${encodeURIComponent(dir)}`),
   threads: (workUnitId) => request<Thread[]>(`/work-units/${encodeURIComponent(workUnitId)}/threads`),
   thread: (threadId) => request<ThreadDetail>(`/threads/${encodeURIComponent(threadId)}`),
   createThread: (workUnitId, input) => request<ThreadDetail>(`/work-units/${encodeURIComponent(workUnitId)}/threads`, { method: 'POST', body: JSON.stringify(input) }),

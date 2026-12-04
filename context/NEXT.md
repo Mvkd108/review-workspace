@@ -4,7 +4,14 @@
 
 Done: managed threads, projects and tasks with a worktree per task, the shared
 board over MCP, the orchestrator with sub-agent swarms, supervised approvals for
-Claude Code, mission control, and team access.
+Claude Code, mission control, team access, and the review layer — the Lens,
+Replay, comments to agents, and the living map with a collision radar.
+
+Review-layer follow-ups, after real use:
+- Tune detector precision from real agent diffs; record false positives here.
+- Codex provenance at text level once it runs through `codex app-server`.
+- A cross-project "review inbox" ordering every Lens by read-first lines.
+- Checkpoint pruning for long-lived worktrees (refs accumulate per turn).
 
 1. **Run it for real on your machine.** Start the host, create a project, and
    give the orchestrator a small goal with Claude Code. Confirm the agents list

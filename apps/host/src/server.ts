@@ -7,6 +7,7 @@ import type {
   GateDefinitionInput,
   OrchestratorInput,
   ProjectInput,
+  ReviewCommentInput,
   ReviewedFilesInput,
   StartTaskInput,
   TaskInput,
@@ -227,6 +228,12 @@ export async function startServer(service: WorkspaceService, host: string, port:
         if (request.method === 'GET') return json(response, 200, await service.board.summaries());
         if (request.method === 'POST') return json(response, 201, await service.board.createProject(await readJson<ProjectInput>(request), actor!));
       }
+      const mapMatch = pathname.match(/^\/api\/v1\/projects\/([^/]+)\/map(\/tree)?$/);
+      if (mapMatch && request.method === 'GET') {
+        const projectId = id(mapMatch[1]);
+        if (mapMatch[2]) return json(response, 200, await service.map.tree(projectId, url.searchParams.get('repo') ?? '', url.searchParams.get('dir') ?? ''));
+        return json(response, 200, await service.map.overlay(projectId));
+      }
       const projectMatch = pathname.match(/^\/api\/v1\/projects\/([^/]+)(?:\/(tasks|updates|orchestrator))?$/);
       if (projectMatch) {
         const projectId = id(projectMatch[1]);
@@ -322,6 +329,15 @@ export async function startServer(service: WorkspaceService, host: string, port:
       if (request.method === 'DELETE' && gateMatch) {
         const removed = await service.removeGate(id(gateMatch[1]), id(gateMatch[2]));
         return removed ? noContent(response) : json(response, 404, { error: 'Trusted gate not found.' });
+      }
+      const lensMatch = pathname.match(/^\/api\/v1\/work-units\/([^/]+)\/(lens|timeline|comments)$/);
+      if (lensMatch) {
+        const unitId = id(lensMatch[1]);
+        if (lensMatch[2] === 'lens' && request.method === 'GET') {
+          return json(response, 200, await service.lens(unitId, url.searchParams.get('from') ?? undefined, url.searchParams.get('to') ?? undefined));
+        }
+        if (lensMatch[2] === 'timeline' && request.method === 'GET') return json(response, 200, await service.timeline(unitId));
+        if (lensMatch[2] === 'comments' && request.method === 'POST') return json(response, 202, await service.comment(unitId, await readJson<ReviewCommentInput>(request), actor));
       }
       const reviewedMatch = pathname.match(/^\/api\/v1\/work-units\/([^/]+)\/reviewed$/);
       if (request.method === 'POST' && reviewedMatch) {

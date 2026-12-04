@@ -35,6 +35,7 @@ describe('App render', () => {
 
   it('renders a blocked work unit with its risk reasons and queue row', async () => {
     renderFixture(fixtureByName('Blocked work unit'));
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Summary' }));
     expect(await screen.findByText('Conflicts with the base branch')).toBeInTheDocument();
     expect((await screen.findAllByText('Blocked')).length).toBeGreaterThan(0);
     expect(screen.getByText('Resolve what is blocking the merge')).toBeInTheDocument();
@@ -43,12 +44,14 @@ describe('App render', () => {
 
   it('renders a working agent from its transcript', async () => {
     renderFixture(fixtureByName('Agent working'));
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Summary' }));
     expect((await screen.findAllByText('Agent working')).length).toBeGreaterThan(0);
     expect(screen.getByText('turn open')).toBeInTheDocument();
   });
 
   it('renders a stalled agent raised in the queue', async () => {
     renderFixture(fixtureByName('Agent stalled'));
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Summary' }));
     expect((await screen.findAllByText('Stopped mid-turn')).length).toBeGreaterThan(0);
     expect(screen.getByText('Stalled')).toBeInTheDocument();
     expect(screen.getByText('turn open')).toBeInTheDocument();

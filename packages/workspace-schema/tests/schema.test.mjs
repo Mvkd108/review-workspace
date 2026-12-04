@@ -5,8 +5,8 @@ import test from 'node:test';
 test('published JSON schema and OpenAPI share the package version', async () => {
   const schema = JSON.parse(await readFile(new URL('../schema/workspace.schema.json', import.meta.url)));
   const openapi = JSON.parse(await readFile(new URL('../openapi.json', import.meta.url)));
-  assert.equal(schema.properties.schemaVersion.const, '0.6.0');
-  assert.equal(openapi.info.version, '0.6.0');
+  assert.equal(schema.properties.schemaVersion.const, '0.7.0');
+  assert.equal(openapi.info.version, '0.7.0');
 });
 
 // Never release with the schema, the OpenAPI document,
@@ -79,4 +79,15 @@ test('0.6.0 documents projects, tasks, the board, approvals, and team access', a
     assert.ok(openapi.paths[route], `OpenAPI documents ${route}`);
   }
   assert.ok(!('token' in schema.$defs.user.properties), 'tokens are never part of a user record');
+});
+
+test('0.7.0 documents the Lens, Replay, review comments, and the living map', async () => {
+  const schema = JSON.parse(await readFile(new URL('../schema/workspace.schema.json', import.meta.url)));
+  const openapi = JSON.parse(await readFile(new URL('../openapi.json', import.meta.url)));
+  assert.ok(schema.$defs.lensFlag.properties.code.enum.includes('test-expectation-changed'));
+  assert.deepEqual(schema.$defs.provenance.properties.kind.enum, ['agent', 'agent-touched', 'unexplained']);
+  assert.deepEqual(schema.$defs.mapCollision.properties.kind.enum, ['conflict', 'overlap']);
+  for (const route of ['/work-units/{id}/lens', '/work-units/{id}/timeline', '/work-units/{id}/comments', '/projects/{projectId}/map', '/projects/{projectId}/map/tree']) {
+    assert.ok(openapi.paths[route], `OpenAPI documents ${route}`);
+  }
 });

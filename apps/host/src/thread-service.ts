@@ -561,6 +561,8 @@ export class ThreadService {
         this.saveThread(current);
       }
       for (const item of parsed.items) this.append(thread.id, turnId, item);
+      // A write moves the agent on the living map; boards coalesce these.
+      if (parsed.items.some((item) => item.kind === 'tool-call' && item.paths?.length)) this.hooks.onThreadChanged?.(current);
       if (parsed.finished) finished = parsed.finished;
     };
 

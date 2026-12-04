@@ -32,7 +32,11 @@ import { defaultProviders, type ProviderRegistry } from './providers/index.js';
 import { ThreadService } from './thread-service.js';
 import { BoardService, LOCAL_OWNER } from './board.js';
 import { McpServer } from './mcp.js';
-import type { Actor, BoardEvent, ThreadCreateInput, ThreadDetail } from '@review-workspace/schema';
+import type { Actor, BoardEvent, Thread, TurnOutcome, Lens, ReviewCommentInput, ReviewCommentResult, Task, ThreadCreateInput, ThreadDetail, Timeline } from '@review-workspace/schema';
+import { CheckpointService } from './checkpoints.js';
+import { MapService } from './map.js';
+import { buildLens, type LensThread } from './lens.js';
+import { ThreadConflictError } from './thread-service.js';
 
 type Subscriber = (event: WorkspaceEvent | BoardEvent) => void;
 
@@ -179,6 +183,10 @@ export class WorkspaceService {
   readonly board: BoardService;
   /** The MCP server agents use to reach the board. */
   readonly mcp: McpServer;
+  /** Replay snapshots after each managed turn. */
+  readonly checkpoints: CheckpointService;
+  /** The living map and collision radar. */
+  readonly map: MapService;
   private stopping = false;
   private boardSeq = 0;
   private readonly boardTimers = new Map<string, NodeJS.Timeout>();
@@ -198,8 +206,12 @@ export class WorkspaceService {
       },
       onTurnFinished: (thread, outcome, summary, detail) => {
         if (this.stopping) return;
-        this.board.onTurnFinished(thread, outcome, summary, detail);
-        this.board.flushAll();
+        // Checkpoint first, so the snapshot holds this turn's work before a woken parent starts the next.
+        void this.checkpointTurn(thread, outcome).finally(() => {
+          if (this.stopping) return;
+          this.board.onTurnFinished(thread, outcome, summary, detail);
+          this.board.flushAll();
+        });
       },
     }, { runDirectory: path.join(store.dataDirectory, 'run'), ...(deps.maxRunning ? { maxRunning: deps.maxRunning } : {}) });
     this.board = new BoardService({
@@ -213,6 +225,112 @@ export class WorkspaceService {
       onChanged: (projectId) => this.emitBoard(projectId),
     });
     this.mcp = new McpServer(this.board, this.threads);
+    this.checkpoints = new CheckpointService(store, path.join(store.dataDirectory, 'run'));
+    this.map = new MapService(store, this.board, () => this.snapshot.workUnits);
+  }
+
+  private async checkpointTurn(thread: Thread, outcome: TurnOutcome): Promise<void> {
+    const unit = thread.workUnitId ? this.store.getWorkUnit(thread.workUnitId) : undefined;
+    if (!unit) return;
+    const events = this.store.listThreadEvents(thread.id);
+    const finished = [...events].reverse().find((event) => event.item.kind === 'turn-finished');
+    if (!finished) return;
+    const prompt = events.find((event) => event.turnId === finished.turnId && event.item.kind === 'user-message');
+    const instruction = prompt?.item.kind === 'user-message' ? prompt.item.text : thread.title;
+    try {
+      await this.checkpoints.capture(unit, thread, finished.turnId, outcome, instruction);
+      if (thread.projectId) this.emitBoard(thread.projectId);
+    } catch (error) {
+      process.stderr.write(`Checkpoint skipped for ${unit.worktreePath}: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
+  }
+
+  private lensThreads(workUnitId: string): LensThread[] {
+    return this.store.listThreads(workUnitId)
+      .slice()
+      .reverse()
+      .map((thread) => ({ thread, events: this.store.listThreadEvents(thread.id) }));
+  }
+
+  private unitTasks(workUnitId: string): { tasks: Map<string, Task>; claims: string[] } {
+    const tasks = new Map(this.store.listTasks().map((task) => [task.id, task]));
+    const own = [...tasks.values()].filter((task) => task.workUnitId === workUnitId);
+    const unit = this.store.getWorkUnit(workUnitId, { includeArchived: true });
+    const claims = own.length ? [...new Set(own.flatMap((task) => task.claims))] : unit?.scope.allowedGlobs ?? [];
+    return { tasks, claims };
+  }
+
+  /**
+   * The Lens for a work unit: the whole change against base, or a replay slice
+   * between two checkpoints (`base`, `current`, or checkpoint ids).
+   */
+  async lens(workUnitId: string, from?: string, to?: string): Promise<Lens> {
+    const unit = this.requireUnit(workUnitId);
+    const threads = this.lensThreads(unit.id);
+    const { tasks, claims } = this.unitTasks(unit.id);
+    const whole = (!from || from === 'base') && (!to || to === 'current');
+    if (whole) {
+      let diff = this.git.getCachedDiff(unit.id);
+      if (diff === undefined) {
+        await this.refresh({ worktreePaths: [unit.worktreePath] });
+        diff = this.git.getCachedDiff(unit.id) ?? '';
+      }
+      const fingerprint = this.views.get(unit.id)?.change?.fingerprint ?? '';
+      return buildLens({ workUnitId: unit.id, worktreePath: unit.worktreePath, fingerprint, diff, threads, tasks, claims });
+    }
+    const start = await this.checkpoints.resolve(unit, from ?? 'base');
+    const end = await this.checkpoints.resolve(unit, to ?? 'current');
+    const diff = await this.checkpoints.diff(unit, start.commit, end.commit);
+    // Only turns inside the slice may explain it.
+    const checkpoints = this.store.listCheckpoints(unit.id);
+    const seqOf = (checkpoint?: { id: string }) => (checkpoint ? Number(checkpoint.id.split(':').at(-1)) : undefined);
+    const fromSeq = seqOf(start.checkpoint) ?? 0;
+    const toSeq = seqOf(end.checkpoint) ?? Number.POSITIVE_INFINITY;
+    const checkpointed = new Map(checkpoints.flatMap((checkpoint) => checkpoint.turnId ? [[checkpoint.turnId, seqOf(checkpoint)!] as const] : []));
+    const turnFilter = new Set<string>();
+    for (const { events } of threads) {
+      for (const event of events) {
+        const seq = checkpointed.get(event.turnId) ?? Number.POSITIVE_INFINITY;
+        if (seq > fromSeq && seq <= toSeq) turnFilter.add(event.turnId);
+      }
+    }
+    return buildLens({
+      workUnitId: unit.id, worktreePath: unit.worktreePath, fingerprint: `${start.commit}..${end.commit}`, diff, threads, tasks, claims, turnFilter,
+      range: { from: from ?? 'base', to: to ?? 'current', label: `From ${start.label} to ${end.label}` },
+    });
+  }
+
+  async timeline(workUnitId: string): Promise<Timeline> {
+    return this.checkpoints.timeline(this.requireUnit(workUnitId));
+  }
+
+  /**
+   * Send review comments to the agent working in a worktree. They arrive as
+   * the agent's next instruction (queued while it is busy) and are posted to
+   * the project board, so review closes the loop instead of ending in a note.
+   */
+  async comment(workUnitId: string, input: ReviewCommentInput, actor: Actor = LOCAL_OWNER): Promise<ReviewCommentResult> {
+    const unit = this.requireUnit(workUnitId);
+    const items = Array.isArray(input?.items) ? input.items.filter((item) => typeof item?.text === 'string' && item.text.trim() && typeof item.path === 'string') : [];
+    if (items.length === 0) throw new Error('A comment needs text and a file.');
+    if (items.length > 50) throw new Error('Send at most 50 comments at once.');
+    const threads = this.store.listThreads(unit.id);
+    const assignee = this.store.listTasks().find((task) => task.workUnitId === unit.id && task.assigneeThreadId)?.assigneeThreadId;
+    const target = input.threadId ? threads.find((thread) => thread.id === input.threadId) : threads.find((thread) => thread.id === assignee) ?? threads[0];
+    if (!target) throw new ThreadConflictError('No agent has worked in this worktree yet. Start one from the Thread tab.');
+    const body = items.map((item) => {
+      const where = `${item.path}${item.line ? `:${item.line}` : ''}`;
+      const excerpt = item.excerpt?.trim() ? `\n  > ${item.excerpt.trim().slice(0, 400).split('\n').join('\n  > ')}` : '';
+      return `- ${where}${excerpt}\n  ${item.text.trim().slice(0, 4_000)}`;
+    }).join('\n');
+    const message = `Review from ${actor.name} on your change in ${unit.branch}. Address each point, then reply with what you changed or why you disagree:\n${body}`;
+    const queued = this.threads.isRunning(target.id);
+    this.board.noteHumanTurn(target.id);
+    this.board.deliverMessage(target.id, message);
+    if (target.projectId) {
+      this.board.post(target.projectId, { kind: 'note', ...(target.taskId ? { taskId: target.taskId } : {}), text: `Review: ${items.length} comment${items.length === 1 ? '' : 's'} sent to ${target.title} (${items.map((item) => item.path).slice(0, 3).join(', ')}${items.length > 3 ? ', …' : ''}).` }, actor);
+    }
+    return { threadId: target.id, delivered: queued ? 'queued' : 'sent' };
   }
 
   /** Coalesce board changes per project so a burst of agent writes is one refresh for the UI. */
@@ -417,6 +535,7 @@ export class WorkspaceService {
   async unregister(id: string): Promise<boolean> {
     await this.threads.stopForUnit(id);
     const unit = this.store.getWorkUnit(id);
+    if (unit) await this.checkpoints.forget(unit);
     const removed = this.store.unregisterWorkUnit(id);
     if (removed && unit) {
       await this.watcher?.unwatch(unit.worktreePath);

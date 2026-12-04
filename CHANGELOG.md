@@ -7,6 +7,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project uses [semantic versioning](https://semver.org/spec/v2.0.0.html).
 While the project is pre-1.0, minor versions may change the schema.
 
+## [0.7.0] — 2026-12-04
+
+The Lens, Replay, review-to-agent comments, and the living map.
+
+### Added
+
+- **The Lens**, the default review tab: a verdict and attention budget;
+  integrity flags for gamed checks (bent expectations, removed assertions and
+  tests, skipped or focused tests, CI and test-config changes, test-mode
+  branches, suppressions, swallowed errors, secrets, out-of-scope and
+  unexplained work); hunks sorted into read first, source, and skippable; and
+  provenance tracing each hunk to the agent turn, instruction, and rationale
+  that produced it. `GET /work-units/{id}/lens`.
+- **Replay**: a checkpoint after every managed turn as a hidden Git ref
+  (`refs/review-workspace/checkpoints/…`), taken through a private index; a
+  scrubbable timeline; and the Lens over any slice. `GET /work-units/{id}/timeline`,
+  `?from=&to=` on the lens.
+- **Review comments to agents**: line comments and "ask about these flags" are
+  delivered as the agent's next instruction and posted to the board.
+  `POST /work-units/{id}/comments`.
+- **The living map** in mission control: a treemap of each repository with
+  branch changes, claims, live agent positions, and a **collision radar** that
+  runs `git merge-tree` between active branches to predict conflicts before
+  either merges. `GET /projects/{id}/map`, `GET /projects/{id}/map/tree`.
+- Tool calls record the files an edit wrote and the text it added
+  (`paths`, `added`), which is what makes provenance possible.
+- Storage migration 5 (`checkpoints`).
+
 ## [0.6.0] — 2026-12-02
 
 Orchestration, shared context, mission control, and team access.

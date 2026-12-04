@@ -86,7 +86,8 @@ export class CodexAdapter implements ProviderAdapter {
         if (!completed) break;
         const changes = Array.isArray(item.changes) ? item.changes.map(asRecord).filter((change) => change !== undefined) : [];
         const summary = changes.map((change) => `${asString(change.kind) ?? 'update'} ${asString(change.path) ?? ''}`.trim()).join(', ');
-        items.push({ kind: 'tool-call', toolCallId: id, name: 'edit', summary: oneLine(summary || 'file change') });
+        const paths = changes.flatMap((change) => asString(change.path) ? [asString(change.path)!] : []);
+        items.push({ kind: 'tool-call', toolCallId: id, name: 'edit', summary: oneLine(summary || 'file change'), ...(paths.length ? { paths } : {}) });
         items.push({ kind: 'tool-result', toolCallId: id, output: summary, isError: item.status === 'failed' });
         break;
       }

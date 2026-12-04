@@ -35,9 +35,15 @@ the agent channel reads or exposes as security-relevant.
 
 **It runs Git against your repositories.** Inspection is read-only and
 non-mutating, including conflict detection, which uses `merge-tree` rather than
-an actual merge. The one write is `git worktree add` when an agent starts on a
-task: it creates a new branch and a new worktree outside your checkouts.
-Worktrees are never deleted implicitly.
+an actual merge. Two writes exist. `git worktree add` runs when an agent starts on a task,
+creating a new branch and worktree outside your checkouts. And after each turn
+in a worktree the host runs agents in, it takes a **replay checkpoint**: the
+working tree is written as a commit object through a private copy of the index
+(`GIT_INDEX_FILE`) and referenced from `refs/review-workspace/checkpoints/…`.
+The worktree, its real index, HEAD, and every branch stay untouched; those
+hidden refs are removed when the work unit is unregistered. Observed worktrees
+the host does not run agents in are never checkpointed. Worktrees are never
+deleted implicitly.
 
 **It runs coding agents.** Threads launch Claude Code or Codex with a working
 directory in a task's worktree, the prompt on stdin, and `shell: false`. An
@@ -80,6 +86,8 @@ accounts to people you would give that access.
 - Calling `/mcp` without a live agent token, from off-host, or acting as a
   different agent than the token's.
 - An agent starting another agent with Full access.
+- A checkpoint changing a worktree's files, index, HEAD, or branches, or being
+  taken in a worktree the host only observes.
 - A merge-readiness claim that reports `ready` for a branch Git says conflicts.
 
 ## Things that are not vulnerabilities

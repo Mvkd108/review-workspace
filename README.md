@@ -74,6 +74,41 @@ purpose.
 - **Needs you** collects pending approvals, failed turns, blocked tasks, work an
   agent says is ready for review, merge conflicts, and failed checks.
 
+## The Lens
+
+Every work unit opens on the **Lens**, a review built for someone reading many
+agents' changes a day. It is deterministic: no model judges your code.
+
+- **A verdict and an attention budget.** One sentence says what to read first;
+  a bar shows how many changed lines need you, how many are ordinary source,
+  and how many are skippable (lockfiles, generated output, snapshots,
+  whitespace).
+- **Integrity flags for gamed checks.** Agents under pressure make checks pass
+  instead of making code right. The Lens flags test expectations bent to match
+  the code, removed assertions or test cases, skipped or `.only` tests, CI and
+  test-config changes, code that behaves differently under test, suppressed
+  type or lint errors, swallowed exceptions, and likely secrets — always
+  judged against the base, never against the agent's own earlier edits.
+- **Provenance for every hunk.** Each hunk is traced to the agent turn whose
+  edit wrote it. "Why?" shows what the agent was asked and what it said just
+  before editing. A hunk no recorded agent action wrote — a shell script, a
+  hand edit — is called out, as is work outside the task's claimed paths.
+- **Replay.** After every agent turn the host snapshots the worktree into a
+  hidden Git ref. Scrub or play the timeline and the whole Lens re-judges just
+  that turn's slice: which turn bent the test, and what it was told to do.
+- **Comments go to the agent.** Click a line number, write a comment, and
+  **Send to agent**: it becomes the agent's next instruction (queued if it is
+  busy). **Ask the agent about these flags** sends every flag at once.
+
+## The living map
+
+**Mission control → Map** shows a project's code as territory: tiles sized by
+bytes, painted by the branches changing them, outlined where a task has
+claimed ground, with each live agent pulsing where it last wrote. The
+**collision radar** asks Git's `merge-tree` whether any two active branches
+already conflict with each other — before either merges — and lists the files.
+Click a folder to zoom; click a changed file to review its branch.
+
 ## Threads
 
 A thread is a durable conversation with one agent; each message runs one turn,
@@ -162,7 +197,7 @@ equivalent to shell access there — see [SECURITY.md](SECURITY.md).
 
 ## Project status
 
-Version `0.6.0`. Used daily against real worktrees, with integration,
+Version `0.7.0`. Used daily against real worktrees, with integration,
 security, accessibility, and packaging suites green on Linux and Windows.
 
 Pre-1.0, so the schema may still change. `stalled` uses a fixed three-minute

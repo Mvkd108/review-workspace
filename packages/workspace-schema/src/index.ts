@@ -1,4 +1,4 @@
-export const WORKSPACE_SCHEMA_VERSION = '0.6.0' as const;
+export const WORKSPACE_SCHEMA_VERSION = '0.7.0' as const;
 
 /**
  * How current the evidence in a snapshot is. `fresh` means every active work
@@ -287,7 +287,16 @@ export type ThreadItem =
   | { kind: 'user-message'; text: string }
   | { kind: 'assistant-message'; text: string }
   | { kind: 'reasoning'; text: string }
-  | { kind: 'tool-call'; toolCallId: string; name: string; summary: string }
+  | {
+      kind: 'tool-call';
+      toolCallId: string;
+      name: string;
+      summary: string;
+      /** Files the tool writes, as the agent named them (absolute or worktree-relative). */
+      paths?: string[];
+      /** Text the tool wrote, clipped; lets the lens trace a hunk to the edit that produced it. */
+      added?: string;
+    }
   | { kind: 'tool-result'; toolCallId: string; output: string; isError: boolean }
   | { kind: 'turn-started'; runtimeMode: RuntimeMode; model?: string }
   | { kind: 'turn-finished'; outcome: TurnOutcome; detail?: string; durationMs: number }
@@ -498,3 +507,242 @@ export interface Session {
 
 /** Messages on the workspace event stream besides snapshots. */
 export type BoardEvent = { type: 'board.changed'; seq: number; projectId: string };
+
+
+// ---------------------------------------------------------------------------
+// The Lens (0.7.0): a review of one change that says what to read first, why
+// each hunk exists, and where an agent may have gamed its own checks. Built
+// deterministically from the diff, the agent transcripts the host recorded,
+// and the board; it is evidence for a person, never a verdict on its own.
+// ---------------------------------------------------------------------------
+
+export type LensCategory = 'read-first' | 'source' | 'skippable';
+export type LensSeverity = 'high' | 'medium' | 'info';
+
+export type LensFlagCode =
+  | 'test-assertion-removed'
+  | 'test-expectation-changed'
+  | 'test-skipped'
+  | 'test-focused'
+  | 'test-removed'
+  | 'test-file-deleted'
+  | 'check-bypassed'
+  | 'test-mode-branch'
+  | 'secret'
+  | 'type-suppressed'
+  | 'error-swallowed'
+  | 'out-of-scope'
+  | 'unexplained'
+  | 'dependency-change'
+  | 'debug-leftover'
+  | 'todo-added';
+
+export interface LensFlag {
+  code: LensFlagCode;
+  severity: LensSeverity;
+  title: string;
+  detail: string;
+  /** Indexes into the hunk's lines that triggered the flag. */
+  lines?: number[];
+}
+
+export interface LensLine {
+  kind: 'add' | 'del' | 'ctx';
+  text: string;
+  oldLine?: number;
+  newLine?: number;
+}
+
+/** Why a hunk exists, traced to the agent action that wrote it. */
+export interface Provenance {
+  /** `agent`: an edit's text matches; `agent-touched`: an agent edited the file but not this text; `unexplained`: no recorded agent action covers it. */
+  kind: 'agent' | 'agent-touched' | 'unexplained';
+  threadId?: string;
+  turnId?: string;
+  agent?: string;
+  provider?: ProviderKind;
+  tool?: string;
+  at?: string;
+  /** What the agent was asked in that turn. */
+  instruction?: string;
+  /** What the agent said just before the edit. */
+  rationale?: string;
+  taskId?: string;
+  taskTitle?: string;
+  /** Share of the hunk's added lines found in the matched edit, 0–1. */
+  confidence?: number;
+}
+
+export interface LensHunk {
+  id: string;
+  header: string;
+  lines: LensLine[];
+  added: number;
+  removed: number;
+  category: LensCategory;
+  flags: LensFlag[];
+  provenance?: Provenance;
+  /** True when lines were cut to keep the payload bounded; the per-file diff has them all. */
+  truncated?: boolean;
+}
+
+export interface LensFile {
+  path: string;
+  previousPath?: string;
+  status: 'added' | 'modified' | 'deleted' | 'renamed' | 'binary';
+  category: LensCategory;
+  /** Why a file was judged skippable, e.g. "lockfile". */
+  reason?: string;
+  isTest: boolean;
+  flags: LensFlag[];
+  hunks: LensHunk[];
+  added: number;
+  removed: number;
+}
+
+export interface LensSummary {
+  files: number;
+  hunks: number;
+  changedLines: number;
+  readFirstLines: number;
+  sourceLines: number;
+  skippableLines: number;
+  flags: Record<LensSeverity, number>;
+  /** Changed lines by provenance; `unknown` when no agent transcript covers this worktree. */
+  provenance: { traced: number; touched: number; unexplained: number; unknown: number };
+  /** One plain sentence: what this change is and what to look at. */
+  verdict: string;
+}
+
+export interface LensAgent {
+  threadId: string;
+  name: string;
+  provider: ProviderKind;
+  role: ThreadRole;
+  taskTitle?: string;
+}
+
+export interface Lens {
+  workUnitId: string;
+  /** Which diff this lens judges: the whole change against base, or a replay range. */
+  range: { from: string; to: string; label: string };
+  fingerprint: string;
+  summary: LensSummary;
+  files: LensFile[];
+  agents: LensAgent[];
+}
+
+/** A snapshot of a managed worktree after an agent turn, kept as a hidden Git ref. */
+export interface Checkpoint {
+  id: string;
+  workUnitId: string;
+  threadId?: string;
+  turnId?: string;
+  commit: string;
+  at: string;
+  label: string;
+  agent?: string;
+  provider?: ProviderKind;
+  outcome?: TurnOutcome;
+  /** Files changed since the previous checkpoint. */
+  files: string[];
+  additions: number;
+  deletions: number;
+}
+
+export interface Timeline {
+  workUnitId: string;
+  base: { commit: string; label: string };
+  checkpoints: Checkpoint[];
+}
+
+/** A review comment sent to the agent working in a worktree. */
+export interface ReviewCommentInput {
+  items: { path: string; line?: number; excerpt?: string; text: string }[];
+  /** The thread to send to; defaults to the agent assigned to the worktree. */
+  threadId?: string;
+}
+
+export interface ReviewCommentResult {
+  threadId: string;
+  delivered: 'sent' | 'queued';
+}
+
+// --- Living map -------------------------------------------------------------
+
+export interface MapEntry {
+  name: string;
+  path: string;
+  kind: 'dir' | 'file';
+  /** Bytes at HEAD of the project repository; at least 1 so new files have area. */
+  size: number;
+  files: number;
+}
+
+export interface MapTree {
+  repositoryRoot: string;
+  dir: string;
+  entries: MapEntry[];
+}
+
+export interface MapChange {
+  repositoryRoot: string;
+  path: string;
+  workUnitId: string;
+  branch: string;
+  taskId?: string;
+  taskTitle?: string;
+  additions: number;
+  deletions: number;
+  status: ChangeFileStatus;
+}
+
+export interface MapClaim {
+  repositoryRoot: string;
+  glob: string;
+  taskId: string;
+  taskTitle: string;
+  assigneeThreadId?: string;
+}
+
+export interface MapPresence {
+  threadId: string;
+  name: string;
+  provider: ProviderKind;
+  role: ThreadRole;
+  repositoryRoot: string;
+  path: string;
+  at: string;
+  running: boolean;
+  workUnitId?: string;
+}
+
+export interface MapCollisionSide {
+  workUnitId: string;
+  branch: string;
+  taskTitle?: string;
+  agent?: string;
+}
+
+/**
+ * Two active branches that touch the same files. `conflict`: Git's merge-tree
+ * says their committed work conflicts with each other today; `overlap`: both
+ * change the same files (including uncommitted edits), which may conflict.
+ */
+export interface MapCollision {
+  kind: 'conflict' | 'overlap';
+  repositoryRoot: string;
+  paths: string[];
+  a: MapCollisionSide;
+  b: MapCollisionSide;
+}
+
+export interface ProjectMap {
+  projectId: string;
+  repositories: { root: string; name: string }[];
+  changes: MapChange[];
+  claims: MapClaim[];
+  presence: MapPresence[];
+  collisions: MapCollision[];
+  generatedAt: string;
+}

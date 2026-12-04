@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { Actor, Approval, BoardEntry, GateDefinition, GateRun, Project, Task, TaskScope, Thread, ThreadEvent, ThreadItem, User, WorkUnit, WorkUnitVisibility } from '@review-workspace/schema';
+import type { Actor, Approval, BoardEntry, Checkpoint, GateDefinition, GateRun, Project, Task, TaskScope, Thread, ThreadEvent, ThreadItem, User, WorkUnit, WorkUnitVisibility } from '@review-workspace/schema';
 import { isWithinPath } from './paths.js';
 
 export { isWithinPath };
@@ -9,7 +9,7 @@ export { isWithinPath };
 type SqlValue = string | number | bigint | null;
 
 /** The storage schema version, tracked with SQLite's PRAGMA user_version. */
-export const DATABASE_SCHEMA_VERSION = 4;
+export const DATABASE_SCHEMA_VERSION = 5;
 
 interface Migration {
   version: number;
@@ -215,6 +215,31 @@ const MIGRATIONS: ReadonlyArray<Migration> = [
           user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
           created_at TEXT NOT NULL
         );
+      `);
+    },
+  },
+  {
+    // Version 5: replay checkpoints taken after each managed agent turn.
+    version: 5,
+    up(database) {
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS checkpoints (
+          id TEXT PRIMARY KEY,
+          work_unit_id TEXT NOT NULL REFERENCES work_units(id) ON DELETE CASCADE,
+          seq INTEGER NOT NULL,
+          thread_id TEXT,
+          turn_id TEXT,
+          commit_sha TEXT NOT NULL,
+          at TEXT NOT NULL,
+          label TEXT NOT NULL,
+          agent TEXT,
+          provider TEXT,
+          outcome TEXT,
+          files_json TEXT NOT NULL,
+          additions INTEGER NOT NULL,
+          deletions INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS checkpoints_by_unit ON checkpoints(work_unit_id, seq);
       `);
     },
   },
@@ -686,5 +711,45 @@ export class WorkspaceStore {
 
   revokeUserTokens(userId: string): number {
     return Number(this.database.prepare('DELETE FROM user_tokens WHERE user_id = ?').run(userId).changes);
+  }
+
+  // --- checkpoints --------------------------------------------------------
+
+  saveCheckpoint(checkpoint: Checkpoint): void {
+    this.database.prepare(`
+      INSERT INTO checkpoints (id, work_unit_id, seq, thread_id, turn_id, commit_sha, at, label, agent, provider, outcome, files_json, additions, deletions)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      checkpoint.id, checkpoint.workUnitId, Number(checkpoint.id.split(':').at(-1)), checkpoint.threadId ?? null, checkpoint.turnId ?? null,
+      checkpoint.commit, checkpoint.at, checkpoint.label, checkpoint.agent ?? null, checkpoint.provider ?? null, checkpoint.outcome ?? null,
+      JSON.stringify(checkpoint.files), checkpoint.additions, checkpoint.deletions,
+    );
+  }
+
+  listCheckpoints(workUnitId: string): Checkpoint[] {
+    const rows = this.database.prepare('SELECT * FROM checkpoints WHERE work_unit_id = ? ORDER BY seq').all(workUnitId) as Record<string, SqlValue>[];
+    return rows.map((row) => ({
+      id: String(row.id),
+      workUnitId: String(row.work_unit_id),
+      ...(row.thread_id ? { threadId: String(row.thread_id) } : {}),
+      ...(row.turn_id ? { turnId: String(row.turn_id) } : {}),
+      commit: String(row.commit_sha),
+      at: String(row.at),
+      label: String(row.label),
+      ...(row.agent ? { agent: String(row.agent) } : {}),
+      ...(row.provider ? { provider: String(row.provider) as NonNullable<Checkpoint['provider']> } : {}),
+      ...(row.outcome ? { outcome: String(row.outcome) as NonNullable<Checkpoint['outcome']> } : {}),
+      files: JSON.parse(String(row.files_json)) as string[],
+      additions: Number(row.additions),
+      deletions: Number(row.deletions),
+    }));
+  }
+
+  /** The most recent files an agent's tool wrote, for live presence on the map. */
+  latestToolPaths(threadId: string): { paths: string[]; at: string } | undefined {
+    const row = this.database.prepare(`SELECT at, item_json FROM thread_events WHERE thread_id = ? AND item_json LIKE '%"paths":%' ORDER BY seq DESC LIMIT 1`).get(threadId) as { at?: string; item_json?: string } | undefined;
+    if (!row?.item_json) return undefined;
+    const item = JSON.parse(row.item_json) as { paths?: string[] };
+    return item.paths?.length ? { paths: item.paths, at: String(row.at) } : undefined;
   }
 }

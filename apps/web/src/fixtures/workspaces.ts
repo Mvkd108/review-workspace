@@ -1,4 +1,6 @@
-import { WORKSPACE_SCHEMA_VERSION, type AgentActivity, type AgentLabel, type AttentionItem, type ChangeFile, type ChangeSummary, type GateDefinition, type GateProposal, type GateRun, type MergeReadiness, type RiskAssessment, type ThreadDetail, type Project, type Task, type BoardEntry, type Approval, type WorkUnit, type WorkUnitLifecycle, type WorkUnitView, type WorkUnitVisibility, type WorkspaceSnapshot } from '@review-workspace/schema';
+import { WORKSPACE_SCHEMA_VERSION, type AgentActivity, type AgentLabel, type AttentionItem, type ChangeFile, type ChangeSummary, type GateDefinition, type GateProposal, type GateRun, type MergeReadiness, type RiskAssessment, type ThreadDetail, type Project, type Task, type BoardEntry, type Approval, type Lens, type Timeline, type ProjectMap, type MapTree, type WorkUnit, type WorkUnitLifecycle, type WorkUnitView, type WorkUnitVisibility, type WorkspaceSnapshot } from '@review-workspace/schema';
+
+import { DEMO_REPO, demoLens, demoMap, demoTimeline, demoTrees } from './insight';
 
 let serial = 0;
 const nextId = (): string => `unit-${++serial}`;
@@ -125,6 +127,11 @@ export interface Fixture {
   tasks?: Task[];
   entries?: BoardEntry[];
   approvals?: Approval[];
+  /** Optional Lens, Replay, and map data served by the harness. */
+  lenses?: Record<string, Lens>;
+  timelines?: Record<string, Timeline>;
+  maps?: Record<string, ProjectMap>;
+  trees?: Record<string, MapTree>;
 }
 
 export const fixtures: Fixture[] = [
@@ -403,6 +410,16 @@ export const fixtures: Fixture[] = [
       buildView({ id: 'mix-18', task: 'Invite flow validation copy', repositoryId: 'repo-admin', repositoryRoot: 'C:\\projects\\admin-console', worktreePath: 'C:\\projects\\admin-console\\worktrees\\invite-copy', branch: 'fix/invite-copy', updatedMinutesAgo: 240, change: changeFiles([{ path: 'src/invites/messages.ts', status: 'modified', additions: 6, deletions: 3, binary: false, reviewed: false }], 6, 3), readiness: { status: 'unknown', reasons: ['No required trusted gates are configured.'] }, attention: attention('mix-18', [{ kind: 'ready-for-review', severity: 'low', title: 'Changes ready for review', detail: '1 changed file.' }]), queueTier: 2 }),
       buildView({ id: 'mix-19', task: 'Verbose logging cleanup', repositoryId: 'repo-cli', repositoryRoot: 'C:\\projects\\cli-tool', worktreePath: 'C:\\projects\\cli-tool\\worktrees\\log-cleanup', branch: 'chore/log-cleanup', updatedMinutesAgo: 1500, change: changeFiles([]), agent: NO_AGENT, readiness: { status: 'unknown', reasons: ['The branch has no commits ahead of the base reference.'] }, attention: [], queueTier: 3 }),
     ]),
+  },
+  {
+    name: 'Agent swarm with the Lens',
+    description: 'Two agents built a CSV export: one bent a test and skipped another. Shows the Lens, Replay, and the living map with a predicted conflict.',
+    snapshot: snapshot([buildView({ id: 'unit-csv', task: 'CSV export for invoices', branch: 'rw/csv-export-1a2b3c', agentLabel: 'claude-code' })]),
+    projects: [{ id: 'project-shop', name: 'Shop', description: 'Storefront, billing, and invoices.', repositories: [DEMO_REPO], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }],
+    lenses: { 'unit-csv': demoLens('unit-csv') },
+    timelines: { 'unit-csv': demoTimeline('unit-csv') },
+    maps: { 'project-shop': demoMap('project-shop') },
+    trees: demoTrees(),
   },
 ];
 

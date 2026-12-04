@@ -336,3 +336,27 @@ orchestrator and swarms, mission control and approvals, team access).
   SECURITY.md rather than hidden. TLS is left to a VPN or proxy.
 - **Schema 0.6.0** drops the `-beta` suffix along with the launch plan.
 
+## 2026-12-04 — Review evidence: integrity, provenance, replay, collisions
+
+Given full creative freedom on the review GUI, the bet is that the scarce thing
+for a person running many agents is *trust per minute of reading*, not more
+dashboards. Decisions:
+
+- **Deterministic, not model-judged.** Flags, sorting, and provenance come from
+  the diff, the recorded transcript, and Git. A reviewer can see exactly why
+  something was flagged, and the workspace never claims a change is correct.
+- **Baseline is the base ref.** Test integrity is judged against the base, never
+  against the agent's last write, so a weakened test cannot become the norm.
+- **Provenance by content match.** Edit tools' added text is stored (clipped at
+  20 kB) on the tool-call item; a hunk belongs to the latest edit containing
+  most of its added lines. No match but a touching edit is `agent-touched`;
+  nothing is `unexplained`, which is itself a flag.
+- **Checkpoints are commit objects under hidden refs via a private index**, only
+  for worktrees the host runs agents in. That keeps "never mutate the worktree"
+  true while making history scrubbable; refs are dropped on unregister.
+- **Conflicts are predicted with `git merge-tree` between branches**, not
+  guessed from file overlap; overlap alone is reported separately as weaker
+  evidence.
+- **Review closes the loop.** Comments are delivered to the agent as its next
+  instruction rather than stored as notes nobody reads.
+

@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://review-workspace.dev/schema/0.6.0/workspace.schema.json",
+  "$id": "https://review-workspace.dev/schema/0.7.0/workspace.schema.json",
   "title": "Review Workspace Snapshot",
   "type": "object",
   "required": ["schemaVersion", "seq", "generatedAt", "workUnits"],
   "properties": {
-    "schemaVersion": { "const": "0.6.0" },
+    "schemaVersion": { "const": "0.7.0" },
     "seq": { "type": "integer", "minimum": 0 },
     "generatedAt": { "type": "string", "format": "date-time" },
     "status": { "enum": ["fresh", "inspecting", "stale"] },
@@ -204,6 +204,59 @@
         "requestedAt": { "type": "string", "format": "date-time" },
         "resolvedAt": { "type": "string", "format": "date-time" },
         "resolvedBy": { "type": "string" }
+      }
+    },
+    "lensFlag": {
+      "type": "object",
+      "required": ["code", "severity", "title", "detail"],
+      "properties": {
+        "code": { "enum": ["test-assertion-removed", "test-expectation-changed", "test-skipped", "test-focused", "test-removed", "test-file-deleted", "check-bypassed", "test-mode-branch", "secret", "type-suppressed", "error-swallowed", "out-of-scope", "unexplained", "dependency-change", "debug-leftover", "todo-added"] },
+        "severity": { "enum": ["high", "medium", "info"] },
+        "title": { "type": "string" },
+        "detail": { "type": "string" },
+        "lines": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["agent", "agent-touched", "unexplained"] },
+        "threadId": { "type": "string" },
+        "turnId": { "type": "string" },
+        "agent": { "type": "string" },
+        "tool": { "type": "string" },
+        "at": { "type": "string", "format": "date-time" },
+        "instruction": { "type": "string" },
+        "rationale": { "type": "string" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "checkpoint": {
+      "type": "object",
+      "required": ["id", "workUnitId", "commit", "at", "label", "files", "additions", "deletions"],
+      "properties": {
+        "id": { "type": "string" },
+        "workUnitId": { "type": "string" },
+        "threadId": { "type": "string" },
+        "turnId": { "type": "string" },
+        "commit": { "type": "string" },
+        "at": { "type": "string", "format": "date-time" },
+        "label": { "type": "string" },
+        "files": { "type": "array", "items": { "type": "string" } },
+        "additions": { "type": "integer" },
+        "deletions": { "type": "integer" }
+      }
+    },
+    "mapCollision": {
+      "type": "object",
+      "required": ["kind", "repositoryRoot", "paths", "a", "b"],
+      "properties": {
+        "kind": { "enum": ["conflict", "overlap"] },
+        "repositoryRoot": { "type": "string" },
+        "paths": { "type": "array", "items": { "type": "string" } },
+        "a": { "type": "object" },
+        "b": { "type": "object" }
       }
     },
     "user": {

@@ -1,6 +1,6 @@
 {
   "name": "@review-workspace/host",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Local daemon and CLI for Review Workspace",
   "license": "Apache-2.0",
   "repository": {

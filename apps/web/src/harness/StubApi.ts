@@ -1,9 +1,11 @@
-import type { Actor, Approval, BoardEntry, BoardEvent, Project, ProjectOverview, Task, Thread, ThreadDetail, ThreadEvent, ThreadItem, ThreadStreamEvent, User, WorkUnitView, WorkspaceSnapshot } from '@review-workspace/schema';
+import type { Lens, ReviewCommentInput, Actor, Approval, BoardEntry, BoardEvent, Project, ProjectOverview, Task, Thread, ThreadDetail, ThreadEvent, ThreadItem, ThreadStreamEvent, User, WorkUnitView, WorkspaceSnapshot } from '@review-workspace/schema';
 import type { ApiLike } from '../api';
 import type { Fixture } from '../fixtures/workspaces';
 
 /** An in-memory ApiLike that serves a fixture snapshot and mutates on archive. */
-export function stubApi(fixture: Fixture, options?: { failWorkspace?: boolean }): ApiLike {
+export type StubApi = ApiLike & { sentComments: { workUnitId: string; input: ReviewCommentInput }[] };
+
+export function stubApi(fixture: Fixture, options?: { failWorkspace?: boolean }): StubApi {
   const makeSnapshot = (views: WorkUnitView[]): WorkspaceSnapshot => ({ ...fixture.snapshot, workUnits: [...views] });
   const activeUnits = fixture.snapshot.workUnits.filter((view) => view.workUnit.visibility !== 'archived');
   const archivedUnits = fixture.snapshot.workUnits.filter((view) => view.workUnit.visibility === 'archived');
@@ -96,7 +98,37 @@ export function stubApi(fixture: Fixture, options?: { failWorkspace?: boolean })
     return detail;
   };
 
+  const comments: { workUnitId: string; input: ReviewCommentInput }[] = [];
+  const emptyLens = (workUnitId: string): Lens => ({
+    workUnitId,
+    range: { from: 'base', to: 'current', label: 'Whole change' },
+    fingerprint: 'fixture',
+    summary: { files: 0, hunks: 0, changedLines: 0, readFirstLines: 0, sourceLines: 0, skippableLines: 0, flags: { high: 0, medium: 0, info: 0 }, provenance: { traced: 0, touched: 0, unexplained: 0, unknown: 0 }, verdict: 'No changes against the base.' },
+    files: [],
+    agents: [],
+  });
+
   return {
+    /** Comments sent through this stub, for tests. */
+    sentComments: comments,
+    lens: async (workUnitId, from, to) => {
+      const lens = fixture.lenses?.[workUnitId] ?? emptyLens(workUnitId);
+      if (!from && !to) return structuredClone(lens);
+      // A replay slice: the harness keeps only hunks written in the selected turn.
+      const timeline = fixture.timelines?.[workUnitId];
+      const checkpoint = timeline?.checkpoints.find((item) => item.id === to);
+      const files = lens.files
+        .map((file) => ({ ...file, hunks: file.hunks.filter((hunk) => !checkpoint || hunk.provenance?.turnId === checkpoint.turnId || (hunk.provenance?.kind === 'unexplained' && checkpoint === timeline?.checkpoints.at(-1))) }))
+        .filter((file) => file.hunks.length > 0);
+      return structuredClone({ ...lens, files, range: { from: from ?? 'base', to: to ?? 'current', label: checkpoint ? `From ${from === 'base' ? 'base (main)' : 'the previous turn'} to after turn ${timeline!.checkpoints.indexOf(checkpoint) + 1}` : 'Whole change' } });
+    },
+    timeline: async (workUnitId) => structuredClone(fixture.timelines?.[workUnitId] ?? { workUnitId, base: { commit: '0'.repeat(40), label: 'Base' }, checkpoints: [] }),
+    comment: async (workUnitId, input) => {
+      comments.push({ workUnitId, input });
+      return { threadId: 'thread-7c1e2a', delivered: 'sent' };
+    },
+    projectMap: async (projectId) => structuredClone(fixture.maps?.[projectId] ?? { projectId, repositories: (projects.get(projectId)?.repositories ?? []).map((root) => ({ root, name: root.split('/').at(-1) ?? root })), changes: [], claims: [], presence: [], collisions: [], generatedAt: now() }),
+    mapTree: async (_projectId, repositoryRoot, dir) => structuredClone(fixture.trees?.[dir] ?? { repositoryRoot, dir, entries: [] }),
     session: async () => ({ user: { id: 'local', name: 'You', role: 'owner', createdAt: new Date(0).toISOString() }, local: true }),
     signIn: async () => ({ user: { id: 'local', name: 'You', role: 'owner', createdAt: new Date(0).toISOString() }, local: false }),
     signOut: async () => undefined,

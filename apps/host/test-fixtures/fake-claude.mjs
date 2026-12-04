@@ -6,7 +6,8 @@
 //   "mcp <tool> <json>"       calls a workspace MCP tool through the real bridge (repeatable, one per line)
 //   "ask-permission <cmd>"    asks the --permission-prompt-tool before "running" cmd
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 const args = process.argv.slice(2);
 const flag = (name) => { const index = args.indexOf(name); return index === -1 ? undefined : args[index + 1]; };
@@ -92,9 +93,20 @@ process.stdin.on('end', async () => {
   }
   const write = instructions.match(/write (\S+)/);
   if (write) {
-    emit({ type: 'assistant', session_id: sessionId, message: { content: [{ type: 'tool_use', id: 'tool-1', name: 'Write', input: { file_path: write[1] } }] } });
+    emit({ type: 'assistant', session_id: sessionId, message: { content: [{ type: 'tool_use', id: 'tool-1', name: 'Write', input: { file_path: write[1], content: 'written by the fake agent\n' } }] } });
     writeFileSync(write[1], 'written by the fake agent\n');
     emit({ type: 'user', session_id: sessionId, message: { content: [{ type: 'tool_result', tool_use_id: 'tool-1', content: 'ok', is_error: false }] } });
+  }
+  // "put <path>::<content>" writes exact content (\n escapes) through the Write tool, with a rationale first.
+  let toolIndex = 2;
+  for (const [, file, raw] of instructions.matchAll(/^put (\S+?)::(.*)$/gm)) {
+    const content = raw.replaceAll('\\n', '\n');
+    say(`Writing ${file} because the task needs it.`);
+    const id = `tool-${toolIndex++}`;
+    emit({ type: 'assistant', session_id: sessionId, message: { content: [{ type: 'tool_use', id, name: 'Write', input: { file_path: `${process.cwd()}/${file}`, content } }] } });
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, content);
+    emit({ type: 'user', session_id: sessionId, message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'ok', is_error: false }] } });
   }
   if (instructions.includes('sleep')) {
     setInterval(() => {}, 1_000);

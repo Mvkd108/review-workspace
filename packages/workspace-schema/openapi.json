@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Review Workspace Local API",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "license": { "name": "Apache-2.0" }
   },
   "servers": [{ "url": "http://127.0.0.1:4317/api/v1" }],
@@ -60,6 +60,11 @@
     "/tasks/{taskId}": { "patch": { "summary": "Change a task's status, title, description, or claims", "responses": { "200": { "description": "Task" } } } },
     "/tasks/{taskId}/start": { "post": { "summary": "Start an agent on a task in its own branch and worktree, created on first start", "responses": { "201": { "description": "Thread detail" } } } },
     "/approvals": { "get": { "summary": "List approval requests, optionally ?status=pending", "responses": { "200": { "description": "Approvals" } } } },
-    "/approvals/{approvalId}": { "post": { "summary": "Allow or deny a supervised agent's pending tool use", "responses": { "200": { "description": "Approval" }, "409": { "description": "Already resolved" } } } }
+    "/approvals/{approvalId}": { "post": { "summary": "Allow or deny a supervised agent's pending tool use", "responses": { "200": { "description": "Approval" }, "409": { "description": "Already resolved" } } } },
+    "/work-units/{id}/lens": { "get": { "summary": "The Lens: integrity flags, provenance, and read-first/source/skippable sorting for the whole change, or for a replay slice with ?from=&to= (base, current, or checkpoint ids)", "responses": { "200": { "description": "Lens" } } } },
+    "/work-units/{id}/timeline": { "get": { "summary": "Replay checkpoints taken after each managed agent turn", "responses": { "200": { "description": "Timeline" } } } },
+    "/work-units/{id}/comments": { "post": { "summary": "Send review comments to the agent working in this worktree as its next instruction", "responses": { "202": { "description": "Delivered or queued" }, "409": { "description": "No agent has worked here" } } } },
+    "/projects/{projectId}/map": { "get": { "summary": "Living map overlay: branch changes, claims, live agent positions, and predicted conflicts between branches", "responses": { "200": { "description": "Project map" } } } },
+    "/projects/{projectId}/map/tree": { "get": { "summary": "One directory level of a project repository at HEAD (?repo=&dir=), with sizes and file counts", "responses": { "200": { "description": "Map tree" } } } }
   }
 }

@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-12-02 (orchestration slice)
+Last updated: 2026-12-04
 
 The work-unit vocabulary in the schema is:
 `visibility` (`active`/`archived`) is persisted and operator-controlled, while
@@ -15,6 +15,49 @@ commit `bebd094`. The repository was renamed from `GenUI-Harness` to
 
 The read-only agent channel and the first T3 Code parity slice (managed
 threads) are also implemented.
+
+## The Lens, Replay, comments to agents, living map (2026-12-04, schema 0.7.0)
+
+Built with full creative freedom from the owner to make review exceptional.
+Research before building found live agent dashboards common, codebase maps
+rare, and no shipped review tool doing hunk-level provenance or baseline-anchored
+test-integrity checks; those became the core.
+
+- `apps/host/src/lens.ts`: unified-diff parser, sixteen deterministic flag
+  detectors (see `LensFlagCode`), read-first/source/skippable sorting with
+  lockfile/generated/snapshot/whitespace detection, provenance matching each
+  hunk's added lines against recorded edit text (Claude `Write`/`Edit`/
+  `MultiEdit`/`NotebookEdit`; Codex `file_change` paths only), verdict text.
+  Byproducts (lockfiles, generated files) are exempt from unexplained and
+  out-of-scope flags and from provenance tallies.
+- `apps/host/src/checkpoints.ts`: snapshot via copied index + `add -A` +
+  `write-tree` + `commit-tree`, hidden refs per work unit, numstat per turn,
+  range diffs, `forget()` on unregister. Captured after each managed turn,
+  before a woken parent's next turn starts.
+- `apps/host/src/map.ts`: `ls-tree -r -l` index cached by HEAD, per-directory
+  aggregates, overlay of changes/claims/presence (latest tool paths within 15
+  minutes), pairwise `merge-tree --write-tree --name-only` between active
+  branches cached by commit pair (300 pairs per repository max), overlaps from
+  changed-file intersections.
+- `WorkspaceService.lens/timeline/comment`; routes for lens, timeline,
+  comments, map, map tree. Tool-call writes emit board changes so the map moves
+  live.
+- Web: `features/lens/` (LensPanel, lens.css) is the default review tab;
+  `features/mission/CodeMap.tsx` + `treemap.ts` (squarified) + map.css behind a
+  Board/Map toggle; `components/agentColor.ts`; demo data in
+  `fixtures/insight.ts` and the "Agent swarm with the Lens" fixture.
+
+Checks: host 107 tests (lens unit tests, replay/lens/comment and map/radar
+integration with real Git), web 97, schema 9, typecheck, build, smoke, strict
+context. Verified live against the built host with a scripted two-agent
+scenario: the Lens flagged the bent assertion, the skipped test, the CI bypass,
+and an unexplained script; replay slices re-judged per turn; the radar caught
+the real conflict on `src/api/routes.ts`. Screenshots were reviewed.
+
+Limits: provenance for Codex is file-level only (`codex exec` reports paths,
+not text); edits made through shell commands are "unexplained" by design;
+detectors are heuristics and can miss or over-flag — they direct attention,
+they do not decide.
 
 ## Orchestration, shared board, mission control, team (2026-12-02, schema 0.6.0)
 

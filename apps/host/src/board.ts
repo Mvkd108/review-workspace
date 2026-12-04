@@ -153,6 +153,24 @@ export class BoardService {
     return roots;
   }
 
+  /** Repository id → canonical root, for every repository in the project that still resolves. */
+  async repositoryRoots(project: Project): Promise<Map<string, string>> {
+    const roots = new Map<string, string>();
+    for (const root of project.repositories) {
+      let id = this.repositoryIds.get(root);
+      if (!id) {
+        try {
+          id = (await this.deps.git.resolveIdentity(root)).repositoryId;
+          this.repositoryIds.set(root, id);
+        } catch {
+          continue;
+        }
+      }
+      roots.set(id, root);
+    }
+    return roots;
+  }
+
   private async repositoryIdsFor(project: Project): Promise<Set<string>> {
     const ids = new Set<string>();
     for (const root of project.repositories) {

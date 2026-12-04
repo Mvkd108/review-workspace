@@ -21,6 +21,7 @@ import { FieldError } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { relativeTime } from '../../components/RelativeTime';
 import { PROVIDERS, RUNTIME_MODES, TranscriptRow, modeLabel, providerLabel, toRows } from '../threads/ThreadPanel';
+import { CodeMap } from './CodeMap';
 import '../threads/threads.css';
 import '../registration/registration.css';
 import './mission.css';
@@ -128,7 +129,7 @@ export function MissionControl({ subscribe, onOpenWorkUnit }: MissionControlProp
     <main className="mission-main">
       {error && <div className="mission-error"><FieldError>{error}</FieldError></div>}
       {overview
-        ? <ProjectBoard overview={overview} onChanged={refresh} onOpenWorkUnit={onOpenWorkUnit} onError={setError} />
+        ? <ProjectBoard overview={overview} onChanged={refresh} onOpenWorkUnit={onOpenWorkUnit} onError={setError} subscribe={subscribe} />
         : <div className="mission-placeholder">
           <h1>Run many agents. Know where everything stands.</h1>
           <p>Create a project for each product, give it a goal, and let the orchestrator split it into tasks for Claude Code and Codex agents, each in its own branch and worktree. Everything they do lands on the project board, and anything that needs you shows up here first.</p>
@@ -179,8 +180,9 @@ function ProjectForm({ onClose, onCreated }: { onClose: () => void; onCreated: (
   </Dialog>;
 }
 
-function ProjectBoard({ overview, onChanged, onOpenWorkUnit, onError }: { overview: ProjectOverview; onChanged: () => Promise<void>; onOpenWorkUnit: (id: string) => void; onError: (text: string) => void }) {
+function ProjectBoard({ overview, onChanged, onOpenWorkUnit, onError, subscribe }: { overview: ProjectOverview; onChanged: () => Promise<void>; onOpenWorkUnit: (id: string) => void; onError: (text: string) => void; subscribe: MissionControlProps['subscribe'] }) {
   const { project, counts } = overview;
+  const [view, setView] = useState<'board' | 'map'>('board');
   const threadsById = useMemo(() => new Map(overview.threads.map((thread) => [thread.id, thread])), [overview.threads]);
   return <div className="project-board">
     <header className="project-header">
@@ -189,6 +191,10 @@ function ProjectBoard({ overview, onChanged, onOpenWorkUnit, onError }: { overvi
         <h1>{project.name}</h1>
         {project.description && <p className="project-description">{project.description}</p>}
         <p className="project-repos">{project.repositories.join(' · ')}</p>
+        <div className="board-toggle" role="group" aria-label="Project view">
+          <button aria-pressed={view === 'board'} onClick={() => setView('board')}>Board</button>
+          <button aria-pressed={view === 'map'} onClick={() => setView('map')}>Map</button>
+        </div>
       </div>
       <dl className="project-stats">
         <div><dt>Need you</dt><dd className={counts.needsYou ? 'hot' : ''}>{counts.needsYou}</dd></div>
@@ -196,7 +202,8 @@ function ProjectBoard({ overview, onChanged, onOpenWorkUnit, onError }: { overvi
         <div><dt>Open tasks</dt><dd>{counts.openTasks}</dd></div>
       </dl>
     </header>
-    <div className="project-grid">
+    {view === 'map' && <CodeMap projectId={project.id} subscribe={subscribe} onOpenWorkUnit={onOpenWorkUnit} />}
+    {view === 'board' && <div className="project-grid">
       <div className="project-column">
         <NeedsYou items={overview.needsYou} onOpenWorkUnit={onOpenWorkUnit} onChanged={onChanged} onError={onError} />
         <TaskBoard overview={overview} threadsById={threadsById} onChanged={onChanged} onOpenWorkUnit={onOpenWorkUnit} onError={onError} />
@@ -206,7 +213,7 @@ function ProjectBoard({ overview, onChanged, onOpenWorkUnit, onError }: { overvi
         <OrchestratorPanel projectId={project.id} orchestrator={overview.threads.find((thread) => thread.role === 'orchestrator')} onChanged={onChanged} />
         <Activity projectId={project.id} entries={overview.entries} tasks={overview.tasks} onChanged={onChanged} />
       </div>
-    </div>
+    </div>}
   </div>;
 }
 
