@@ -6,6 +6,7 @@ import { FieldError } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { relativeTime } from '../../components/RelativeTime';
 import { agentColor, providerName, shortAgent } from '../../components/agentColor';
+import { ProofPanel } from '../proof/ProofPanel';
 import './lens.css';
 
 /** Long hunks render this many lines until expanded, so a huge change never floods the DOM. */
@@ -20,6 +21,8 @@ interface Draft {
   line?: number;
   excerpt: string;
   text: string;
+  /** Also learn this comment as a house rule for the file's folder. */
+  rule?: boolean;
 }
 
 interface Range {
@@ -62,6 +65,7 @@ export function LensPanel({ view }: { view: WorkUnitView }) {
   const [composer, setComposer] = useState<{ hunkId: string; index: number } | null>(null);
   const [sent, setSent] = useState('');
   const [loading, setLoading] = useState(true);
+  const [reload, setReload] = useState(0);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -80,7 +84,7 @@ export function LensPanel({ view }: { view: WorkUnitView }) {
       .catch((cause: unknown) => { if (!cancelled) setError(cause instanceof Error ? cause.message : String(cause)); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [api, workUnitId, fingerprint, range?.from, range?.to]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [api, workUnitId, fingerprint, range?.from, range?.to, reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let cancelled = false;
@@ -129,10 +133,21 @@ export function LensPanel({ view }: { view: WorkUnitView }) {
   const send = async (items: Draft[]) => {
     setError('');
     try {
-      const result = await api.comment(workUnitId, { items: items.map(({ path, line, excerpt, text }) => ({ path, ...(line ? { line } : {}), ...(excerpt ? { excerpt } : {}), text })) });
+      const result = await api.comment(workUnitId, { items: items.map(({ path, line, excerpt, text, rule }) => ({ path, ...(line ? { line } : {}), ...(excerpt ? { excerpt } : {}), text, ...(rule ? { rule } : {}) })) });
       const name = agentNames.get(result.threadId)?.name;
       setSent(`${plural(items.length, 'comment')} ${result.delivered === 'queued' ? 'queued for' : 'sent to'} ${name ? `agent ${shortAgent(name)}` : 'the agent'}. Its reply and fixes will appear here as it works.`);
       setDrafts((current) => current.filter((draft) => !items.includes(draft)));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
+  const accept = async (path: string, flag: LensFlag) => {
+    setError('');
+    try {
+      await api.acceptFlag(workUnitId, { path, flagCode: flag.code });
+      setSent(`Learned: “${flag.title}” is fine in ${path}. It will not be flagged there again, for any agent.`);
+      setReload((value) => value + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -172,6 +187,7 @@ export function LensPanel({ view }: { view: WorkUnitView }) {
 
   return <div className="lens-shell" ref={root} onKeyDown={onKeyDown}>
     <Verdict lens={lens} flaggedCount={flagged.length} canAsk={flagged.length > 0 && lens.agents.length > 0} onAsk={askAboutFlags} />
+    {!range && <ProofPanel view={view} />}
     {checkpoints.length > 0 && <Replay
       checkpoints={checkpoints}
       baseLabel={timeline?.base.label ?? 'Base'}
@@ -204,6 +220,7 @@ export function LensPanel({ view }: { view: WorkUnitView }) {
                 onCompose={setComposer}
                 onDraft={addDraft}
                 onDiscard={(key) => setDrafts((current) => current.filter((draft) => draft.key !== key))}
+                onAccept={(path, flag) => void accept(path, flag)}
               />
             ))}
         </section>
@@ -306,6 +323,8 @@ interface ComposeProps {
   onCompose: (target: { hunkId: string; index: number } | null) => void;
   onDraft: (draft: Omit<Draft, 'key'>) => void;
   onDiscard: (key: string) => void;
+  /** Accept a flag in a file: the person judged it fine, so it becomes a learned suppression. */
+  onAccept: (path: string, flag: LensFlag) => void;
 }
 
 function FileBlock({ file, defaultOpen, ...compose }: { file: LensFile; defaultOpen: boolean } & ComposeProps) {
@@ -324,16 +343,17 @@ function FileBlock({ file, defaultOpen, ...compose }: { file: LensFile; defaultO
       <span className="stat"><ins>+{file.added}</ins> <del>−{file.removed}</del></span>
     </button>
     {open && <div className="lens-file-body">
-      {file.flags.map((item) => <FlagCallout key={item.code} flag={item} />)}
+      {file.flags.map((item) => <FlagCallout key={item.code} flag={item} onAccept={() => compose.onAccept(file.path, item)} />)}
       {file.hunks.map((hunk) => <HunkView key={hunk.id} file={file} hunk={hunk} {...compose} />)}
     </div>}
   </article>;
 }
 
-function FlagCallout({ flag }: { flag: LensFlag }) {
+function FlagCallout({ flag, onAccept }: { flag: LensFlag; onAccept?: () => void }) {
   return <div className={`flag-callout sev-${flag.severity}`} role="note">
     <strong>{flag.title}</strong>
     <span>{flag.detail}</span>
+    {onAccept && flag.code !== 'policy' && <button className="accept-flag" onClick={onAccept}>Fine here — don’t flag this in this file again</button>}
   </div>;
 }
 
@@ -362,7 +382,8 @@ function ProvenanceChip({ hunk }: { hunk: LensHunk }) {
   </div>;
 }
 
-function HunkView({ file, hunk, composer, drafts, onCompose, onDraft, onDiscard }: { file: LensFile; hunk: LensHunk } & ComposeProps) {
+function HunkView({ file, hunk, composer, drafts, onCompose, onDraft, onDiscard, onAccept }: { file: LensFile; hunk: LensHunk } & ComposeProps) {
+  const [rule, setRule] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [text, setText] = useState('');
   const flaggedLines = useMemo(() => {
@@ -377,7 +398,7 @@ function HunkView({ file, hunk, composer, drafts, onCompose, onDraft, onDiscard 
       <code className="hunk-range">{hunk.header.match(/^@@[^@]*@@/)?.[0] ?? hunk.header}</code>
       <ProvenanceChip hunk={hunk} />
     </div>
-    {hunk.flags.map((item) => <FlagCallout key={item.code} flag={item} />)}
+    {hunk.flags.map((item) => <FlagCallout key={item.code} flag={item} onAccept={() => onAccept(file.path, item)} />)}
     <table className="hunk-lines">
       <tbody>
         {shown.map((line, index) => {
@@ -396,10 +417,10 @@ function HunkView({ file, hunk, composer, drafts, onCompose, onDraft, onDiscard 
             </tr>,
             ...lineDrafts.map((draft) => <tr key={draft.key} className="draft-row"><td colSpan={4}><div className="draft"><span>{draft.text}</span><button onClick={() => onDiscard(draft.key)} aria-label="Remove comment">×</button></div></td></tr>),
             composing && <tr key={`c${index}`} className="composer-row"><td colSpan={4}>
-              <form className="line-composer" onSubmit={(event) => { event.preventDefault(); if (text.trim()) onDraft({ path: file.path, ...(number ? { line: number } : {}), excerpt: line.text, text: text.trim() }); }}>
+              <form className="line-composer" onSubmit={(event) => { event.preventDefault(); if (text.trim()) onDraft({ path: file.path, ...(number ? { line: number } : {}), excerpt: line.text, text: text.trim(), ...(rule ? { rule: true } : {}) }); setRule(false); }}>
                 <label className="visually-hidden" htmlFor={`compose-${hunk.id}-${index}`}>Comment for the agent</label>
                 <textarea id={`compose-${hunk.id}-${index}`} autoFocus rows={2} value={text} onChange={(event) => setText(event.target.value)} placeholder="Tell the agent what to change here…" />
-                <div><Button variant="secondary" size="small" onClick={() => onCompose(null)}>Cancel</Button><Button variant="primary" size="small" type="submit" disabled={!text.trim()}>Add comment</Button></div>
+                <div><label className="rule-toggle"><input type="checkbox" checked={rule} onChange={(event) => setRule(event.target.checked)} />Make this a house rule for every agent</label><Button variant="secondary" size="small" onClick={() => onCompose(null)}>Cancel</Button><Button variant="primary" size="small" type="submit" disabled={!text.trim()}>Add comment</Button></div>
               </form>
             </td></tr>,
           ];

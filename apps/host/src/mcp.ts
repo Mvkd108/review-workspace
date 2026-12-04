@@ -120,6 +120,7 @@ export const TOOLS: readonly ToolDefinition[] = [
       detail: { type: 'string' },
       reproduction: { type: 'string', description: 'The failing test, command, or input.' },
       broke: { type: 'boolean' },
+      invariant: { type: 'string', description: 'The contract invariant this breaks, quoted, if any.' },
     }, ['title', 'detail', 'broke']),
     adversaryOnly: true,
   },
@@ -357,6 +358,7 @@ export class McpServer {
           detail: str(args, 'detail') ?? '',
           ...(str(args, 'reproduction') ? { reproduction: str(args, 'reproduction')! } : {}),
           broke: args.broke === true,
+          ...(str(args, 'invariant') ? { invariant: str(args, 'invariant')! } : {}),
         });
         return text({ recorded: finding.id });
       }

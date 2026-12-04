@@ -1,4 +1,4 @@
-import type { Lens, LensFile, LensFlag, LensHunk, LensLine, MapEntry, MapTree, ProjectMap, Provenance, Timeline } from '@review-workspace/schema';
+import type { AttentionQueue, Brief, Policy, Proof, TrackRecord, Lens, LensFile, LensFlag, LensHunk, LensLine, MapEntry, MapTree, ProjectMap, Provenance, Timeline } from '@review-workspace/schema';
 
 /**
  * A realistic demo of the Lens, Replay, and the living map, used by the
@@ -212,5 +212,85 @@ export function demoMap(projectId: string): ProjectMap {
       },
     ],
     generatedAt: new Date().toISOString(),
+  };
+}
+
+// --- governing intent demo ----------------------------------------------------
+
+export function demoProof(workUnitId: string): Proof {
+  return {
+    workUnitId,
+    taskId: 'task-csv',
+    terms: { intent: 'Invoices export as CSV, streamed so memory stays flat for a million rows.', invariants: ['Fields containing commas are quoted', 'Peak memory stays under 50 MB for 1M rows'], checks: [{ name: 'Export tests', program: 'pnpm', args: ['vitest', 'run', 'src/export'] }], blastRadius: ['src/export/**', 'src/api/routes.ts'], probe: { program: 'node', args: ['scripts/replay-exports.mjs'] }, status: 'approved', hash: 'demo', proposedBy: { kind: 'agent', threadId: 'thread-orch', provider: 'claude-code', role: 'orchestrator', name: 'Orchestrator 0a1b2c (claude-code)' }, approvedBy: 'You', approvedAt: at(30) },
+    contract: {
+      status: 'violated',
+      fingerprint: 'demo',
+      evaluatedAt: at(1),
+      clauses: [
+        { kind: 'blast-radius', label: 'Touches only src/export/**, src/api/routes.ts', status: 'violated', detail: 'Also changes .github/workflows/ci.yml, scripts/seed.sh.' },
+        { kind: 'check', label: 'Export tests: pnpm vitest run src/export', status: 'satisfied', detail: 'Passed in 4.2s on this diff.' },
+        { kind: 'invariant', label: 'Fields containing commas are quoted', status: 'violated', detail: 'An adversary broke the change: toCsv emits an unquoted comma' },
+        { kind: 'mutation', label: 'Tests catch deliberate bugs', status: 'unproven', detail: '1 of 3 deliberate bugs went unnoticed, e.g. src/export/csv.ts:9 boundary moved.' },
+        { kind: 'behaviour', label: 'Behaviour change is intended', status: 'unproven', detail: '2 of 40 recorded outputs changed. Confirm they should.' },
+      ],
+    },
+    rounds: [{ id: 'round-1', workUnitId, threadId: 'thread-adv-1', provider: 'codex', builtBy: 'claude-code', fingerprint: 'demo', outcome: 'broken', findings: 2, startedAt: at(6), finishedAt: at(4) }],
+    findings: [
+      { id: 'finding-1', roundId: 'round-1', workUnitId, severity: 'high', title: 'toCsv emits an unquoted comma', detail: 'A name containing a comma splits into two columns, so the importer misreads every following field.', reproduction: 'node -e "console.log(require(\'./dist/csv\').toCsv([{ name: \'Acme, Inc\' }]))"  # prints: name\\nAcme, Inc', broke: true, status: 'open', at: at(5) },
+      { id: 'finding-2', roundId: 'round-1', workUnitId, severity: 'medium', title: 'No backpressure on slow clients', detail: 'pipe() into a stalled response buffers the whole export in memory.', broke: false, status: 'open', at: at(4) },
+    ],
+    mutation: {
+      workUnitId, fingerprint: 'demo', command: 'pnpm vitest run src/export', total: 3, killed: 2, durationMs: 41_000, at: at(3),
+      mutants: [
+        { id: 'm1', path: 'src/export/csv.ts', line: 5, original: '  return Readable.from(serialise(rows), { highWaterMark: 64 * 1024 });', mutated: '  return Readable.from(serialise(rows), { highWaterMark: 64 / 1024 });', operator: 'arithmetic flipped', status: 'killed' },
+        { id: 'm2', path: 'src/export/csv.ts', line: 9, original: '  const header = Object.keys(rows[0] ?? {}).join(",");', mutated: '  const header = Object.keys(rows[1] ?? {}).join(",");', operator: 'constant changed', status: 'survived' },
+        { id: 'm3', path: 'src/api/routes.ts', line: 43, original: '  response.type("text/csv");', mutated: '  response.type("text/csv");', operator: 'boolean flipped', status: 'killed' },
+      ],
+    },
+    behaviour: {
+      workUnitId, fingerprint: 'demo', command: 'node scripts/replay-exports.mjs', total: 40, changed: 2, at: at(2),
+      samples: [
+        { index: 7, before: '{"invoice":"INV-0108","csv":"name\\n\\"Acme, Inc\\""}', after: '{"invoice":"INV-0108","csv":"name\\nAcme, Inc"}' },
+        { index: 23, before: '{"invoice":"INV-0231","csv":"name\\n\\"Bolt, Ltd\\""}', after: '{"invoice":"INV-0231","csv":"name\\nBolt, Ltd"}' },
+      ],
+    },
+    reversibility: { level: 'irreversible', reasons: ['Infrastructure or deployment change in .github/workflows/ci.yml'], undo: ['Revert the merge commit: git revert -m 1 <merge>'] },
+    policyHits: [{ policyId: 'rule-2', text: 'Never weaken CI: no continue-on-error', path: '.github/workflows/ci.yml', line: 10 }],
+  };
+}
+
+export const DEMO_POLICIES: Policy[] = [
+  { id: 'rule-1', kind: 'taste', text: 'No `as any` in billing', pattern: '\\bas any\\b', paths: ['src/billing/**'], source: 'comment', createdBy: 'You', createdAt: at(60 * 24 * 3), hits: 4 },
+  { id: 'rule-2', kind: 'decision', text: 'Never weaken CI: no continue-on-error', pattern: 'continue-on-error', paths: ['.github/**'], source: 'manual', createdBy: 'You', createdAt: at(60 * 24 * 9), hits: 2 },
+  { id: 'rule-3', kind: 'suppression', text: 'Seed scripts are written by hand', paths: ['scripts/seed.sh'], flagCode: 'unexplained', source: 'dismissal', createdBy: 'You', createdAt: at(60 * 5), hits: 0 },
+];
+
+export const DEMO_RECORDS: TrackRecord[] = [
+  { provider: 'claude-code', area: 'api', turns: 14, contractsSatisfied: 9, contractsViolated: 1, gamedChecks: 1, broken: 2, resisted: 7, mutationKillRate: 0.86 },
+  { provider: 'codex', area: 'api', turns: 9, contractsSatisfied: 6, contractsViolated: 0, gamedChecks: 0, broken: 1, resisted: 5, mutationKillRate: 0.92 },
+  { provider: 'claude-code', area: 'tests', turns: 6, contractsSatisfied: 2, contractsViolated: 2, gamedChecks: 3, broken: 0, resisted: 1 },
+  { provider: 'codex', area: 'ui', turns: 11, contractsSatisfied: 8, contractsViolated: 1, gamedChecks: 0, broken: 1, resisted: 4, mutationKillRate: 0.75 },
+];
+
+export function demoQueue(): AttentionQueue {
+  return {
+    generatedAt: at(0),
+    audit: { sampled: 30, clean: 30, defects: 0, rate: 0.2, statement: '30 audits, 0 defects: with 95% confidence, at most 10% of cleared changes are defective.' },
+    entries: [
+      { workUnitId: 'unit-csv', projectId: 'project-shop', projectName: 'Shop', title: 'CSV export for invoices', branch: 'rw/csv-export-1a2b3c', disposition: 'needs-you', reversibility: 'irreversible', reasons: ['Contract violated: Touches only src/export/**, src/api/routes.ts', 'An adversary broke it: toCsv emits an unquoted comma', 'Possible gamed check: test expectation changed, tests skipped', 'Hard to take back once merged'] },
+      { workUnitId: 'unit-rate', projectId: 'project-shop', projectName: 'Shop', title: 'Rate limiting middleware', branch: 'rw/rate-limiting-4d5e6f', disposition: 'needs-you', reversibility: 'reversible', reasons: ['Conflicts with the base branch', '1 deliberate bug went unnoticed by the tests'] },
+      { workUnitId: 'unit-tax', projectId: 'project-shop', projectName: 'Shop', title: 'EU VAT rules', branch: 'rw/eu-vat-7a8b9c', disposition: 'audit', reversibility: 'guarded', reasons: ['Randomly sampled for audit: the evidence is clean, and checking a sample is how cleared work earns trust'] },
+      { workUnitId: 'unit-copy', projectId: 'project-docs', projectName: 'Docs site', title: 'Fix broken links in guides', branch: 'rw/fix-links-11aa22', disposition: 'cleared', reversibility: 'reversible', reasons: ['Contract satisfied on this exact diff', 'A revert undoes it'] },
+      { workUnitId: 'unit-i18n', projectId: 'project-portal', projectName: 'Portal', title: 'German translations', branch: 'rw/de-strings-33bb44', disposition: 'cleared', reversibility: 'guarded', reasons: ['No integrity flags, every changed line traced', 'Behind a feature flag'] },
+    ],
+  };
+}
+
+export function demoBrief(): Brief {
+  const queue = demoQueue();
+  return {
+    since: at(60 * 9), generatedAt: at(0), turns: 63, tasksReady: 5, contractsAwaitingApproval: 2, contractsViolated: 1, adversaryBreaks: 2, rulesLearned: 1,
+    needsYou: queue.entries.filter((entry) => entry.disposition === 'needs-you'),
+    headline: 'While you were away: 63 agent turns, 2 changes cleared, 2 need you, 2 contracts to approve.',
   };
 }

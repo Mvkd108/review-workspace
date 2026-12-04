@@ -150,3 +150,8 @@
 
 .lens-tray { position: sticky; bottom: 14px; justify-self: end; display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; background: var(--ink); color: #fff; border-radius: 12px; box-shadow: var(--shadow); font-size: 12px; animation: lens-in .25s ease both; z-index: 2; }
 .lens-tray .button.secondary { background: transparent; color: #fff; border-color: rgba(255,255,255,.3); }
+.accept-flag { justify-self: start; margin-top: 4px; border: 0; background: none; padding: 0; font-size: 11px; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.accept-flag:hover { color: var(--ink); }
+.rule-toggle { display: inline-flex !important; align-items: center; gap: 6px; margin-right: auto; font-size: 11px; color: var(--muted); }
+.rule-toggle input { width: 14px; height: 14px; accent-color: var(--accent); }
+.lens-shell > .proof { margin-top: -4px; }

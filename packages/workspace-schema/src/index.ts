@@ -831,6 +831,8 @@ export interface AdversaryFinding {
   reproduction?: string;
   /** True when the adversary demonstrated a real failure, not just a concern. */
   broke: boolean;
+  /** The contract invariant this breaks, in the adversary's words, if any. */
+  invariant?: string;
   status: 'open' | 'fixed' | 'dismissed';
   at: string;
 }
@@ -909,6 +911,8 @@ export interface PolicyHit {
 export interface Proof {
   workUnitId: string;
   taskId?: string;
+  /** The contract's terms, as proposed or approved. */
+  terms?: TaskContract;
   contract: ContractVerdict;
   rounds: AdversaryRound[];
   findings: AdversaryFinding[];

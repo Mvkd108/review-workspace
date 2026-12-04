@@ -80,7 +80,8 @@ export interface VerdictEvidence {
   claims: string[];
   checks?: { fingerprint: string; contractHash: string; results: CheckResult[] };
   /** Latest adversary state on this exact diff. */
-  adversary: { resisted: boolean; openBreaks: string[]; roundsOnThisDiff: number; crossProvider: boolean };
+  /** Open demonstrated breaks, each optionally naming the invariant it breaks. */
+  adversary: { resisted: boolean; openBreaks: { title: string; invariant?: string }[]; roundsOnThisDiff: number; crossProvider: boolean };
   mutation?: { fingerprint: string; total: number; killed: number; skipped?: string; survivors: string[] };
   behaviour?: { fingerprint: string; total: number; changed: number; error?: string };
 }
@@ -120,20 +121,26 @@ export function judgeContract(contract: TaskContract | undefined, evidence: Verd
   }
 
   const adversary = evidence.adversary;
+  const names = (invariant: string, claim?: string) => {
+    if (!claim) return false;
+    const a = invariant.toLowerCase().trim();
+    const b = claim.toLowerCase().trim();
+    return a === b || a.includes(b) || b.includes(a);
+  };
+  // An invariant is violated only by a break that names it; an unattributed break fails the adversary clause.
   for (const invariant of contract.invariants) {
+    const breaking = adversary.openBreaks.find((item) => names(invariant, item.invariant));
     clauses.push({
       kind: 'invariant', label: invariant,
-      status: adversary.openBreaks.length ? 'violated' : adversary.resisted ? 'satisfied' : 'unproven',
-      detail: adversary.openBreaks.length ? `An adversary broke the change: ${adversary.openBreaks[0]}` : adversary.resisted ? `An adversary${adversary.crossProvider ? ' from another provider' : ''} tried to break this diff and failed.` : 'No adversary has tried to break this diff yet.',
+      status: breaking ? 'violated' : adversary.resisted ? 'satisfied' : 'unproven',
+      detail: breaking ? `An adversary broke it: ${breaking.title}` : adversary.resisted ? `An adversary${adversary.crossProvider ? ' from another provider' : ''} tried to break this diff and failed.` : adversary.openBreaks.length ? 'Not broken by the adversary’s findings, but the change did not survive the attack.' : 'No adversary has tried to break this diff yet.',
     });
   }
-  if (contract.invariants.length === 0) {
-    clauses.push({
-      kind: 'adversary', label: 'Survives an adversary',
-      status: adversary.openBreaks.length ? 'violated' : adversary.resisted ? 'satisfied' : 'unproven',
-      detail: adversary.openBreaks.length ? `Broken: ${adversary.openBreaks[0]}` : adversary.resisted ? 'An adversary tried and failed on this diff.' : 'No adversary has attacked this diff yet.',
-    });
-  }
+  clauses.push({
+    kind: 'adversary', label: `Survives an adversary${adversary.crossProvider ? ' from another provider' : ''}`,
+    status: adversary.openBreaks.length ? 'violated' : adversary.resisted ? 'satisfied' : 'unproven',
+    detail: adversary.openBreaks.length ? `Broken: ${adversary.openBreaks.map((item) => item.title).join('; ')}` : adversary.resisted ? 'An adversary tried and failed on this diff.' : 'No adversary has attacked this diff yet.',
+  });
 
   const mutation = evidence.mutation?.fingerprint === evidence.fingerprint ? evidence.mutation : undefined;
   clauses.push({

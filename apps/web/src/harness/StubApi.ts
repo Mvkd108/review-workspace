@@ -1,4 +1,4 @@
-import type { Lens, ReviewCommentInput, Actor, Approval, BoardEntry, BoardEvent, Project, ProjectOverview, Task, Thread, ThreadDetail, ThreadEvent, ThreadItem, ThreadStreamEvent, User, WorkUnitView, WorkspaceSnapshot } from '@review-workspace/schema';
+import type { AttentionQueue, Brief, Policy, Proof, Lens, ReviewCommentInput, Actor, Approval, BoardEntry, BoardEvent, Project, ProjectOverview, Task, Thread, ThreadDetail, ThreadEvent, ThreadItem, ThreadStreamEvent, User, WorkUnitView, WorkspaceSnapshot } from '@review-workspace/schema';
 import type { ApiLike } from '../api';
 import type { Fixture } from '../fixtures/workspaces';
 
@@ -108,7 +108,67 @@ export function stubApi(fixture: Fixture, options?: { failWorkspace?: boolean })
     agents: [],
   });
 
+  const policies: Policy[] = structuredClone(fixture.policies ?? []);
+  const audits: { workUnitId: string; result: 'clean' | 'defect' }[] = [];
+  const proofFor = (workUnitId: string): Proof => structuredClone(fixture.proofs?.[workUnitId] ?? {
+    workUnitId,
+    contract: { status: 'no-contract', clauses: [], fingerprint: 'fixture', evaluatedAt: now() },
+    rounds: [], findings: [],
+    reversibility: { level: 'reversible', reasons: ['Code-only change: a revert restores the previous behaviour'], undo: ['Revert the merge commit: git revert -m 1 <merge>'] },
+    policyHits: [],
+  });
+  const emptyQueue = (): AttentionQueue => ({ entries: [], audit: { sampled: 0, clean: 0, defects: 0, rate: 0.2, statement: 'No audits yet. Audit the sampled changes to learn how far cleared work can be trusted.' }, generatedAt: now() });
+  const queue = (): AttentionQueue => {
+    const base = structuredClone(fixture.queue ?? emptyQueue());
+    const defects = audits.filter((audit) => audit.result === 'defect').length;
+    const sampled = base.audit.sampled + audits.length;
+    return {
+      ...base,
+      entries: base.entries.map((entry) => (entry.disposition === 'audit' && audits.some((audit) => audit.workUnitId === entry.workUnitId) ? { ...entry, disposition: 'cleared' as const, reasons: ['Audited by you'] } : entry)),
+      audit: audits.length === 0 ? base.audit : { ...base.audit, sampled, clean: sampled - base.audit.defects - defects, defects: base.audit.defects + defects, statement: `${sampled} audits, ${base.audit.defects + defects} defects.` },
+    };
+  };
+  let seen = false;
+
   return {
+    proof: async (workUnitId) => proofFor(workUnitId),
+    runProof: async (workUnitId, action) => (action === 'attack' ? { threadId: 'thread-adversary' } : proofFor(workUnitId)),
+    setContract: async (taskId, input) => {
+      const index = tasks.findIndex((task) => task.id === taskId);
+      if (index < 0) throw new Error('Task not found.');
+      tasks[index] = { ...tasks[index]!, contract: { intent: input.intent, invariants: input.invariants ?? [], checks: (input.checks ?? []).map((check) => ({ name: check.name, program: check.command.split(' ')[0]!, args: check.command.split(' ').slice(1) })), blastRadius: input.blastRadius ?? [], status: 'draft', proposedBy: me }, updatedAt: now() };
+      changed(tasks[index]!.projectId);
+      return tasks[index]!;
+    },
+    approveContract: async (taskId) => {
+      const index = tasks.findIndex((task) => task.id === taskId);
+      const task = tasks[index];
+      if (!task?.contract) throw new Error('That task has no contract to approve.');
+      tasks[index] = { ...task, contract: { ...task.contract, status: 'approved', hash: 'stub', approvedBy: 'You', approvedAt: now() } };
+      changed(task.projectId);
+      return tasks[index]!;
+    },
+    dismissFinding: async () => ({}),
+    acceptFlag: async (_workUnitId, input) => {
+      const policy: Policy = { id: `rule-${policies.length + 1}`, kind: 'suppression', text: input.reason ?? `Accepted “${input.flagCode}” in ${input.path}`, paths: [input.path], flagCode: input.flagCode, source: 'dismissal', createdBy: 'You', createdAt: now(), hits: 0 };
+      policies.push(policy);
+      return policy;
+    },
+    audit: async (workUnitId, result) => { audits.push({ workUnitId, result }); return queue().audit; },
+    policies: async () => structuredClone(policies),
+    createPolicy: async (input) => {
+      const policy: Policy = { id: `rule-${policies.length + 1}`, kind: input.kind, text: input.text, paths: input.paths ?? [], source: input.source ?? 'manual', createdBy: 'You', createdAt: now(), hits: 0, ...(input.pattern ? { pattern: input.pattern } : {}) };
+      policies.push(policy);
+      return policy;
+    },
+    deletePolicy: async (id) => { policies.splice(policies.findIndex((policy) => policy.id === id), 1); },
+    trackRecords: async () => structuredClone(fixture.trackRecords ?? []),
+    attention: async () => queue(),
+    brief: async (): Promise<Brief> => {
+      const base = fixture.brief ?? { since: now(), generatedAt: now(), turns: 0, tasksReady: 0, contractsAwaitingApproval: 0, contractsViolated: 0, adversaryBreaks: 0, rulesLearned: 0, needsYou: [], headline: 'While you were away: nothing happened.' };
+      return structuredClone(seen ? { ...base, turns: 0, rulesLearned: 0, adversaryBreaks: 0, headline: 'Nothing new since you last looked.' } : base);
+    },
+    briefSeen: async () => { seen = true; },
     /** Comments sent through this stub, for tests. */
     sentComments: comments,
     lens: async (workUnitId, from, to) => {

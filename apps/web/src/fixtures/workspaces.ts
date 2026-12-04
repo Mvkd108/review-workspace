@@ -1,6 +1,6 @@
-import { WORKSPACE_SCHEMA_VERSION, type AgentActivity, type AgentLabel, type AttentionItem, type ChangeFile, type ChangeSummary, type GateDefinition, type GateProposal, type GateRun, type MergeReadiness, type RiskAssessment, type ThreadDetail, type Project, type Task, type BoardEntry, type Approval, type Lens, type Timeline, type ProjectMap, type MapTree, type WorkUnit, type WorkUnitLifecycle, type WorkUnitView, type WorkUnitVisibility, type WorkspaceSnapshot } from '@review-workspace/schema';
+import { WORKSPACE_SCHEMA_VERSION, type AgentActivity, type AgentLabel, type AttentionItem, type ChangeFile, type ChangeSummary, type GateDefinition, type GateProposal, type GateRun, type MergeReadiness, type RiskAssessment, type ThreadDetail, type Project, type Task, type BoardEntry, type Approval, type Lens, type Timeline, type ProjectMap, type MapTree, type Proof, type Policy, type TrackRecord, type AttentionQueue, type Brief, type WorkUnit, type WorkUnitLifecycle, type WorkUnitView, type WorkUnitVisibility, type WorkspaceSnapshot } from '@review-workspace/schema';
 
-import { DEMO_REPO, demoLens, demoMap, demoTimeline, demoTrees } from './insight';
+import { DEMO_POLICIES, DEMO_RECORDS, DEMO_REPO, demoBrief, demoLens, demoMap, demoProof, demoQueue, demoTimeline, demoTrees } from './insight';
 
 let serial = 0;
 const nextId = (): string => `unit-${++serial}`;
@@ -132,6 +132,12 @@ export interface Fixture {
   timelines?: Record<string, Timeline>;
   maps?: Record<string, ProjectMap>;
   trees?: Record<string, MapTree>;
+  /** Optional proof, memory, and attention data served by the harness. */
+  proofs?: Record<string, Proof>;
+  policies?: Policy[];
+  trackRecords?: TrackRecord[];
+  queue?: AttentionQueue;
+  brief?: Brief;
 }
 
 export const fixtures: Fixture[] = [
@@ -420,6 +426,13 @@ export const fixtures: Fixture[] = [
     timelines: { 'unit-csv': demoTimeline('unit-csv') },
     maps: { 'project-shop': demoMap('project-shop') },
     trees: demoTrees(),
+    proofs: { 'unit-csv': demoProof('unit-csv') },
+    tasks: [{ id: 'task-csv', projectId: 'project-shop', title: 'CSV export for invoices', description: 'Stream GET /invoices.csv.', status: 'review', claims: ['src/export/**', 'src/api/routes.ts'], workUnitId: 'unit-csv', assigneeThreadId: 'thread-7c1e2a', createdBy: { kind: 'human', userId: 'local', name: 'You' }, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+      contract: { intent: 'Invoices export as CSV, streamed so memory stays flat for a million rows.', invariants: ['Fields containing commas are quoted', 'Peak memory stays under 50 MB for 1M rows'], checks: [{ name: 'Export tests', program: 'pnpm', args: ['vitest', 'run', 'src/export'] }], blastRadius: ['src/export/**', 'src/api/routes.ts'], probe: { program: 'node', args: ['scripts/replay-exports.mjs'] }, status: 'approved', hash: 'demo', proposedBy: { kind: 'agent', threadId: 'thread-orch', provider: 'claude-code', role: 'orchestrator', name: 'Orchestrator 0a1b2c (claude-code)' }, approvedBy: 'You', approvedAt: new Date().toISOString() } }],
+    policies: DEMO_POLICIES,
+    trackRecords: DEMO_RECORDS,
+    queue: demoQueue(),
+    brief: demoBrief(),
   },
 ];
 

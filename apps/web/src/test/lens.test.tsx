@@ -101,6 +101,7 @@ describe('The living map', () => {
     const user = userEvent.setup();
     window.localStorage.setItem('review-workspace.mode', 'mission');
     render(<App api={swarm()} />);
+    await user.click(await within(await screen.findByRole('complementary', { name: 'Projects' })).findByRole('button', { name: /^Shop/ }));
     await user.click(await screen.findByRole('button', { name: 'Map' }));
     const radar = await screen.findByRole('region', { name: 'Collision radar' });
     expect(within(radar).getByText('Will conflict when merged')).toBeInTheDocument();
@@ -120,6 +121,7 @@ describe('The living map', () => {
     const user = userEvent.setup();
     window.localStorage.setItem('review-workspace.mode', 'mission');
     render(<App api={swarm()} />);
+    await user.click(await within(await screen.findByRole('complementary', { name: 'Projects' })).findByRole('button', { name: /^Shop/ }));
     await user.click(await screen.findByRole('button', { name: 'Map' }));
     const radar = await screen.findByRole('region', { name: 'Collision radar' });
     await user.click(within(radar).getByRole('button', { name: /CSV export for invoices/ }));
@@ -131,6 +133,7 @@ describe('The living map', () => {
     document.title = 'Review Workspace';
     window.localStorage.setItem('review-workspace.mode', 'mission');
     render(<App api={swarm()} />);
+    await user.click(await within(await screen.findByRole('complementary', { name: 'Projects' })).findByRole('button', { name: /^Shop/ }));
     await user.click(await screen.findByRole('button', { name: 'Map' }));
     await screen.findByRole('region', { name: 'Collision radar' });
     await screen.findByRole('button', { name: /^Folder src/ });

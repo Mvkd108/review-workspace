@@ -1,0 +1,65 @@
+/* Proof: contract verdict and the evidence behind it. */
+.proof { border: 1px solid var(--line); border-radius: 14px; background: #fff; padding: 16px 20px 18px; display: grid; gap: 12px; position: relative; overflow: hidden; }
+.proof::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--line-strong); }
+.proof-satisfied::before { background: var(--accent); }
+.proof-violated::before { background: var(--red); }
+.proof-unproven::before, .proof-draft::before { background: var(--amber); }
+.proof-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.proof-status { margin: 0; font-family: Newsreader, Georgia, serif; font-weight: 500; font-size: 22px; }
+.proof-satisfied .proof-status { color: var(--accent); }
+.proof-violated .proof-status { color: var(--red); }
+.proof-unproven .proof-status, .proof-draft .proof-status { color: var(--amber); }
+.reversibility { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; padding: 5px 9px; border-radius: 999px; white-space: nowrap; }
+.rev-reversible { color: var(--accent); background: var(--accent-soft); }
+.rev-guarded { color: var(--blue); background: var(--blue-soft); }
+.rev-irreversible { color: var(--red); background: var(--red-soft); }
+.proof-note { margin: 0; font-size: 12px; color: var(--blue); background: var(--blue-soft); padding: 8px 11px; border-radius: 8px; }
+.proof-muted { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.contract-terms blockquote { margin: 0; font-family: Newsreader, Georgia, serif; font-size: 17px; line-height: 1.4; }
+.contract-meta { margin: 4px 0 0; font-size: 11px; color: var(--muted); }
+.contract-meta code { font-family: 'DM Mono', monospace; font-size: 10px; }
+.clauses { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.clause { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; padding: 7px 8px; border-radius: 8px; }
+.clause div { display: grid; gap: 1px; }
+.clause strong { font-size: 12px; overflow-wrap: anywhere; }
+.clause span:not(.clause-mark) { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.clause-mark { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; }
+.clause-satisfied .clause-mark { color: #fff; background: var(--accent); }
+.clause-violated { background: var(--red-soft); }
+.clause-violated .clause-mark { color: #fff; background: var(--red); }
+.clause-unproven .clause-mark { color: var(--amber); box-shadow: inset 0 0 0 1.5px var(--amber); }
+.proof-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.evidence { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.evidence > section { border-top: 1px solid #efebe3; padding-top: 10px; display: grid; gap: 8px; align-content: start; }
+.evidence h3 { margin: 0; font-size: 10px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+.rounds { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 12px; }
+.round-outcome { color: var(--muted); }
+.round-broken .round-outcome { color: var(--red); font-weight: 600; }
+.round-resisted .round-outcome { color: var(--accent); font-weight: 600; }
+.cross { margin-left: 6px; font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: var(--blue); background: var(--blue-soft); border-radius: 4px; padding: 1px 5px; }
+.finding { border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; display: grid; gap: 5px; font-size: 12px; }
+.finding.broke { border-color: var(--red); background: #fff8f6; }
+.finding header { display: flex; justify-content: space-between; gap: 10px; }
+.finding header span { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+.finding.broke header span { color: var(--red); font-weight: 700; }
+.finding p { margin: 0; color: var(--ink); line-height: 1.45; }
+.finding pre { margin: 0; font-family: 'DM Mono', monospace; font-size: 10px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--canvas); padding: 6px 8px; border-radius: 6px; }
+.finding .link-like { justify-self: start; font-size: 11px; }
+.strength { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--ink); }
+.strength-bar { width: 90px; height: 8px; border-radius: 999px; background: var(--red-soft); overflow: hidden; flex: none; }
+.strength-bar span { display: block; height: 100%; background: var(--accent); }
+.survivors, .behaviour, .undo { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 11px; }
+.survivors li { display: grid; gap: 2px; }
+.survivor-where { color: var(--red); font-weight: 600; }
+.survivors code, .behaviour code, .undo code { font-family: 'DM Mono', monospace; font-size: 10px; overflow-wrap: anywhere; }
+code.before { color: var(--red); }
+code.after { color: var(--accent); }
+.behaviour li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 2px 6px; }
+.behaviour li span { grid-row: span 2; color: var(--faint); }
+.undo .why { color: var(--ink); }
+.contract-editor { display: grid; gap: 10px; }
+.contract-editor label { display: grid; gap: 4px; font-size: 11px; font-weight: 600; color: #545047; }
+.contract-editor textarea { font-family: Inter, system-ui, sans-serif; font-size: 12px; min-height: 0; }
+.contract-editor input { height: 34px; font-size: 12px; }
+.editor-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.editor-actions { display: flex; justify-content: flex-end; gap: 8px; }

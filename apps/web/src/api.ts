@@ -1,4 +1,12 @@
 import type {
+  AttentionQueue,
+  Brief,
+  ContractInput,
+  LensFlagCode,
+  Policy,
+  PolicyInput,
+  Proof,
+  TrackRecord,
   Lens,
   MapTree,
   ProjectMap,
@@ -88,6 +96,20 @@ export interface ApiLike {
   comment(workUnitId: string, input: ReviewCommentInput): Promise<ReviewCommentResult>;
   projectMap(projectId: string): Promise<ProjectMap>;
   mapTree(projectId: string, repositoryRoot: string, dir: string): Promise<MapTree>;
+  proof(workUnitId: string): Promise<Proof>;
+  runProof(workUnitId: string, action: 'checks' | 'mutation' | 'behaviour' | 'attack'): Promise<Proof | { threadId: string }>;
+  setContract(taskId: string, input: ContractInput): Promise<Task>;
+  approveContract(taskId: string): Promise<Task>;
+  dismissFinding(workUnitId: string, findingId: string): Promise<unknown>;
+  acceptFlag(workUnitId: string, input: { path: string; flagCode: LensFlagCode; reason?: string }): Promise<Policy>;
+  audit(workUnitId: string, result: 'clean' | 'defect'): Promise<AttentionQueue['audit']>;
+  policies(): Promise<Policy[]>;
+  createPolicy(input: PolicyInput): Promise<Policy>;
+  deletePolicy(id: string): Promise<void>;
+  trackRecords(): Promise<TrackRecord[]>;
+  attention(): Promise<AttentionQueue>;
+  brief(): Promise<Brief>;
+  briefSeen(): Promise<void>;
   threads(workUnitId: string): Promise<Thread[]>;
   thread(threadId: string): Promise<ThreadDetail>;
   createThread(workUnitId: string, input: ThreadCreateInput): Promise<ThreadDetail>;
@@ -162,6 +184,20 @@ export const api: ApiLike = {
   comment: (workUnitId, input) => request<ReviewCommentResult>(`/work-units/${encodeURIComponent(workUnitId)}/comments`, { method: 'POST', body: JSON.stringify(input) }),
   projectMap: (projectId) => request<ProjectMap>(`/projects/${encodeURIComponent(projectId)}/map`),
   mapTree: (projectId, repositoryRoot, dir) => request<MapTree>(`/projects/${encodeURIComponent(projectId)}/map/tree?repo=${encodeURIComponent(repositoryRoot)}&dir=${encodeURIComponent(dir)}`),
+  proof: (workUnitId) => request<Proof>(`/work-units/${encodeURIComponent(workUnitId)}/proof`),
+  runProof: (workUnitId, action) => request<Proof | { threadId: string }>(`/work-units/${encodeURIComponent(workUnitId)}/proof/${action}`, { method: 'POST', body: '{}' }),
+  setContract: (taskId, input) => request<Task>(`/tasks/${encodeURIComponent(taskId)}/contract`, { method: 'PUT', body: JSON.stringify(input) }),
+  approveContract: (taskId) => request<Task>(`/tasks/${encodeURIComponent(taskId)}/contract/approve`, { method: 'POST' }),
+  dismissFinding: (workUnitId, findingId) => request(`/work-units/${encodeURIComponent(workUnitId)}/findings/${encodeURIComponent(findingId)}/dismiss`, { method: 'POST' }),
+  acceptFlag: (workUnitId, input) => request<Policy>(`/work-units/${encodeURIComponent(workUnitId)}/dismiss`, { method: 'POST', body: JSON.stringify(input) }),
+  audit: (workUnitId, result) => request<AttentionQueue['audit']>(`/work-units/${encodeURIComponent(workUnitId)}/audit`, { method: 'POST', body: JSON.stringify({ result }) }),
+  policies: () => request<Policy[]>('/policies'),
+  createPolicy: (input) => request<Policy>('/policies', { method: 'POST', body: JSON.stringify(input) }),
+  deletePolicy: (id) => request<void>(`/policies/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  trackRecords: () => request<TrackRecord[]>('/track-records'),
+  attention: () => request<AttentionQueue>('/attention'),
+  brief: () => request<Brief>('/brief'),
+  briefSeen: () => request<void>('/brief/seen', { method: 'POST' }),
   threads: (workUnitId) => request<Thread[]>(`/work-units/${encodeURIComponent(workUnitId)}/threads`),
   thread: (threadId) => request<ThreadDetail>(`/threads/${encodeURIComponent(threadId)}`),
   createThread: (workUnitId, input) => request<ThreadDetail>(`/work-units/${encodeURIComponent(workUnitId)}/threads`, { method: 'POST', body: JSON.stringify(input) }),

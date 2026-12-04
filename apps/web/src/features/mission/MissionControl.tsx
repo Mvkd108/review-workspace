@@ -21,6 +21,7 @@ import { FieldError } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { relativeTime } from '../../components/RelativeTime';
 import { PROVIDERS, RUNTIME_MODES, TranscriptRow, modeLabel, providerLabel, toRows } from '../threads/ThreadPanel';
+import { BriefView } from './BriefView';
 import { CodeMap } from './CodeMap';
 import '../threads/threads.css';
 import '../registration/registration.css';
@@ -37,6 +38,9 @@ const COLUMNS: readonly { status: TaskStatus; label: string }[] = [
 const ENTRY_LABEL: Record<BoardEntry['kind'], string> = {
   created: 'created', status: 'status', note: 'note', decision: 'decision', blocker: 'blocker', handoff: 'handoff', claim: 'claim', agent: 'agent',
 };
+
+/** The rail entry for the cross-product brief. */
+const BRIEF = 'brief';
 
 /** Orchestrator transcripts can run long; keep the DOM bounded like the Thread tab. */
 const VISIBLE_ORCHESTRATOR_ROWS = 200;
@@ -69,6 +73,7 @@ export function MissionControl({ subscribe, onOpenWorkUnit }: MissionControlProp
   const [overview, setOverview] = useState<ProjectOverview | null>(null);
   const [showNewProject, setShowNewProject] = useState(false);
   const [error, setError] = useState('');
+  const [tick, setTick] = useState(0);
   const selectedRef = useRef(selectedId);
   selectedRef.current = selectedId;
 
@@ -76,14 +81,15 @@ export function MissionControl({ subscribe, onOpenWorkUnit }: MissionControlProp
     try {
       const next = await api.projects();
       setSummaries(next);
-      setSelectedId((current) => current || next[0]?.project.id || '');
+      // Anyone with projects starts on the brief: what happened, and what needs them.
+      setSelectedId((current) => current || (next.length ? BRIEF : ''));
     } catch (cause) {
       setError(message(cause));
     }
   }, [api]);
 
   const loadOverview = useCallback(async (projectId: string) => {
-    if (!projectId) return setOverview(null);
+    if (!projectId || projectId === BRIEF) return setOverview(null);
     try {
       setOverview(await api.project(projectId));
     } catch (cause) {
@@ -95,6 +101,7 @@ export function MissionControl({ subscribe, onOpenWorkUnit }: MissionControlProp
   useEffect(() => { void loadOverview(selectedId); }, [selectedId, loadOverview]);
   useEffect(() => subscribe((event) => {
     void loadSummaries();
+    if (selectedRef.current === BRIEF) setTick((value) => value + 1);
     if (event.projectId === selectedRef.current) void loadOverview(event.projectId);
   }), [subscribe, loadSummaries, loadOverview]);
 
@@ -108,6 +115,10 @@ export function MissionControl({ subscribe, onOpenWorkUnit }: MissionControlProp
         <h2>Projects</h2>
         <Button variant="secondary" size="small" onClick={() => setShowNewProject(true)}><Icon name="plus" />New project</Button>
       </div>
+      {summaries.length > 0 && <button className={`mission-rail-brief ${selectedId === BRIEF ? 'active' : ''}`} aria-current={selectedId === BRIEF ? 'true' : undefined} onClick={() => setSelectedId(BRIEF)}>
+        <strong><Icon name="check" />Brief</strong>
+        <span>Every product · what needs you</span>
+      </button>}
       {summaries.length === 0
         ? <p className="mission-empty">No projects yet. A project groups the repositories of one product so its agents share a board.</p>
         : <ul>
@@ -128,7 +139,9 @@ export function MissionControl({ subscribe, onOpenWorkUnit }: MissionControlProp
     </aside>
     <main className="mission-main">
       {error && <div className="mission-error"><FieldError>{error}</FieldError></div>}
-      {overview
+      {selectedId === BRIEF
+        ? <BriefView onOpenWorkUnit={onOpenWorkUnit} refreshKey={tick} />
+        : overview
         ? <ProjectBoard overview={overview} onChanged={refresh} onOpenWorkUnit={onOpenWorkUnit} onError={setError} subscribe={subscribe} />
         : <div className="mission-placeholder">
           <h1>Run many agents. Know where everything stands.</h1>
@@ -303,6 +316,10 @@ function TaskCard({ task, agent, onChanged, onOpenWorkUnit, onError }: { task: T
       </select>
     </header>
     {task.description && <p className="task-description">{task.description}</p>}
+    {task.contract && <p className={`contract-badge contract-${task.contract.status}`} title={task.contract.intent}>
+      {task.contract.status === 'approved' ? 'Contract approved' : 'Contract awaiting approval'}
+      {task.contract.status === 'draft' && <button className="link-like" onClick={() => void api.approveContract(task.id).then(onChanged).catch((cause: unknown) => onError(message(cause)))}>Approve</button>}
+    </p>}
     {agent && <p className={`task-agent ${running ? 'running' : agent.lastTurnOutcome ?? ''}`}>
       <span className="thread-dot" aria-hidden="true" />
       {providerLabel(agent.provider)} · {running ? 'working' : agent.lastTurnOutcome ?? 'idle'} · {modeLabel(agent.runtimeMode)}

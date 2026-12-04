@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AttentionQueue, Brief, Lens, Policy, ProjectMap, Proof, Task, ThreadDetail, TrackRecord } from '@review-workspace/schema';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ClaudeCodeAdapter, type ProviderRegistry } from './providers/index.js';
+import { ClaudeCodeAdapter, CodexAdapter, type ProviderRegistry } from './providers/index.js';
 import type { TurnLaunch, TurnRequest } from './providers/types.js';
 import { startServer, type ReviewServer } from './server.js';
 import { WorkspaceStore } from './store.js';
@@ -15,13 +15,26 @@ afterEach(cleanupTemporary);
 const fakeClaude = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../test-fixtures/fake-claude.mjs');
 /** Both providers are the fake CLI, so "codex" can play the cross-provider adversary. */
 class Fake extends ClaudeCodeAdapter {
-  constructor(readonly kindName: 'claude-code' | 'codex') { super('claude'); }
-  override get kind() { return this.kindName as 'claude-code'; }
+  constructor(kindName: 'claude-code' | 'codex') {
+    super('claude');
+    (this as { kind: string }).kind = kindName;
+  }
   override launch(request: TurnRequest): TurnLaunch {
     const real = super.launch(request);
     return { ...real, program: process.execPath, args: [fakeClaude, ...real.args] };
   }
 }
+const fakeCodex = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../test-fixtures/fake-codex.mjs');
+/** The real Codex adapter (exec --json protocol, MCP via -c flags) launched against a Codex stand-in. */
+class FakeCodexCli extends CodexAdapter {
+  constructor() { super('codex'); }
+  override launch(request: TurnRequest): TurnLaunch {
+    const real = super.launch(request);
+    return { ...real, program: process.execPath, args: [fakeCodex, ...real.args] };
+  }
+}
+const realCodexProviders = (): ProviderRegistry => new Map<string, unknown>([['claude-code', new Fake('claude-code')], ['codex', new FakeCodexCli()]]) as unknown as ProviderRegistry;
+
 const providers = (): ProviderRegistry => new Map([['claude-code', new Fake('claude-code')], ['codex', new Fake('codex')]]) as unknown as ProviderRegistry;
 
 async function shop(): Promise<string> {
@@ -41,9 +54,9 @@ async function shop(): Promise<string> {
   return root;
 }
 
-async function start() {
+async function start(registry = providers()) {
   const worktrees = await temporaryRoot('review-workspace-trees-');
-  const service = new WorkspaceService(new WorkspaceStore(await dataDirectory()), { providers: providers(), worktreesDirectory: worktrees });
+  const service = new WorkspaceService(new WorkspaceStore(await dataDirectory()), { providers: registry, worktreesDirectory: worktrees });
   await service.start();
   const server = await startServer(service, '127.0.0.1', 0);
   return { service, server };
@@ -199,6 +212,34 @@ describe('Governing intent end to end', () => {
       // The worktree itself was never touched by mutation testing.
       const unit = service.store.getWorkUnit(unitId)!;
       await expect((await import('node:fs/promises')).readFile(path.join(unit.worktreePath, 'src/sum.js'), 'utf8')).resolves.toBe('export const sum = (a, b) => a + b;\n');
+    } finally {
+      await server.close();
+      await service.stop();
+    }
+  }, 120_000);
+
+  it('runs a Codex adversary through the Codex protocol and pins its break to the invariant it names', async () => {
+    const root = await shop();
+    const { service, server } = await start(realCodexProviders());
+    try {
+      const project = await call<{ id: string }>(server, 'POST', '/api/v1/projects', { name: 'Shop', repositories: [root] });
+      const task = await call<Task>(server, 'POST', `/api/v1/projects/${project.id}/tasks`, { title: 'Implement sum', claims: ['src/**'] });
+      await call(server, 'PUT', `/api/v1/tasks/${task.id}/contract`, { intent: 'sum adds', invariants: ['sum is commutative', 'sum never returns NaN for numbers'] });
+      await call(server, 'POST', `/api/v1/tasks/${task.id}/contract/approve`);
+      const builder = await call<ThreadDetail>(server, 'POST', `/api/v1/tasks/${task.id}/start`, { provider: 'claude-code', prompt: 'put src/sum.js::export const sum = (a, b) => a + b;\\n' });
+      await idle(server, builder.thread.id);
+      const unitId = (await call<{ tasks: Task[] }>(server, 'GET', `/api/v1/projects/${project.id}`)).tasks[0]!.workUnitId!;
+      const attack = await call<{ round: { provider: string; builtBy: string }; threadId: string }>(server, 'POST', `/api/v1/work-units/${unitId}/proof/attack`, {
+        instructions: 'Attack.\nmcp report_finding {"severity":"high","title":"sum(1, undefined) is NaN","detail":"Missing argument","broke":true,"invariant":"sum never returns NaN"}',
+      });
+      expect(attack.round).toMatchObject({ provider: 'codex', builtBy: 'claude-code' });
+      const adversary = await idle(server, attack.threadId);
+      expect(adversary.thread).toMatchObject({ provider: 'codex', role: 'adversary', providerSessionId: expect.stringMatching(/^codex-/) });
+      const said = adversary.events.flatMap((event) => (event.item.kind === 'assistant-message' ? [event.item.text] : []));
+      expect(said.find((text) => text.startsWith('mcp report_finding'))).toContain('recorded');
+      const proof = await until(() => call<Proof>(server, 'GET', `/api/v1/work-units/${unitId}/proof`), (value) => value.rounds[0]?.outcome === 'broken');
+      const clauses = Object.fromEntries(proof.contract.clauses.map((clause) => [clause.label, clause.status]));
+      expect(clauses).toMatchObject({ 'sum is commutative': 'unproven', 'sum never returns NaN for numbers': 'violated', 'Survives an adversary from another provider': 'violated' });
     } finally {
       await server.close();
       await service.stop();

@@ -35,7 +35,7 @@ describe('contracts', () => {
     const base: VerdictEvidence = { fingerprint: 'fp', lens, claims: [], adversary: { resisted: false, openBreaks: [], roundsOnThisDiff: 0, crossProvider: false } };
     const unproven = judgeContract(contract, base);
     expect(unproven.status).toBe('violated');
-    expect(unproven.clauses.map((clause) => [clause.kind, clause.status])).toEqual([['blast-radius', 'violated'], ['check', 'unproven'], ['invariant', 'unproven'], ['mutation', 'unproven']]);
+    expect(unproven.clauses.map((clause) => [clause.kind, clause.status])).toEqual([['blast-radius', 'violated'], ['check', 'unproven'], ['invariant', 'unproven'], ['adversary', 'unproven'], ['mutation', 'unproven']]);
     const inside = lensOf(diff('src/export/csv.ts', '+a'));
     const proven = judgeContract(contract, {
       ...base, lens: inside,
@@ -47,8 +47,13 @@ describe('contracts', () => {
     expect(proven.clauses.find((clause) => clause.kind === 'invariant')!.detail).toContain('from another provider');
     const stale = judgeContract(contract, { ...base, lens: inside, checks: { fingerprint: 'old', contractHash: contract.hash!, results: [{ name: 'Tests', status: 'passed', exitCode: 0, output: '', durationMs: 1 }] } });
     expect(stale.clauses.find((clause) => clause.kind === 'check')!.status).toBe('unproven');
-    const broken = judgeContract(contract, { ...base, lens: inside, adversary: { resisted: false, openBreaks: ['Unquoted comma'], roundsOnThisDiff: 1, crossProvider: true } });
+    const broken = judgeContract(contract, { ...base, lens: inside, adversary: { resisted: false, openBreaks: [{ title: 'Unquoted comma', invariant: 'commas are quoted' }], roundsOnThisDiff: 1, crossProvider: true } });
     expect(broken.status).toBe('violated');
+    expect(broken.clauses.find((clause) => clause.kind === 'invariant')).toMatchObject({ status: 'violated', detail: 'An adversary broke it: Unquoted comma' });
+    // A break that names no invariant fails the adversary clause, not every invariant.
+    const unattributed = judgeContract(contract, { ...base, lens: inside, adversary: { resisted: false, openBreaks: [{ title: 'Crashes on null' }], roundsOnThisDiff: 1, crossProvider: true } });
+    expect(unattributed.clauses.find((clause) => clause.kind === 'invariant')!.status).toBe('unproven');
+    expect(unattributed.clauses.find((clause) => clause.kind === 'adversary')).toMatchObject({ status: 'violated', detail: 'Broken: Crashes on null' });
   });
 });
 

@@ -28,11 +28,18 @@ function boardFixture(): Fixture {
 
 afterEach(() => window.localStorage.clear());
 
+/** Mission control opens on the brief; pick a project from the rail. */
+async function openProject(name: string) {
+  const rail = await screen.findByRole('complementary', { name: 'Projects' });
+  await userEvent.setup().click(await within(rail).findByRole('button', { name: new RegExp(`^${name}`) }));
+  return screen.findByRole('heading', { name, level: 1 });
+}
+
 describe('Mission control', () => {
   it('opens on mission control when projects exist and shows what needs you', async () => {
     const user = userEvent.setup();
     render(<App api={stubApi(boardFixture())} />);
-    expect(await screen.findByRole('heading', { name: 'Billing', level: 1 })).toBeInTheDocument();
+    expect(await openProject('Billing')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Mission control/ })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByLabelText('1 need you')).toBeInTheDocument();
     const needs = screen.getByRole('region', { name: 'Needs you' });
@@ -46,7 +53,7 @@ describe('Mission control', () => {
   it('adds a task, starts an agent on it, and moves it to In progress', async () => {
     const user = userEvent.setup();
     render(<App api={stubApi(boardFixture())} />);
-    await screen.findByRole('heading', { name: 'Billing', level: 1 });
+    await openProject('Billing');
     await user.type(screen.getByLabelText('New task'), 'Write migration');
     await user.type(screen.getByLabelText('Claimed paths'), 'db/**, src/db.ts');
     await user.click(screen.getByRole('button', { name: 'Add task' }));
@@ -67,7 +74,7 @@ describe('Mission control', () => {
   it('gives the orchestrator a goal and shows its reply', async () => {
     const user = userEvent.setup();
     render(<App api={stubApi(boardFixture())} />);
-    await screen.findByRole('heading', { name: 'Billing', level: 1 });
+    await openProject('Billing');
     const panel = screen.getByRole('region', { name: 'Orchestrator' });
     await user.type(within(panel).getByLabelText('Message the orchestrator'), 'Ship CSV export');
     await user.click(within(panel).getByRole('button', { name: 'Start orchestrator' }));
@@ -91,7 +98,7 @@ describe('Mission control', () => {
   it('has no serious or critical axe violations', async () => {
     document.title = 'Review Workspace';
     render(<App api={stubApi(boardFixture())} />);
-    await screen.findByRole('heading', { name: 'Billing', level: 1 });
+    await openProject('Billing');
     const results = await axe.run(document.body, { rules: { 'color-contrast': { enabled: false }, 'scrollable-region-focusable': { enabled: false }, 'target-size': { enabled: false } } });
     expect(results.violations.filter((item) => item.impact === 'serious' || item.impact === 'critical').map((item) => item.id)).toEqual([]);
   });
@@ -115,7 +122,7 @@ describe('Team access', () => {
     await user.clear(screen.getByLabelText('Token'));
     await user.type(screen.getByLabelText('Token'), 'rw_ok');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByRole('heading', { name: 'Billing', level: 1 })).toBeInTheDocument();
+    expect(await openProject('Billing')).toBeInTheDocument();
   });
 
   it('lets the owner add a teammate and shows the token once', async () => {

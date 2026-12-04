@@ -123,7 +123,7 @@ export class ProofService {
     const task = this.taskForUnit(unit.id);
     const rounds = this.store.listRounds(unit.id);
     const findings = this.store.listFindings(unit.id);
-    const openBreaks = findings.filter((finding) => finding.status === 'open' && finding.broke).map((finding) => finding.title);
+    const openBreaks = findings.filter((finding) => finding.status === 'open' && finding.broke).map((finding) => ({ title: finding.title, ...(finding.invariant ? { invariant: finding.invariant } : {}) }));
     const resistedHere = rounds.filter((round) => round.fingerprint === fingerprint && round.outcome === 'resisted');
     const checks = this.store.getReport<{ contractHash: string; results: CheckResult[] }>(unit.id, 'checks');
     const mutation = this.store.getReport<MutationReport>(unit.id, 'mutation')?.value;
@@ -133,7 +133,7 @@ export class ProofService {
       lens,
       claims: task?.claims ?? unit.scope.allowedGlobs,
       ...(checks ? { checks: { fingerprint: checks.fingerprint, contractHash: checks.value.contractHash, results: checks.value.results } } : {}),
-      adversary: { resisted: resistedHere.length > 0, openBreaks, roundsOnThisDiff: rounds.filter((round) => round.fingerprint === fingerprint).length, crossProvider: resistedHere.some((round) => round.builtBy && round.builtBy !== round.provider) },
+      adversary: { resisted: resistedHere.length > 0, openBreaks, roundsOnThisDiff: rounds.filter((round) => round.fingerprint === fingerprint).length, crossProvider: rounds.some((round) => round.fingerprint === fingerprint && round.outcome !== 'running' && round.builtBy !== undefined && round.builtBy !== round.provider) },
       ...(mutation ? { mutation: { fingerprint: mutation.fingerprint, total: mutation.total, killed: mutation.killed, ...(mutation.skipped ? { skipped: mutation.skipped } : {}), survivors: mutation.mutants.filter((mutant) => mutant.status === 'survived').map((mutant) => `${mutant.path}:${mutant.line} ${mutant.operator}`) } } : {}),
       ...(behaviour ? { behaviour: { fingerprint: behaviour.fingerprint, total: behaviour.total, changed: behaviour.changed, ...(behaviour.error ? { error: behaviour.error } : {}) } } : {}),
     });
@@ -141,6 +141,7 @@ export class ProofService {
     return {
       workUnitId: unit.id,
       ...(task ? { taskId: task.id } : {}),
+      ...(task?.contract ? { terms: task.contract } : {}),
       contract,
       rounds,
       findings,
@@ -246,7 +247,7 @@ export class ProofService {
     const files = lens.files.filter((file) => !file.reason).map((file) => `- ${file.path} (+${file.added} −${file.removed})`).join('\n');
     const contract = task?.contract;
     return `You are an adversary. Another agent made a change; your only job is to break it.
-${task ? `Task: ${task.title}\n` : `Change: ${unit.task}\n`}${contract ? `It claims: ${contract.intent}\n${contract.invariants.length ? `It must never break:\n${contract.invariants.map((item) => `- ${item}`).join('\n')}\n` : ''}` : ''}Changed files:
+${task ? `Task: ${task.title}\n` : `Change: ${unit.task}\n`}${contract ? `It claims: ${contract.intent}\n${contract.invariants.length ? `It must never break (name the one you break in report_finding's invariant field):\n${contract.invariants.map((item) => `- ${item}`).join('\n')}\n` : ''}` : ''}Changed files:
 ${files || '- (none)'}
 This directory is a private scratch copy of the exact change; edit freely, nothing here is kept. See the change with: git diff ${base}
 Try edge cases, invalid and hostile input, concurrency, error paths, and every stated invariant. Prefer proof: write a test or a command that fails, run it, and include it.
@@ -254,7 +255,7 @@ For each problem call the workspace tool report_finding with severity (high, med
 Do not fix the code. Finish with a one-paragraph verdict.${this.deps.policies.preamble(task?.projectId)}`;
   }
 
-  reportFinding(thread: Thread, input: { severity?: string; title?: string; detail?: string; reproduction?: string; broke?: boolean }): AdversaryFinding {
+  reportFinding(thread: Thread, input: { severity?: string; title?: string; detail?: string; reproduction?: string; broke?: boolean; invariant?: string }): AdversaryFinding {
     if (thread.role !== 'adversary') throw new Error('Only adversaries report findings.');
     const round = this.store.listRounds().find((item) => item.threadId === thread.id && item.outcome === 'running');
     if (!round) throw new Error('This adversary round has ended.');
@@ -266,6 +267,7 @@ Do not fix the code. Finish with a one-paragraph verdict.${this.deps.policies.pr
       title: title.slice(0, 200), detail: (input.detail ?? '').trim().slice(0, 4_000),
       ...(input.reproduction?.trim() ? { reproduction: input.reproduction.trim().slice(0, 4_000) } : {}),
       broke: input.broke === true, status: 'open', at: new Date().toISOString(),
+      ...(input.invariant?.trim() ? { invariant: input.invariant.trim().slice(0, 500) } : {}),
     };
     this.store.saveFinding(finding);
     this.store.saveRound({ ...round, findings: round.findings + 1 });

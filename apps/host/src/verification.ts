@@ -114,12 +114,17 @@ export function planMutants(lens: Lens): Mutant[] {
       for (const line of hunk.lines) {
         if (line.kind !== 'add' || !line.newLine || SKIP_LINE.test(line.text) || line.text.trim().length < 4) continue;
         const code = line.text.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, (match) => ' '.repeat(match.length));
-        const operator = OPERATORS.find((item) => item.pattern.test(code));
-        if (!operator) continue;
-        const index = code.search(operator.pattern);
-        const match = code.match(operator.pattern)![0];
-        const mutated = `${line.text.slice(0, index)}${match.replace(operator.pattern, operator.replace)}${line.text.slice(index + match.length)}`;
-        candidates.push({ id: `${file.path}:${line.newLine}`, path: file.path, line: line.newLine, original: line.text, mutated, operator: operator.name, status: 'error' });
+        // Up to three distinct mutations per line: a boundary and an operator on the same line test different things.
+        const seen = new Set<string>();
+        for (const operator of OPERATORS) {
+          if (seen.size >= 3 || !operator.pattern.test(code)) continue;
+          const index = code.search(operator.pattern);
+          if (seen.has(`${index}`)) continue;
+          seen.add(`${index}`);
+          const match = code.match(operator.pattern)![0];
+          const mutated = `${line.text.slice(0, index)}${match.replace(operator.pattern, operator.replace)}${line.text.slice(index + match.length)}`;
+          candidates.push({ id: `${file.path}:${line.newLine}:${seen.size}`, path: file.path, line: line.newLine, original: line.text, mutated, operator: operator.name, status: 'error' });
+        }
       }
     }
   }
