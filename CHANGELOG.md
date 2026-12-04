@@ -7,6 +7,37 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project uses [semantic versioning](https://semver.org/spec/v2.0.0.html).
 While the project is pre-1.0, minor versions may change the schema.
 
+## [0.8.0] — 2026-12-04
+
+Governing intent: contracts, adversaries, test strength, memory, and attention.
+
+### Added
+
+- **Contracts** on tasks: intent, invariants, check commands, blast radius,
+  behaviour probe. Agent-proposed (MCP `propose_contract`), person-approved and
+  hash-pinned, judged clause by clause on the exact diff.
+  `PUT /tasks/{id}/contract`, `POST /tasks/{id}/contract/approve`,
+  `GET /work-units/{id}/proof`, `POST …/proof/checks`.
+- **Adversaries** from another provider in scratch checkouts, reporting
+  findings with MCP `report_finding` (optionally naming the invariant broken);
+  breaks are delivered to the builder. `POST …/proof/attack`.
+- **Mutation testing** of changed lines and **behaviour probes** before/after,
+  in host-owned scratch checkouts. `POST …/proof/mutation`, `…/proof/behaviour`.
+- **Reversibility** level, reasons, and undo plan.
+- **House rules** learned from comments (`rule: true`) and accepted flags,
+  told to every agent and enforced by the Lens (`policy` flag).
+  `/policies`, `POST /work-units/{id}/dismiss`.
+- **Track records** per provider and kind of work, and `provider: "auto"`
+  routing. `GET /track-records`, MCP `track_records`.
+- **Attention queue** (needs you / audit sample / cleared) with seeded audit
+  sampling and a 95% defect bound; **the Brief** as mission control's front
+  page. `GET /attention`, `POST /work-units/{id}/audit`, `GET /brief`.
+- **Planning**: MCP `plan_order`, `GET /projects/{id}/plan`, and `predicted`
+  collisions on the map.
+- Thread role `adversary`; a Codex stand-in used by tests speaks the
+  `codex exec --json` protocol with MCP passed through `-c` flags.
+- Storage migration 6.
+
 ## [0.7.0] — 2026-12-04
 
 The Lens, Replay, review-to-agent comments, and the living map.

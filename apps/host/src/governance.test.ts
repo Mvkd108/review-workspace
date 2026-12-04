@@ -134,3 +134,10 @@ describe('mutation planning', () => {
     expect(mutants).toEqual([expect.objectContaining({ path: 'src/sum.js', line: 1, operator: 'arithmetic flipped', mutated: 'export const sum = (a, b) => a - b;' })]);
   });
 });
+
+describe('areas ignore accompanying tests', () => {
+  it('classifies a change with its tests by the code it changes', () => {
+    expect(classifyArea(['src/money.js', 'money.test.mjs'])).toBe('core');
+    expect(classifyArea(['src/a.test.ts', 'tests/b.py'])).toBe('tests');
+  });
+});

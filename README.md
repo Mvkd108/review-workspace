@@ -74,6 +74,45 @@ purpose.
 - **Needs you** collects pending approvals, failed turns, blocked tasks, work an
   agent says is ready for review, merge conflicts, and failed checks.
 
+## Governing intent
+
+You approve what must be true; agents prove it to each other; the system
+remembers your judgement.
+
+- **Contracts.** Each task can carry a short contract — intent, invariants
+  that must never break, check commands that must pass, the paths it may touch,
+  and an optional behaviour probe. Agents may propose one (the orchestrator does
+  so by default); only a person approves it, which hash-pins it so no agent can
+  change it afterwards. The Lens judges each clause on the exact current diff:
+  satisfied, violated, or unproven, with the evidence.
+- **Adversaries.** "Attack with an adversary" starts an agent from a
+  *different provider* on a scratch copy of the change whose only job is to
+  break it, reporting findings — demonstrated breaks pinned to the invariant
+  they break. Breaks go straight back to the builder.
+- **Test the tests.** Mutation testing plants small deliberate bugs in the
+  changed lines (in a scratch checkout) and runs the contract's check. A bug the
+  tests don't notice is shown with the exact line, proving "tests pass" says
+  nothing about it.
+- **Behaviour, not text.** A probe command runs on the base and on the change;
+  you review the outputs that changed.
+- **If this goes wrong.** Every change is rated reversible, behind a flag, or
+  hard to take back (migrations, destructive SQL, infrastructure, public API,
+  version bumps), with an undo plan.
+- **House rules.** Tick "make this a house rule" on a comment, or mark a flag
+  "fine here", and the workspace learns it: every agent is told the rules, and
+  the Lens enforces the ones with a pattern on every product.
+- **Track records.** Each provider earns a record per kind of work — gamed
+  checks, contracts kept and broken, adversary attacks survived, test strength.
+  `provider: "auto"` routes new work to whoever earned it.
+- **The Brief.** Mission control opens on what happened since you last looked,
+  across every product, and sorts every change into *needs you*, a random
+  *audit sample*, or *cleared* — with reasons, never a score. Audits produce a
+  stated bound: "30 audits, 0 defects: with 95% confidence, at most 10% of
+  cleared changes are defective." One key per decision.
+- **Planned collisions.** `plan_order` groups tasks into waves whose claimed
+  paths never overlap, and the map's radar shows planned work that would
+  collide before anyone writes code.
+
 ## The Lens
 
 Every work unit opens on the **Lens**, a review built for someone reading many
@@ -197,7 +236,7 @@ equivalent to shell access there — see [SECURITY.md](SECURITY.md).
 
 ## Project status
 
-Version `0.7.0`. Used daily against real worktrees, with integration,
+Version `0.8.0`. Used daily against real worktrees, with integration,
 security, accessibility, and packaging suites green on Linux and Windows.
 
 Pre-1.0, so the schema may still change. `stalled` uses a fixed three-minute

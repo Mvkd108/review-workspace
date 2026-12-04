@@ -65,6 +65,26 @@
     "/work-units/{id}/timeline": { "get": { "summary": "Replay checkpoints taken after each managed agent turn", "responses": { "200": { "description": "Timeline" } } } },
     "/work-units/{id}/comments": { "post": { "summary": "Send review comments to the agent working in this worktree as its next instruction", "responses": { "202": { "description": "Delivered or queued" }, "409": { "description": "No agent has worked here" } } } },
     "/projects/{projectId}/map": { "get": { "summary": "Living map overlay: branch changes, claims, live agent positions, and predicted conflicts between branches", "responses": { "200": { "description": "Project map" } } } },
+    "/tasks/{taskId}/contract": { "put": { "summary": "Propose or revise a task contract (intent, invariants, checks, blast radius, probe); any edit returns it to draft", "responses": { "200": { "description": "Task" } } } },
+    "/tasks/{taskId}/contract/approve": { "post": { "summary": "Approve and hash-pin a contract (people only); agent-proposed commands never run before this", "responses": { "200": { "description": "Task" } } } },
+    "/work-units/{id}/proof": { "get": { "summary": "Proof: contract verdict per clause, adversary rounds and findings, mutation and behaviour reports, reversibility, house rules broken", "responses": { "200": { "description": "Proof" } } } },
+    "/work-units/{id}/proof/checks": { "post": { "summary": "Run the approved contract's checks on the exact current diff", "responses": { "200": { "description": "Proof" } } } },
+    "/work-units/{id}/proof/mutation": { "post": { "summary": "Plant deliberate bugs in changed lines in a scratch checkout and run the first check", "responses": { "200": { "description": "Proof" } } } },
+    "/work-units/{id}/proof/behaviour": { "post": { "summary": "Run the contract's probe on base and on the change in scratch checkouts and compare outputs", "responses": { "200": { "description": "Proof" } } } },
+    "/work-units/{id}/proof/attack": { "post": { "summary": "Start an adversary, by default from another provider, on a scratch copy of the change", "responses": { "202": { "description": "Round and thread" } } } },
+    "/work-units/{id}/findings/{findingId}/dismiss": { "post": { "summary": "Dismiss an adversary finding", "responses": { "200": { "description": "Finding" } } } },
+    "/work-units/{id}/dismiss": { "post": { "summary": "Accept a flag in a file; learned as a suppression rule", "responses": { "201": { "description": "Policy" } } } },
+    "/work-units/{id}/audit": { "post": { "summary": "Record an audit of a sampled change as clean or defect", "responses": { "200": { "description": "Audit summary" } } } },
+    "/policies": {
+      "get": { "summary": "House rules learned from review", "responses": { "200": { "description": "Policies" } } },
+      "post": { "summary": "Add a house rule", "responses": { "201": { "description": "Policy" } } }
+    },
+    "/policies/{policyId}": { "delete": { "summary": "Forget a house rule", "responses": { "204": { "description": "Forgotten" } } } },
+    "/track-records": { "get": { "summary": "How each provider has performed by kind of work", "responses": { "200": { "description": "Track records" } } } },
+    "/attention": { "get": { "summary": "Every active change sorted into needs-you, audit sample, and cleared, with reasons and an audit confidence bound", "responses": { "200": { "description": "Attention queue" } } } },
+    "/brief": { "get": { "summary": "What happened since the person last looked, across every product", "responses": { "200": { "description": "Brief" } } } },
+    "/brief/seen": { "post": { "summary": "Mark the brief as seen", "responses": { "204": { "description": "Seen" } } } },
+    "/projects/{projectId}/plan": { "get": { "summary": "Open tasks grouped into waves whose claimed paths do not overlap", "responses": { "200": { "description": "Plan" } } } },
     "/projects/{projectId}/map/tree": { "get": { "summary": "One directory level of a project repository at HEAD (?repo=&dir=), with sizes and file counts", "responses": { "200": { "description": "Map tree" } } } }
   }
 }

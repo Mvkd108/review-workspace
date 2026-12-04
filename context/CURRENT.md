@@ -16,6 +16,43 @@ commit `bebd094`. The repository was renamed from `GenUI-Harness` to
 The read-only agent channel and the first T3 Code parity slice (managed
 threads) are also implemented.
 
+## Governing intent (2026-12-04, schema 0.8.0)
+
+The owner asked for the 100x idea set to be built in full: contracts,
+cross-provider adversaries, mutation testing, behaviour diffs, reversibility,
+learned house rules, track records with routing, an attention queue with audit
+sampling, a since-you-looked brief, and planned-collision prevention. All built.
+
+- Host modules: `contracts.ts` (parse, normalize, hash, judge), `verification.ts`
+  (scratch checkouts under `<worktrees>/.scratch`, checks, mutation testing with
+  up to three distinct mutations per changed line and ten total, behaviour
+  probe), `reversibility.ts`, `policy.ts` (rules, suppressions, recategorize,
+  agent preamble), `trust.ts` (areas, track records, routing, audit bound,
+  dispositions), `proof-service.ts` (orchestrates all of it; adversary rounds;
+  outcomes; queue; brief; plan order). Storage migration 6. MCP tools
+  `propose_contract`, `report_finding` (adversaries only), `plan_order`,
+  `track_records`, `house_rules`; `start_agent` accepts `auto`.
+- Invariants are violated only by breaks that name them; an unattributed break
+  fails the "Survives an adversary" clause.
+- Web: `features/proof/ProofPanel.tsx` in the Lens, flag acceptance and
+  rule-making comments, contract badges on task cards, and
+  `features/mission/BriefView.tsx` as mission control's front page (queue with
+  j/k/Enter/c/d, audit statement, track records, house rules).
+
+Checks: host 121 tests (unit tests for contracts, reversibility, rules, trust,
+mutation planning; integration tests on real Git covering the whole loop, hollow
+tests, and a Codex adversary through the Codex protocol), web 105, schema 10.
+A live demo on the built host (checkout repo, SAVE10 discount) showed: checks
+pass, the two surviving mutants were exactly the untested 50 boundary and the
+untested quantity multiplier, the probe found 4 of 5 outputs changed, a Codex
+adversary broke "Totals are never negative", and a house rule flagged float
+money.
+
+Limits: adversaries and builders were stand-ins here; the real Claude/Codex
+CLIs must be run on the owner's machine. Mutation operators are text-based
+and language-agnostic, so some mutants may not compile (counted as caught).
+Track records start empty and need real use before routing means much.
+
 ## The Lens, Replay, comments to agents, living map (2026-12-04, schema 0.7.0)
 
 Built with full creative freedom from the owner to make review exceptional.

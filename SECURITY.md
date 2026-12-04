@@ -54,6 +54,17 @@ which accepts only loopback connections bearing a per-turn token. The token is
 written to a `0600` run file under the data directory, never to argv or the
 environment, and stops working when the turn ends.
 
+**It runs contract commands, mutants, probes, and adversaries.** A task's
+contract may carry check and probe commands. An agent may *propose* them, but
+they run only after a person approves the contract, which hashes it; an agent
+cannot change an approved contract. Commands run with `shell: false`, an
+environment allowlist, an output cap, and a timeout. Checks run in the agent's
+worktree, like trusted gates. Mutation testing, behaviour probes, and
+adversary agents run in **host-owned scratch checkouts** (detached worktrees
+under the worktrees directory's `.scratch` folder, reset to a snapshot before
+each use), so the agent's worktree is never modified. Dependency folders such
+as `node_modules` are linked into scratch checkouts from the agent's worktree.
+
 **It serves an HTTP API.** By default the server binds to `127.0.0.1` and the
 person at the machine needs no sign-in. A request counts as local only when it
 arrives on the loopback interface *and* names a loopback host, so DNS rebinding
@@ -88,6 +99,10 @@ accounts to people you would give that access.
 - An agent starting another agent with Full access.
 - A checkpoint changing a worktree's files, index, HEAD, or branches, or being
   taken in a worktree the host only observes.
+- A contract command running before a person approved the contract, or after
+  the contract changed without re-approval.
+- Mutation testing, a probe, or an adversary modifying an agent's worktree
+  rather than a scratch checkout.
 - A merge-readiness claim that reports `ready` for a branch Git says conflicts.
 
 ## Things that are not vulnerabilities

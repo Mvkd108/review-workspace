@@ -22,6 +22,9 @@ export function pathMatches(policy: Pick<Policy, 'paths'>, filePath: string): bo
  * in a path, so they are not asked twice.
  */
 export class PolicyService {
+  /** Hits already counted, so re-reading the same diff does not inflate a rule's count. */
+  private readonly counted = new Set<string>();
+
   constructor(private readonly store: WorkspaceStore) {}
 
   list(projectId?: string): Policy[] {
@@ -91,7 +94,11 @@ export class PolicyService {
           if (lines.length === 0) continue;
           const flag: LensFlag = { code: 'policy', severity: 'medium', title: `House rule: ${policy.text}`, detail: `This rule was learned from ${policy.source === 'comment' ? 'a review comment' : policy.source === 'dismissal' ? 'a dismissal' : 'the team'} and applies ${policy.paths.length ? `in ${policy.paths.join(', ')}` : 'everywhere'}.`, lines, policyId: policy.id };
           hunk.flags.push(flag);
-          counted.set(policy.id, (counted.get(policy.id) ?? 0) + 1);
+          const key = `${policy.id}:${lens.workUnitId}:${lens.fingerprint}:${file.path}`;
+          if (!this.counted.has(key)) {
+            this.counted.add(key);
+            counted.set(policy.id, (counted.get(policy.id) ?? 0) + 1);
+          }
           hits.push({ policyId: policy.id, text: policy.text, path: file.path, ...(hunk.lines[lines[0]!]?.newLine ? { line: hunk.lines[lines[0]!]!.newLine! } : {}) });
         }
       }

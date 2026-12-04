@@ -164,7 +164,7 @@ function TrackRecords({ records }: { records: TrackRecord[] }) {
     <div className="panel-title"><span id="records-title"><Icon name="agent" />Track records</span><span className="panel-count">routes “auto” work</span></div>
     {records.length === 0
       ? <p className="mission-quiet">Records build as agents finish turns, face adversaries, and have their tests mutated.</p>
-      : <table className="records">
+      : <div className="records-wrap"><table className="records">
         <thead><tr><th scope="col">Work</th><th scope="col">Provider</th><th scope="col">Turns</th><th scope="col">Gamed checks</th><th scope="col">Contracts</th><th scope="col">Adversaries</th><th scope="col">Bugs caught</th></tr></thead>
         <tbody>
           {areas.flatMap((area) => records.filter((record) => record.area === area).map((record, position) => (
@@ -179,7 +179,7 @@ function TrackRecords({ records }: { records: TrackRecord[] }) {
             </tr>
           )))}
         </tbody>
-      </table>}
+      </table></div>}
   </section>;
 }
 

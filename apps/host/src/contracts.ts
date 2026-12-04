@@ -116,7 +116,7 @@ export function judgeContract(contract: TaskContract | undefined, evidence: Verd
     clauses.push({
       kind: 'check', label: `${check.name}: ${[check.program, ...check.args].join(' ')}`,
       status: !result ? 'unproven' : result.status === 'passed' ? 'satisfied' : 'violated',
-      detail: !result ? 'Not run on this exact diff yet.' : result.status === 'passed' ? `Passed in ${Math.round(result.durationMs / 100) / 10}s on this diff.` : `Exit ${result.exitCode}: ${result.output.trim().split('\n').slice(-3).join(' ').slice(0, 300)}`,
+      detail: !result ? 'Not run on this exact diff yet.' : result.status === 'passed' ? `Passed in ${result.durationMs < 1_000 ? 'under a second' : `${Math.round(result.durationMs / 100) / 10}s`} on this diff.` : `Exit ${result.exitCode}: ${result.output.trim().split('\n').slice(-3).join(' ').slice(0, 300)}`,
     });
   }
 

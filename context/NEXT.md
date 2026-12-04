@@ -7,6 +7,16 @@ board over MCP, the orchestrator with sub-agent swarms, supervised approvals for
 Claude Code, mission control, team access, and the review layer — the Lens,
 Replay, comments to agents, and the living map with a collision radar.
 
+Governing intent follow-ups, after real use:
+- Run the whole loop with real Claude Code and Codex: orchestrator proposes
+  contracts, a person approves, builders work, a Codex adversary attacks Claude
+  work and the reverse. Record false flags and broken stand-in assumptions.
+- Language-aware mutation operators (via tree-sitter) so fewer mutants fail to
+  compile; parallel mutant runs in several scratch checkouts.
+- Auto-attack: start an adversary automatically when a worker sets a task to
+  review, within the agent limit.
+- Prune scratch checkouts and old checkpoint refs.
+
 Review-layer follow-ups, after real use:
 - Tune detector precision from real agent diffs; record false positives here.
 - Codex provenance at text level once it runs through `codex app-server`.

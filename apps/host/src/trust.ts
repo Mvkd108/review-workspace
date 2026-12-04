@@ -13,7 +13,10 @@ const AREA_RULES: readonly [WorkArea, RegExp][] = [
 /** What kind of work a change is, from the files it touches: the area with the most files wins. */
 export function classifyArea(paths: readonly string[]): WorkArea {
   const counts = new Map<WorkArea, number>();
-  for (const filePath of paths) {
+  // Tests accompany most changes; they decide the area only when nothing else changed.
+  const testRule = AREA_RULES.find(([area]) => area === 'tests')![1];
+  const nonTest = paths.filter((filePath) => !testRule.test(filePath));
+  for (const filePath of nonTest.length ? nonTest : paths) {
     const area = AREA_RULES.find(([, pattern]) => pattern.test(filePath))?.[0] ?? 'core';
     counts.set(area, (counts.get(area) ?? 0) + 1);
   }

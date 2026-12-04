@@ -91,3 +91,14 @@ test('0.7.0 documents the Lens, Replay, review comments, and the living map', as
     assert.ok(openapi.paths[route], `OpenAPI documents ${route}`);
   }
 });
+
+test('0.8.0 documents contracts, proof, house rules, track records, attention, and the brief', async () => {
+  const schema = JSON.parse(await readFile(new URL('../schema/workspace.schema.json', import.meta.url)));
+  const openapi = JSON.parse(await readFile(new URL('../openapi.json', import.meta.url)));
+  assert.deepEqual(schema.$defs.taskContract.properties.status.enum, ['draft', 'approved']);
+  assert.deepEqual(schema.$defs.queueEntry.properties.disposition.enum, ['needs-you', 'audit', 'cleared']);
+  assert.deepEqual(schema.$defs.queueEntry.not, { required: ['score'] }, 'the queue never carries a numeric score');
+  for (const route of ['/tasks/{taskId}/contract/approve', '/work-units/{id}/proof/attack', '/work-units/{id}/proof/mutation', '/attention', '/brief', '/policies', '/track-records', '/projects/{projectId}/plan']) {
+    assert.ok(openapi.paths[route], `OpenAPI documents ${route}`);
+  }
+});

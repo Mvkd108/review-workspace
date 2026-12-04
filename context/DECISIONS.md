@@ -360,3 +360,21 @@ dashboards. Decisions:
 - **Review closes the loop.** Comments are delivered to the agent as its next
   instruction rather than stored as notes nobody reads.
 
+## 2026-12-04 — Govern intent; agents prove themselves; judgement compounds
+
+- **Contracts are the unit a person reviews.** Agents may propose; only a person
+  approves; approval hash-pins the clauses. Agent-proposed commands never run
+  before approval, mirroring trusted gates.
+- **Verification never touches the agent's worktree.** Mutants, probes, and
+  adversaries run in host-owned scratch checkouts reset to a snapshot commit.
+- **Adversaries come from a different provider by default**, and breaks must be
+  demonstrated (`broke: true`) to violate anything; concerns are shown, not
+  enforced. A break names the invariant it breaks or fails a general clause.
+- **Memory is explicit and forgettable.** House rules are records a person can
+  see and delete, learned only from explicit acts (ticking "make this a rule",
+  accepting a flag), never inferred silently.
+- **Routing uses track records internally; people see the evidence, never a
+  score.** The queue orders by severity of evidence; its schema forbids a score.
+- **Trust in cleared work is measured.** A seeded random sample is audited; the
+  stated bound uses the rule of three or a Wilson interval.
+
