@@ -1,5 +1,6 @@
-import { WORKSPACE_SCHEMA_VERSION, type AgentActivity, type AgentLabel, type AttentionItem, type ChangeFile, type ChangeSummary, type GateDefinition, type GateProposal, type GateRun, type MergeReadiness, type RiskAssessment, type ThreadDetail, type Project, type Task, type BoardEntry, type Approval, type Lens, type Timeline, type ProjectMap, type MapTree, type Proof, type Policy, type TrackRecord, type AttentionQueue, type Brief, type WorkUnit, type WorkUnitLifecycle, type WorkUnitView, type WorkUnitVisibility, type WorkspaceSnapshot } from '@review-workspace/schema';
+import { WORKSPACE_SCHEMA_VERSION, type AgentActivity, type AgentLabel, type AttentionItem, type ChangeFile, type ChangeSummary, type GateDefinition, type GateProposal, type GateRun, type MergeReadiness, type RiskAssessment, type ThreadDetail, type Project, type Task, type BoardEntry, type Approval, type Lens, type Timeline, type ProjectMap, type MapTree, type Proof, type Policy, type TrackRecord, type AttentionQueue, type Brief, type ViewSpec, type WorkUnit, type WorkUnitLifecycle, type WorkUnitView, type WorkUnitVisibility, type WorkspaceSnapshot } from '@review-workspace/schema';
 
+import { w } from './views';
 import { DEMO_POLICIES, DEMO_RECORDS, DEMO_REPO, demoBrief, demoLens, demoMap, demoProof, demoQueue, demoTimeline, demoTrees } from './insight';
 
 let serial = 0;
@@ -138,6 +139,8 @@ export interface Fixture {
   trackRecords?: TrackRecord[];
   queue?: AttentionQueue;
   brief?: Brief;
+  /** Optional saved views served by the harness. */
+  views?: ViewSpec[];
 }
 
 export const fixtures: Fixture[] = [
@@ -433,6 +436,17 @@ export const fixtures: Fixture[] = [
     trackRecords: DEMO_RECORDS,
     queue: demoQueue(),
     brief: demoBrief(),
+    views: [{
+      id: 'view-cockpit', name: 'Shop cockpit', ownerId: 'local', ownerName: 'You', shared: true, prompt: 'what needs me in Shop, the agents, collisions, and the map', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+      widgets: [
+        w('stats', 'Shop right now', { projectId: 'project-shop', metrics: ['needs-you', 'cleared', 'running-agents', 'adversary-breaks'] }),
+        w('attention', 'Needs you in Shop', { projectId: 'project-shop', dispositions: ['needs-you', 'audit'] }, 2),
+        w('radar', 'Collisions', { projectId: 'project-shop' }),
+        w('tasks', 'Tasks', { projectId: 'project-shop', statuses: ['review', 'in-progress', 'blocked'] }, 2),
+        w('note', 'Ship list', { text: 'CSV export goes out once the quoting invariant holds.\n\nAsk the adversary again after the fix.' }),
+        w('map', 'Where agents are working', { projectId: 'project-shop' }),
+      ].map((widget, index) => ({ ...widget, id: `cockpit-${index}` })),
+    }],
   },
 ];
 

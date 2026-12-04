@@ -7,7 +7,10 @@ import type {
   GateDefinitionInput,
   OrchestratorInput,
   ProjectInput,
+  ComposeInput,
   ContractInput,
+  Preferences,
+  ViewInput,
   PolicyInput,
   ProviderKind,
   ReviewCommentInput,
@@ -333,6 +336,32 @@ export async function startServer(service: WorkspaceService, host: string, port:
         const removed = await service.removeGate(id(gateMatch[1]), id(gateMatch[2]));
         return removed ? noContent(response) : json(response, 404, { error: 'Trusted gate not found.' });
       }
+      // --- views and preferences ---
+      if (pathname.startsWith('/api/v1/views') || pathname === '/api/v1/preferences') {
+        const user = session!.user;
+        if (pathname === '/api/v1/preferences') {
+          if (request.method === 'GET') return json(response, 200, service.layouts.preferences(user));
+          if (request.method === 'PATCH') return json(response, 200, service.layouts.setPreferences(user, await readJson<Partial<Preferences>>(request)));
+        }
+        if (pathname === '/api/v1/views' && request.method === 'GET') return json(response, 200, service.layouts.list(user));
+        if (pathname === '/api/v1/views' && request.method === 'POST') return json(response, 201, service.layouts.create(await readJson<ViewInput>(request), user));
+        if (pathname === '/api/v1/views/catalog' && request.method === 'GET') return json(response, 200, (await import('./views.js')).WIDGET_CATALOG);
+        if (pathname === '/api/v1/views/templates' && request.method === 'GET') return json(response, 200, service.layouts.templates());
+        if (pathname === '/api/v1/views/from-template' && request.method === 'POST') {
+          const input = await readJson<{ templateId?: string; projectId?: string }>(request);
+          return json(response, 201, service.layouts.fromTemplate(input.templateId ?? '', user, input.projectId));
+        }
+        if (pathname === '/api/v1/views/compose' && request.method === 'POST') return json(response, 200, await service.layouts.compose(await readJson<ComposeInput>(request), user));
+        const viewMatch = pathname.match(/^\/api\/v1\/views\/([^/]+)(\/duplicate)?$/);
+        if (viewMatch) {
+          const viewId = id(viewMatch[1]);
+          if (viewMatch[2] && request.method === 'POST') return json(response, 201, service.layouts.duplicate(viewId, user));
+          if (!viewMatch[2] && request.method === 'GET') return json(response, 200, service.layouts.get(viewId, user));
+          if (!viewMatch[2] && request.method === 'PATCH') return json(response, 200, service.layouts.update(viewId, await readJson<Partial<ViewInput>>(request), user));
+          if (!viewMatch[2] && request.method === 'DELETE') return service.layouts.remove(viewId, user) ? noContent(response) : json(response, 404, { error: 'View not found.' });
+        }
+      }
+
       // --- proof, memory, attention ---
       const contractMatch = pathname.match(/^\/api\/v1\/tasks\/([^/]+)\/contract(\/approve)?$/);
       if (contractMatch) {

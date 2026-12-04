@@ -5,6 +5,7 @@ import { APPROVAL_TOOL } from './providers/types.js';
 import { actorForThread, type ThreadService } from './thread-service.js';
 import type { ProofService } from './proof-service.js';
 import type { PolicyService } from './policy.js';
+import type { ViewService } from './views.js';
 
 /**
  * The host's MCP server: the shared context agents work from. Every call is
@@ -32,6 +33,8 @@ interface ToolDefinition {
   orchestratorOnly?: boolean;
   /** Only shown to and callable by adversaries. */
   adversaryOnly?: boolean;
+  /** Only shown to and callable by designers. */
+  designerOnly?: boolean;
   /** Hidden from tools/list; called by the agent runtime, not the model. */
   hidden?: boolean;
 }
@@ -125,6 +128,27 @@ export const TOOLS: readonly ToolDefinition[] = [
     adversaryOnly: true,
   },
   {
+    name: 'save_view',
+    description: 'Save the view you were asked to design: a name and widgets from the catalog in your instructions.',
+    inputSchema: object({
+      viewId: { type: 'string' },
+      name: { type: 'string' },
+      widgets: { type: 'array', items: { type: 'object', properties: { type: { type: 'string' }, title: { type: 'string' }, span: { type: 'number' }, filter: { type: 'object' } }, required: ['type'] } },
+    }, ['viewId', 'widgets']),
+    designerOnly: true,
+  },
+  {
+    name: 'configure_workspace',
+    description: 'Change how the workspace looks for the person you work for.',
+    inputSchema: object({
+      theme: { type: 'string', enum: ['light', 'dark', 'system'] },
+      density: { type: 'string', enum: ['comfortable', 'compact'] },
+      accent: { type: 'string', enum: ['forest', 'ocean', 'plum', 'amber', 'graphite'] },
+      home: { type: 'string', description: 'mission, review, or a view id' },
+    }),
+    designerOnly: true,
+  },
+  {
     name: APPROVAL_TOOL,
     description: 'Permission prompt handler used by the agent runtime in supervised mode.',
     inputSchema: { type: 'object', properties: { tool_name: { type: 'string' }, input: { type: 'object' }, tool_use_id: { type: 'string' } }, required: ['tool_name', 'input'] },
@@ -154,6 +178,7 @@ export class McpServer {
     private readonly threads: ThreadService,
     private readonly proof?: ProofService,
     private readonly policies?: PolicyService,
+    private readonly views?: ViewService,
   ) {}
 
   /** Handle one HTTP body (a request, a notification, or a batch). Returns undefined when nothing is owed. */
@@ -183,7 +208,7 @@ export class McpServer {
       case 'tools/list':
         return reply({
           tools: TOOLS
-            .filter((tool) => !tool.hidden && (!tool.orchestratorOnly || caller.role === 'orchestrator') && (!tool.adversaryOnly || caller.role === 'adversary'))
+            .filter((tool) => !tool.hidden && (!tool.orchestratorOnly || caller.role === 'orchestrator') && (!tool.adversaryOnly || caller.role === 'adversary') && (!tool.designerOnly || caller.role === 'designer') && (caller.role !== 'designer' || tool.designerOnly || tool.name === 'whoami'))
             .map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
         });
       case 'tools/call': {
@@ -349,6 +374,17 @@ export class McpServer {
         return text(this.proof.trackRecords());
       case 'house_rules':
         return text((this.policies?.list(caller.projectId) ?? []).filter((rule) => rule.kind !== 'suppression').map((rule) => ({ rule: rule.text, paths: rule.paths })));
+      case 'save_view': {
+        if (!this.views) throw new ToolError('Views are not available.');
+        const view = this.views.saveFromAgent(caller, { viewId: str(args, 'viewId', true)!, ...(str(args, 'name') ? { name: str(args, 'name')! } : {}), widgets: args.widgets });
+        return text({ saved: view.id, widgets: view.widgets.map((widget) => `${widget.type}: ${widget.title}`) });
+      }
+      case 'configure_workspace': {
+        if (!this.views) throw new ToolError('Preferences are not available.');
+        const patch: Record<string, string> = {};
+        for (const key of ['theme', 'density', 'accent', 'home']) if (str(args, key)) patch[key] = str(args, key)!;
+        return text(this.views.configureFromAgent(caller, patch));
+      }
       case 'report_finding': {
         if (!this.proof) throw new ToolError('Findings are not available.');
         if (caller.role !== 'adversary') throw new ToolError('Only adversaries report findings.');

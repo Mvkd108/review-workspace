@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { AdversaryFinding, AdversaryRound, Policy, TaskContract, Actor, Approval, BoardEntry, Checkpoint, GateDefinition, GateRun, Project, Task, TaskScope, Thread, ThreadEvent, ThreadItem, User, WorkUnit, WorkUnitVisibility } from '@review-workspace/schema';
+import type { Preferences, ViewSpec, AdversaryFinding, AdversaryRound, Policy, TaskContract, Actor, Approval, BoardEntry, Checkpoint, GateDefinition, GateRun, Project, Task, TaskScope, Thread, ThreadEvent, ThreadItem, User, WorkUnit, WorkUnitVisibility } from '@review-workspace/schema';
 import { isWithinPath } from './paths.js';
 
 export { isWithinPath };
@@ -9,7 +9,7 @@ export { isWithinPath };
 type SqlValue = string | number | bigint | null;
 
 /** The storage schema version, tracked with SQLite's PRAGMA user_version. */
-export const DATABASE_SCHEMA_VERSION = 6;
+export const DATABASE_SCHEMA_VERSION = 7;
 
 interface Migration {
   version: number;
@@ -295,6 +295,25 @@ const MIGRATIONS: ReadonlyArray<Migration> = [
         CREATE TABLE IF NOT EXISTS user_state (
           user_id TEXT PRIMARY KEY,
           last_seen TEXT NOT NULL
+        );
+      `);
+    },
+  },
+  {
+    // Version 7: views people compose, and per-person preferences.
+    version: 7,
+    up(database) {
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS views (
+          id TEXT PRIMARY KEY,
+          owner_id TEXT NOT NULL,
+          shared INTEGER NOT NULL,
+          json TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS preferences (
+          user_id TEXT PRIMARY KEY,
+          json TEXT NOT NULL
         );
       `);
     },
@@ -888,5 +907,34 @@ export class WorkspaceStore {
   countTurnsSince(since: string): number {
     const row = this.database.prepare(`SELECT COUNT(*) AS n FROM thread_events WHERE at > ? AND item_json LIKE '%"kind":"turn-finished"%'`).get(since) as { n: number };
     return Number(row.n);
+  }
+
+  // --- views and preferences ----------------------------------------------
+
+  saveView(view: ViewSpec): void {
+    this.database.prepare('INSERT OR REPLACE INTO views (id, owner_id, shared, json, updated_at) VALUES (?, ?, ?, ?, ?)').run(view.id, view.ownerId, view.shared ? 1 : 0, JSON.stringify(view), view.updatedAt);
+  }
+
+  getView(id: string): ViewSpec | undefined {
+    const row = this.database.prepare('SELECT json FROM views WHERE id = ?').get(id) as { json?: string } | undefined;
+    return row?.json ? JSON.parse(row.json) as ViewSpec : undefined;
+  }
+
+  listViews(): ViewSpec[] {
+    const rows = this.database.prepare('SELECT json FROM views ORDER BY json_extract(json, \'$.createdAt\')').all() as { json: string }[];
+    return rows.map((row) => JSON.parse(row.json) as ViewSpec);
+  }
+
+  deleteView(id: string): boolean {
+    return this.database.prepare('DELETE FROM views WHERE id = ?').run(id).changes > 0;
+  }
+
+  getPreferences(userId: string): Preferences | undefined {
+    const row = this.database.prepare('SELECT json FROM preferences WHERE user_id = ?').get(userId) as { json?: string } | undefined;
+    return row?.json ? JSON.parse(row.json) as Preferences : undefined;
+  }
+
+  savePreferences(userId: string, preferences: Preferences): void {
+    this.database.prepare('INSERT OR REPLACE INTO preferences (user_id, json) VALUES (?, ?)').run(userId, JSON.stringify(preferences));
   }
 }

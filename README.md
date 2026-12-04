@@ -113,6 +113,27 @@ remembers your judgement.
   paths never overlap, and the map's radar shows planned work that would
   collide before anyone writes code.
 
+## Views you ask for
+
+The workspace has no fixed dashboard. Click **New view** and say what you want
+to see — "what needs me in Billing, which codex agents are working, and
+collisions" — and it builds the view at once from its widgets, on live data,
+telling you how it understood each part. Change it the same way: "make the map
+full width, remove the feed, add track records, dark mode". Choose **Refine
+with Claude Code** (or Codex) and a designer agent reworks the layout through
+two MCP tools, `save_view` and `configure_workspace`, which can touch only that
+view and your own appearance.
+
+Twelve templates start you off — morning triage, swarm control, release
+captain, test integrity watch, provider showdown, conflict prevention, product
+owner, team lead, deep focus, audit hour, night-shift handover, blank — each
+scopable to one project. **Customize** adds, resizes, reorders, rescopes, or
+removes widgets by hand. Views can be shared with the team; appearance (theme,
+density, accent) and where the app opens are per person.
+
+A view is data, never code: twelve hand-built widgets with closed filter sets,
+validated by the host.
+
 ## The Lens
 
 Every work unit opens on the **Lens**, a review built for someone reading many

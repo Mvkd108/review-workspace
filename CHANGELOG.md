@@ -7,6 +7,37 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project uses [semantic versioning](https://semver.org/spec/v2.0.0.html).
 While the project is pre-1.0, minor versions may change the schema.
 
+## [0.9.0] — 2026-12-04
+
+Views: a GUI each person shapes by asking for it.
+
+### Added
+
+- **Views** built from a fixed catalog of twelve widgets (numbers, needs you,
+  changes, tasks, agents, activity, map, collision radar, track records, house
+  rules, orchestrator, note), each scoped by project, provider, state, or
+  metric. Views are declarative data validated by the host, never code.
+- **Ask for a view in words** (`POST /views/compose`): "what needs me in
+  Billing, codex agents, and collisions" builds it at once and says how it was
+  understood. Inside a view, sentences edit it: "make the map full width,
+  remove activity, add track records, move the map to the top".
+- **Designer agents**: pick "Refine with Claude Code/Codex" and an agent with
+  the `designer` role refines the draft through MCP `save_view` and
+  `configure_workspace`. It sees only those tools and can save only the view it
+  was asked to design.
+- **Twelve templates** for ways of working: morning triage, swarm control,
+  release captain, test integrity watch, provider showdown, conflict
+  prevention, product owner, team lead, deep focus, audit hour, night-shift
+  handover, and a blank canvas. Each can be scoped to one project.
+- **Customize mode**: add from the catalog, retitle, resize, reorder, rescope,
+  remove, write notes. Share a view with the team; others see it as a tab and
+  can make a copy, but only the owner edits it.
+- **Preferences** per person: theme (light, dark, system), density, five
+  accents, and the home the app opens on, set by hand, by sentence ("dark mode,
+  compact, ocean accent, make this my home"), or by a designer agent.
+  `GET/PATCH /preferences`.
+- Storage migration 7 (views, preferences); `views.changed` events.
+
 ## [0.8.0] — 2026-12-04
 
 Governing intent: contracts, adversaries, test strength, memory, and attention.

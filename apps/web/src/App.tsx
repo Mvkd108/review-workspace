@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { WORKSPACE_SCHEMA_VERSION, type BoardEvent, type Session, type WorkspaceSnapshot } from '@review-workspace/schema';
+import { WORKSPACE_SCHEMA_VERSION, type BoardEvent, type Preferences, type Session, type ViewSpec, type WorkspaceSnapshot } from '@review-workspace/schema';
 import { SignInRequired, api, type ApiLike } from './api';
 import { ApiContext } from './components/ApiContext';
 import { Button } from './components/Button';
@@ -7,6 +7,9 @@ import { Placeholder } from './components/EmptyState';
 import { GlobalError } from './components/ErrorBanner';
 import { Icon } from './components/Icon';
 import { IconButton } from './components/IconButton';
+import { Dialog } from './components/Dialog';
+import { ViewCanvas } from './features/views/ViewCanvas';
+import { AppearanceForm, ViewStudio } from './features/views/ViewStudio';
 import { Detail } from './features/review/Detail';
 import { MissionControl } from './features/mission/MissionControl';
 import { SignIn, TeamDialog } from './features/team/Team';
@@ -14,16 +17,32 @@ import { RegistrationForm } from './features/registration/RegistrationForm';
 import { QueuePane } from './features/workspace-queue/QueuePane';
 import type { QueueView } from './features/workspace-queue/queueMeta';
 
-type Mode = 'mission' | 'review';
+/** Mission control, the review queue, the new-view studio, or one of the person's views. */
+type Mode = 'mission' | 'review' | 'new-view' | `view:${string}`;
 const MODE_KEY = 'review-workspace.mode';
 
 function storedMode(): Mode | null {
   try {
     const value = window.localStorage.getItem(MODE_KEY);
-    return value === 'mission' || value === 'review' ? value : null;
+    return value === 'mission' || value === 'review' || value?.startsWith('view:') ? value as Mode : null;
   } catch {
     return null;
   }
+}
+
+const DEFAULT_PREFERENCES: Preferences = { theme: 'system', density: 'comfortable', accent: 'forest', home: 'mission' };
+
+/** Put a person's appearance on the document: theme, accent, density. */
+function applyPreferences(preferences: Preferences) {
+  const root = document.documentElement;
+  const systemDark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = preferences.theme === 'system' ? (systemDark ? 'dark' : 'light') : preferences.theme;
+  root.dataset.accent = preferences.accent;
+  root.dataset.density = preferences.density;
+}
+
+function homeMode(home: string): Mode {
+  return home === 'mission' || home === 'review' ? home : `view:${home}`;
 }
 
 const EMPTY: WorkspaceSnapshot = { schemaVersion: WORKSPACE_SCHEMA_VERSION, seq: 0, generatedAt: new Date(0).toISOString(), workUnits: [] };
@@ -42,6 +61,10 @@ export function App({ api: client = api }: { api?: ApiLike }) {
   const [mode, setModeState] = useState<Mode>(() => storedMode() ?? 'review');
   const [needsYou, setNeedsYou] = useState(0);
   const [showTeam, setShowTeam] = useState(false);
+  const [views, setViews] = useState<ViewSpec[]>([]);
+  const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES);
+  const [showAppearance, setShowAppearance] = useState(false);
+  const [boardTick, setBoardTick] = useState(0);
   const boardListeners = useRef(new Set<(event: BoardEvent) => void>());
   const subscribeBoard = useCallback((listener: (event: BoardEvent) => void) => {
     boardListeners.current.add(listener);
@@ -55,6 +78,27 @@ export function App({ api: client = api }: { api?: ApiLike }) {
     if (reason instanceof SignInRequired) setNeedsSignIn(true);
     else setError(reason instanceof Error ? reason.message : String(reason));
   };
+  const loadViews = useCallback(async (chooseHome: boolean) => {
+    try {
+      const [nextViews, nextPreferences] = await Promise.all([client.views(), client.preferences()]);
+      setViews(nextViews);
+      setPreferences(nextPreferences);
+      // The person's chosen home wins on first load unless they navigated somewhere themselves before.
+      if (chooseHome && storedMode() === null && nextPreferences.home !== 'mission') {
+        const home = homeMode(nextPreferences.home);
+        if (!home.startsWith('view:') || nextViews.some((view) => `view:${view.id}` === home)) setModeState(home);
+      }
+    } catch { /* views are optional; the fixed sections still work */ }
+  }, [client]);
+  useEffect(() => {
+    applyPreferences(preferences);
+    if (preferences.theme !== 'system' || typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(prefers-color-scheme: dark)');
+    const follow = () => applyPreferences(preferences);
+    query.addEventListener?.('change', follow);
+    return () => query.removeEventListener?.('change', follow);
+  }, [preferences]);
+
   const loadProjects = useCallback(async (chooseMode: boolean) => {
     try {
       const projects = await client.projects();
@@ -91,15 +135,30 @@ export function App({ api: client = api }: { api?: ApiLike }) {
     void refresh();
     void refreshArchived();
     void loadProjects(true);
+    void loadViews(true);
     return client.events(
       (event) => { setSnapshot(event.snapshot); setSelectedId((current) => current || event.snapshot.workUnits[0]?.workUnit.id || ''); },
       setConnected,
       (event) => {
+        if (event.type === 'views.changed') { void loadViews(false); return; }
         void loadProjects(false);
+        setBoardTick((value) => value + 1);
         for (const listener of boardListeners.current) listener(event);
       },
     );
   }, [client, needsSignIn]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const currentView = mode.startsWith('view:') ? views.find((view) => `view:${view.id}` === mode) : undefined;
+  const viewChanged = (view: ViewSpec | null) => {
+    if (!view) {
+      setViews((current) => current.filter((item) => `view:${item.id}` !== mode));
+      setMode('mission');
+      return;
+    }
+    setViews((current) => (current.some((item) => item.id === view.id) ? current.map((item) => (item.id === view.id ? view : item)) : [...current, view]));
+    setMode(`view:${view.id}`);
+    void loadViews(false);
+  };
 
   const openWorkUnit = (id: string) => {
     setSelectedId(id);
@@ -143,10 +202,19 @@ export function App({ api: client = api }: { api?: ApiLike }) {
                 Mission control{needsYou > 0 && <span className="nav-badge" aria-label={`${needsYou} need you`}>{needsYou}</span>}
               </button>
               <button className={mode === 'review' ? 'active' : ''} aria-current={mode === 'review' ? 'page' : undefined} onClick={() => setMode('review')}>Review queue</button>
+              {views.map((view) => {
+                const key: Mode = `view:${view.id}`;
+                const theirs = session && !session.local && session.user.id !== view.ownerId;
+                return <button key={view.id} className={`view-tab ${mode === key ? 'active' : ''}`} aria-current={mode === key ? 'page' : undefined} onClick={() => setMode(key)} title={theirs ? `Shared by ${view.ownerName}` : view.name}>
+                  <span>{view.name}</span>{theirs && <span className="shared-mark" aria-label={`shared by ${view.ownerName}`}>· {view.ownerName}</span>}
+                </button>;
+              })}
+              <button className={`new-view ${mode === 'new-view' ? 'active' : ''}`} aria-current={mode === 'new-view' ? 'page' : undefined} onClick={() => setMode('new-view')}><Icon name="plus" />New view</button>
             </nav>
           </div>
           <div className="topbar-actions">
             {session && !session.local && <span className="who">Signed in as {session.user.name}</span>}
+            <Button variant="secondary" size="small" onClick={() => setShowAppearance(true)}>Appearance</Button>
             {session?.user.role === 'owner' && <Button variant="secondary" size="small" onClick={() => setShowTeam(true)}>Team</Button>}
             {session && !session.local && <Button variant="secondary" size="small" onClick={() => void client.signOut().then(() => setNeedsSignIn(true))}>Sign out</Button>}
             <span className={`connection ${connected ? 'online' : ''}`}><i />{connected ? 'Live' : 'Reconnecting'}</span>
@@ -155,6 +223,10 @@ export function App({ api: client = api }: { api?: ApiLike }) {
           </div>
         </header>
         {error && <GlobalError>{error}</GlobalError>}
+        {mode === 'new-view' && <ViewStudio onCreated={viewChanged} />}
+        {mode.startsWith('view:') && (currentView
+          ? <ViewCanvas key={currentView.id} view={currentView} session={session} workUnits={snapshot.workUnits} refreshKey={boardTick} subscribe={subscribeBoard} onOpenWorkUnit={openWorkUnit} onChanged={viewChanged} />
+          : <Placeholder title="This view is gone." copy="It was deleted or is no longer shared. Pick another view, or make a new one." />)}
         {mode === 'mission' && <MissionControl subscribe={subscribeBoard} onOpenWorkUnit={openWorkUnit} />}
         {mode === 'review' && <div className="workspace-layout">
           <QueuePane
@@ -177,6 +249,10 @@ export function App({ api: client = api }: { api?: ApiLike }) {
         </div>}
         {showRegister && <RegistrationForm onClose={() => setShowRegister(false)} onSaved={refresh} />}
         {showTeam && <TeamDialog onClose={() => setShowTeam(false)} />}
+        {showAppearance && <Dialog onClose={() => setShowAppearance(false)} labelledBy="appearance-title">
+          <h2 id="appearance-title" className="dialog-title">Appearance</h2>
+          <AppearanceForm preferences={preferences} views={views} onSaved={setPreferences} />
+        </Dialog>}
       </div>
     </ApiContext.Provider>
   );

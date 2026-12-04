@@ -66,7 +66,7 @@ export function CodeMap({ projectId, subscribe, onOpenWorkUnit }: { projectId: s
     setDir('');
     void loadOverlay();
     const timer = setInterval(() => void loadOverlay(), REFRESH_MS);
-    const unsubscribe = subscribe((event) => { if (event.projectId === projectId) void loadOverlay(); });
+    const unsubscribe = subscribe((event) => { if (event.type === 'board.changed' && event.projectId === projectId) void loadOverlay(); });
     return () => { clearInterval(timer); unsubscribe(); };
   }, [projectId, loadOverlay, subscribe]);
 
@@ -247,7 +247,7 @@ function MapTile({ entry, rect, virtual, focused, changes, claims, presence, con
   // A file two branches change is contested ground; a folder just holds several branches' work.
   const contested = entry.kind === 'file' && keys.length > 1;
   const solo = keys.length === 1;
-  const fill = contested ? 'url(#overlap-hatch)' : solo ? agentColor(keys[0]) : keys.length > 1 ? '#efe6d6' : entry.kind === 'dir' ? '#ece7dc' : '#f6f3ed';
+  const fill = contested ? 'url(#overlap-hatch)' : solo ? agentColor(keys[0]) : keys.length > 1 ? 'var(--amber-soft)' : entry.kind === 'dir' ? 'var(--surface-3)' : 'var(--surface-2)';
   const shares = keys.map((key) => ({ key, lines: changes.filter((change) => keyOf(change) === key).reduce((sum, change) => sum + change.additions + change.deletions + 1, 0) }));
   const shareTotal = shares.reduce((sum, item) => sum + item.lines, 0) || 1;
   const big = rect.w > 70 && rect.h > 34;
@@ -263,7 +263,7 @@ function MapTile({ entry, rect, virtual, focused, changes, claims, presence, con
     onKeyDown={clickable ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpen(); } } : undefined}
   >
     <title>{label}</title>
-    <rect width={rect.w} height={rect.h} rx={4} fill={fill} fillOpacity={solo ? intensity : 1} className="tile-bg" />
+    <rect width={rect.w} height={rect.h} rx={4} style={{ fill }} fillOpacity={solo ? intensity : 1} className="tile-bg" />
     {entry.kind === 'dir' && keys.length > 1 && rect.w > 30 && rect.h > 20 && (() => {
       let offset = 6;
       const width = rect.w - 12;

@@ -1,4 +1,11 @@
 import type {
+  ComposeEditResult,
+  ComposeInput,
+  Preferences,
+  ViewInput,
+  ViewSpec,
+  ViewTemplate,
+  WidgetCatalogEntry,
   AttentionQueue,
   Brief,
   ContractInput,
@@ -110,6 +117,18 @@ export interface ApiLike {
   attention(): Promise<AttentionQueue>;
   brief(): Promise<Brief>;
   briefSeen(): Promise<void>;
+  views(): Promise<ViewSpec[]>;
+  view(id: string): Promise<ViewSpec>;
+  createView(input: ViewInput): Promise<ViewSpec>;
+  updateView(id: string, patch: Partial<ViewInput>): Promise<ViewSpec>;
+  deleteView(id: string): Promise<void>;
+  duplicateView(id: string): Promise<ViewSpec>;
+  composeView(input: ComposeInput): Promise<ComposeEditResult>;
+  viewTemplates(): Promise<ViewTemplate[]>;
+  viewCatalog(): Promise<WidgetCatalogEntry[]>;
+  fromTemplate(templateId: string, projectId?: string): Promise<ViewSpec>;
+  preferences(): Promise<Preferences>;
+  setPreferences(patch: Partial<Preferences>): Promise<Preferences>;
   threads(workUnitId: string): Promise<Thread[]>;
   thread(threadId: string): Promise<ThreadDetail>;
   createThread(workUnitId: string, input: ThreadCreateInput): Promise<ThreadDetail>;
@@ -144,7 +163,11 @@ export const api: ApiLike = {
   events: (onEvent: (event: WorkspaceEvent) => void, onState: (connected: boolean) => void, onBoard?: (event: BoardEvent) => void) => {
     const source = new EventSource('/api/v1/events');
     source.addEventListener('workspace.snapshot', (message) => onEvent(JSON.parse((message as MessageEvent<string>).data) as WorkspaceEvent));
-    if (onBoard) source.addEventListener('board.changed', (message) => onBoard(JSON.parse((message as MessageEvent<string>).data) as BoardEvent));
+    if (onBoard) {
+      const board = (message: Event) => onBoard(JSON.parse((message as MessageEvent<string>).data) as BoardEvent);
+      source.addEventListener('board.changed', board);
+      source.addEventListener('views.changed', board);
+    }
     source.onopen = () => onState(true);
     source.onerror = () => onState(false);
     return () => source.close();
@@ -198,6 +221,18 @@ export const api: ApiLike = {
   attention: () => request<AttentionQueue>('/attention'),
   brief: () => request<Brief>('/brief'),
   briefSeen: () => request<void>('/brief/seen', { method: 'POST' }),
+  views: () => request<ViewSpec[]>('/views'),
+  view: (id) => request<ViewSpec>(`/views/${encodeURIComponent(id)}`),
+  createView: (input) => request<ViewSpec>('/views', { method: 'POST', body: JSON.stringify(input) }),
+  updateView: (id, patch) => request<ViewSpec>(`/views/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  deleteView: (id) => request<void>(`/views/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  duplicateView: (id) => request<ViewSpec>(`/views/${encodeURIComponent(id)}/duplicate`, { method: 'POST' }),
+  composeView: (input) => request<ComposeEditResult>('/views/compose', { method: 'POST', body: JSON.stringify(input) }),
+  viewTemplates: () => request<ViewTemplate[]>('/views/templates'),
+  viewCatalog: () => request<WidgetCatalogEntry[]>('/views/catalog'),
+  fromTemplate: (templateId, projectId) => request<ViewSpec>('/views/from-template', { method: 'POST', body: JSON.stringify({ templateId, ...(projectId ? { projectId } : {}) }) }),
+  preferences: () => request<Preferences>('/preferences'),
+  setPreferences: (patch) => request<Preferences>('/preferences', { method: 'PATCH', body: JSON.stringify(patch) }),
   threads: (workUnitId) => request<Thread[]>(`/work-units/${encodeURIComponent(workUnitId)}/threads`),
   thread: (threadId) => request<ThreadDetail>(`/threads/${encodeURIComponent(threadId)}`),
   createThread: (workUnitId, input) => request<ThreadDetail>(`/work-units/${encodeURIComponent(workUnitId)}/threads`, { method: 'POST', body: JSON.stringify(input) }),

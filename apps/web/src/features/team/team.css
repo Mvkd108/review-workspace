@@ -6,10 +6,10 @@
 .issued-token code { font-family: 'DM Mono', monospace; font-size: 12px; overflow-wrap: anywhere; user-select: all; }
 .issued-token span { color: var(--muted); font-size: 11px; }
 .team-list { list-style: none; margin: 0 0 14px; padding: 0; border: 1px solid var(--line); border-radius: 10px; }
-.team-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-top: 1px solid #f0ece4; font-size: 12px; }
+.team-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--surface-3); font-size: 12px; }
 .team-list li:first-child { border-top: 0; }
 .team-empty { color: var(--muted); }
 .team-role { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; margin-left: 6px; }
 .team-actions { display: flex; gap: 6px; }
 .team-add { display: grid; grid-template-columns: 1fr 140px auto; gap: 10px; align-items: end; }
-.team-add label { display: grid; gap: 6px; font-size: 11px; font-weight: 600; color: #545047; }
+.team-add label { display: grid; gap: 6px; font-size: 11px; font-weight: 600; color: var(--ink-2); }

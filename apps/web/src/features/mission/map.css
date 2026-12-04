@@ -5,10 +5,10 @@
 .map-toolbar select { width: auto; height: 30px; font-size: 12px; }
 .map-crumbs { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; font-size: 12px; }
 .map-crumbs button { border: 0; background: none; padding: 3px 5px; border-radius: 5px; cursor: pointer; color: var(--accent); font-weight: 600; font-family: 'DM Mono', monospace; font-size: 12px; }
-.map-crumbs button[aria-current] { color: var(--ink); background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+.map-crumbs button[aria-current] { color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .map-crumbs > span { display: inline-flex; align-items: center; color: var(--faint); }
 .map-hint { margin-left: auto; font-size: 10px; color: var(--faint); }
-.map-frame { border: 1px solid var(--line); border-radius: 12px; background: #fbfaf6; overflow: hidden; }
+.map-frame { border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); overflow: hidden; }
 .map-frame svg { display: block; }
 .map-empty { fill: var(--muted); font-size: 13px; }
 
@@ -39,14 +39,14 @@
 
 .map-side { display: grid; gap: 14px; }
 .radar-list { list-style: none; margin: 0; padding: 0; }
-.radar-list li { padding: 12px 16px; border-top: 1px solid #f0ece4; display: grid; gap: 8px; }
+.radar-list li { padding: 12px 16px; border-top: 1px solid var(--surface-3); display: grid; gap: 8px; }
 .radar-list li:first-child { border-top: 0; }
 .radar-kind { margin: 0; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
 .radar-conflict .radar-kind { color: var(--red); }
 .radar-overlap .radar-kind { color: var(--amber); }
 .radar-sides { display: grid; gap: 6px; }
 .radar-side { text-align: left; border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 7px 10px; display: grid; gap: 2px; cursor: pointer; font: inherit; }
-.radar-side:hover { border-color: var(--line-strong); background: #fff; }
+.radar-side:hover { border-color: var(--line-strong); background: var(--surface); }
 .radar-side strong { font-size: 12px; }
 .radar-side span { font-size: 10px; color: var(--muted); }
 .radar-side code, .radar-paths code, .presence-main code { font-family: 'DM Mono', monospace; font-size: 10px; }
@@ -65,9 +65,9 @@
 .presence-main strong span { font-weight: 500; color: var(--muted); font-size: 10px; margin-left: 4px; }
 .presence-time { font-size: 10px; color: var(--muted); }
 
-.board-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; padding: 2px; background: #fff; margin-top: 12px; }
+.board-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; padding: 2px; background: var(--surface); margin-top: 12px; }
 .board-toggle button { border: 0; background: none; padding: 5px 14px; border-radius: 7px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
-.board-toggle button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.board-toggle button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
 .toggle-badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--red); color: #fff; font-size: 9px; display: inline-grid; place-items: center; }
 
 @media (max-width: 1300px) { .code-map { grid-template-columns: 1fr; } }

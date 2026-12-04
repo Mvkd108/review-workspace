@@ -158,7 +158,7 @@ export function BriefView({ onOpenWorkUnit, refreshKey }: { onOpenWorkUnit: (id:
   </div>;
 }
 
-function TrackRecords({ records }: { records: TrackRecord[] }) {
+export function TrackRecords({ records }: { records: TrackRecord[] }) {
   const areas = [...new Set(records.map((record) => record.area))];
   return <section className="panel mission-panel" aria-labelledby="records-title">
     <div className="panel-title"><span id="records-title"><Icon name="agent" />Track records</span><span className="panel-count">routes “auto” work</span></div>
@@ -183,7 +183,7 @@ function TrackRecords({ records }: { records: TrackRecord[] }) {
   </section>;
 }
 
-function HouseRules({ rules, onChanged }: { rules: Policy[]; onChanged: () => Promise<void> }) {
+export function HouseRules({ rules, onChanged }: { rules: Policy[]; onChanged: () => Promise<void> }) {
   const api = useApi();
   const [text, setText] = useState('');
   const [pattern, setPattern] = useState('');

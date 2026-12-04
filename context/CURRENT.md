@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-12-04
+Last updated: 2026-12-04 (views, 0.9.0)
 
 The work-unit vocabulary in the schema is:
 `visibility` (`active`/`archived`) is persisted and operator-controlled, while
@@ -15,6 +15,28 @@ commit `bebd094`. The repository was renamed from `GenUI-Harness` to
 
 The read-only agent channel and the first T3 Code parity slice (managed
 threads) are also implemented.
+
+## Views (2026-12-04, schema 0.9.0)
+
+The owner asked for a GUI each person shapes by describing it, configurable by
+agents, with many templates. Built:
+
+- Host `views.ts`: `WIDGET_CATALOG` (12 widgets), `validateWidgets` (closed
+  types and filters, max 24), `composeFromPrompt` (keyword intents with project
+  and provider detection, an "understood" line each), `editFromPrompt`
+  (remove/add/wider/narrower/full width/move to top or bottom),
+  `preferencesFromPrompt`, `VIEW_TEMPLATES` (12), and `ViewService` (CRUD with
+  owner-only edits, shared views, compose, templates, preferences, designer
+  refinement). Migration 7. Routes `/views*`, `/preferences`. MCP
+  `save_view`/`configure_workspace` for the new `designer` role only.
+  `BoardEvent` is a union: `board.changed` | `views.changed`.
+- Web `features/views/`: `ViewCanvas` (ask bar, customize mode, 3-column grid),
+  `widgets.tsx` (reuses Activity, OrchestratorPanel, TrackRecords, HouseRules,
+  CodeMap), `useViewData`, `ViewStudio` (describe or pick a template) and
+  `AppearanceForm`. View tabs and New view in the top nav; Appearance dialog.
+- Theming: colour tokens (`--surface*`, `--ink-2`, `--on-ink`,
+  `--accent-strong`, …) replaced hardcoded colours; `data-theme`,
+  `data-accent`, `data-density` on `<html>`.
 
 ## Governing intent (2026-12-04, schema 0.8.0)
 

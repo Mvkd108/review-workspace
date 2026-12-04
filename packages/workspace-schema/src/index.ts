@@ -1,4 +1,4 @@
-export const WORKSPACE_SCHEMA_VERSION = '0.8.0' as const;
+export const WORKSPACE_SCHEMA_VERSION = '0.9.0' as const;
 
 /**
  * How current the evidence in a snapshot is. `fresh` means every active work
@@ -252,7 +252,7 @@ export type ProviderKind = 'claude-code' | 'codex';
 export type RuntimeMode = 'plan' | 'supervised' | 'auto-accept-edits' | 'auto' | 'full-access';
 
 /** A worker does a task in a worktree; an orchestrator plans and drives workers for a project. */
-export type ThreadRole = 'worker' | 'orchestrator' | 'adversary';
+export type ThreadRole = 'worker' | 'orchestrator' | 'adversary' | 'designer';
 
 /** `running` while a turn's provider process is alive; otherwise `idle`. */
 export type ThreadStatus = 'idle' | 'running';
@@ -509,7 +509,7 @@ export interface Session {
 }
 
 /** Messages on the workspace event stream besides snapshots. */
-export type BoardEvent = { type: 'board.changed'; seq: number; projectId: string };
+export type BoardEvent = { type: 'board.changed'; seq: number; projectId: string } | { type: 'views.changed'; seq: number; viewId: string };
 
 
 // ---------------------------------------------------------------------------
@@ -1006,4 +1006,122 @@ export interface Brief {
   rulesLearned: number;
   needsYou: QueueEntry[];
   headline: string;
+}
+
+
+// ---------------------------------------------------------------------------
+// Views (0.9.0): a GUI each person shapes by asking for it. A view is a
+// declarative layout of widgets from a fixed, hand-built catalog, each bound to
+// live data through filters. Views are data, never code: a composed view can
+// only arrange what the catalog already renders.
+// ---------------------------------------------------------------------------
+
+export type WidgetType =
+  | 'stats'
+  | 'attention'
+  | 'changes'
+  | 'tasks'
+  | 'agents'
+  | 'activity'
+  | 'map'
+  | 'radar'
+  | 'track-records'
+  | 'house-rules'
+  | 'orchestrator'
+  | 'note';
+
+export type StatMetric = 'needs-you' | 'cleared' | 'running-agents' | 'open-tasks' | 'adversary-breaks' | 'contracts-violated' | 'rules-learned' | 'turns';
+
+export interface WidgetFilter {
+  /** Limit to one project. */
+  projectId?: string;
+  dispositions?: Disposition[];
+  statuses?: TaskStatus[];
+  provider?: ProviderKind;
+  /** Only changes or tasks with problems. */
+  flaggedOnly?: boolean;
+  metrics?: StatMetric[];
+  limit?: number;
+  /** Text for a note widget. */
+  text?: string;
+}
+
+export interface Widget {
+  id: string;
+  type: WidgetType;
+  title: string;
+  /** Columns of a three-column grid. */
+  span: 1 | 2 | 3;
+  filter: WidgetFilter;
+}
+
+export interface ViewSpec {
+  id: string;
+  name: string;
+  ownerId: string;
+  ownerName: string;
+  /** Shared views appear for everyone on the workspace; only the owner edits them. */
+  shared: boolean;
+  /** What the person asked for, kept so the view can be recomposed. */
+  prompt?: string;
+  widgets: Widget[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ViewInput {
+  name: string;
+  widgets: Omit<Widget, 'id'>[] | Widget[];
+  shared?: boolean;
+  prompt?: string;
+}
+
+export interface ComposeInput {
+  /** What the person wants to see, in their words. */
+  prompt: string;
+  /** Recompose an existing view instead of creating one. */
+  viewId?: string;
+  /** Ask an agent to refine the instant draft. */
+  refineWith?: ProviderKind;
+}
+
+export interface ComposeResult {
+  view: ViewSpec;
+  /** How the request was understood, one line per widget. */
+  understood: string[];
+  /** Set when an agent is refining the draft; the view updates when it finishes. */
+  threadId?: string;
+}
+
+/** The widget catalog: what each widget shows and which filters it honours. */
+export interface WidgetCatalogEntry {
+  type: WidgetType;
+  title: string;
+  description: string;
+  filters: (keyof WidgetFilter)[];
+  defaultSpan: 1 | 2 | 3;
+}
+
+/** How the workspace looks and where it opens, per person. Agents may change it on request. */
+export interface Preferences {
+  theme: 'light' | 'dark' | 'system';
+  density: 'comfortable' | 'compact';
+  accent: 'forest' | 'ocean' | 'plum' | 'amber' | 'graphite';
+  /** Where the app opens: mission control, the review queue, or one of the person's views. */
+  home: string;
+}
+
+/** A starting point for a view: a named layout for a way of working. */
+export interface ViewTemplate {
+  id: string;
+  name: string;
+  description: string;
+  /** Who it is for, in a phrase. */
+  forWhom: string;
+  widgets: Omit<Widget, 'id'>[];
+}
+
+export interface ComposeEditResult extends ComposeResult {
+  /** True when the request was understood as an edit of the current view rather than a new layout. */
+  edited: boolean;
 }

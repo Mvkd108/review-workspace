@@ -38,6 +38,7 @@ import { MapService } from './map.js';
 import { PolicyService } from './policy.js';
 import { ProofService } from './proof-service.js';
 import { ScratchSpace } from './verification.js';
+import { ViewService } from './views.js';
 import { buildLens, type LensThread } from './lens.js';
 import { ThreadConflictError } from './thread-service.js';
 
@@ -194,6 +195,8 @@ export class WorkspaceService {
   readonly policies: PolicyService;
   /** Contracts, adversaries, mutation, behaviour, track records, and attention. */
   readonly proof: ProofService;
+  /** Views (layouts) people compose by asking, and their preferences. */
+  readonly layouts: ViewService;
   private stopping = false;
   private boardSeq = 0;
   private readonly boardTimers = new Map<string, NodeJS.Timeout>();
@@ -256,7 +259,17 @@ export class WorkspaceService {
       refresh: (unit) => this.refresh({ worktreePaths: [unit.worktreePath] }),
       onChanged: (projectId) => { if (projectId) this.emitBoard(projectId); },
     });
-    this.mcp = new McpServer(this.board, this.threads, this.proof, this.policies);
+    this.layouts = new ViewService({
+      store,
+      threads: this.threads,
+      scratchDirectory: path.join(store.dataDirectory, 'run'),
+      onChanged: (viewId) => {
+        if (this.stopping) return;
+        const event: BoardEvent = { type: 'views.changed', seq: ++this.boardSeq, viewId };
+        for (const subscriber of this.subscribers) subscriber(event);
+      },
+    });
+    this.mcp = new McpServer(this.board, this.threads, this.proof, this.policies, this.layouts);
   }
 
   private async checkpointTurn(thread: Thread, outcome: TurnOutcome): Promise<void> {

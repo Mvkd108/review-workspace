@@ -7,6 +7,14 @@ board over MCP, the orchestrator with sub-agent swarms, supervised approvals for
 Claude Code, mission control, team access, and the review layer — the Lens,
 Replay, comments to agents, and the living map with a collision radar.
 
+Views follow-ups, after real use:
+- Try designer refinement with the real Claude Code and Codex CLIs (verified
+  here only with the stand-ins); tune the designer preamble from what they do.
+- Widen the composer's vocabulary from the prompts people actually type.
+- Drag-and-drop arrangement; per-widget refresh rates; more widgets (gate
+  runs, approvals, cost/turn budgets) as people ask for them.
+- Diff fixtures and Lens colours in dark mode still use light-tuned tints.
+
 Governing intent follow-ups, after real use:
 - Run the whole loop with real Claude Code and Codex: orchestrator proposes
   contracts, a person approves, builders work, a Codex adversary attacks Claude

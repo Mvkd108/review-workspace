@@ -102,7 +102,7 @@ export function MissionControl({ subscribe, onOpenWorkUnit }: MissionControlProp
   useEffect(() => subscribe((event) => {
     void loadSummaries();
     if (selectedRef.current === BRIEF) setTick((value) => value + 1);
-    if (event.projectId === selectedRef.current) void loadOverview(event.projectId);
+    if (event.type === 'board.changed' && event.projectId === selectedRef.current) void loadOverview(event.projectId);
   }), [subscribe, loadSummaries, loadOverview]);
 
   const refresh = async () => {
@@ -398,7 +398,7 @@ function Agents({ threads, tasks }: { threads: Thread[]; tasks: Task[] }) {
   </section>;
 }
 
-function OrchestratorPanel({ projectId, orchestrator, onChanged }: { projectId: string; orchestrator: Thread | undefined; onChanged: () => Promise<void> }) {
+export function OrchestratorPanel({ projectId, orchestrator, onChanged }: { projectId: string; orchestrator: Thread | undefined; onChanged: () => Promise<void> }) {
   const api = useApi();
   const [events, setEvents] = useState<ThreadEvent[]>([]);
   const [thread, setThread] = useState<Thread | undefined>(orchestrator);
@@ -462,7 +462,7 @@ function OrchestratorPanel({ projectId, orchestrator, onChanged }: { projectId: 
   </section>;
 }
 
-function Activity({ projectId, entries, tasks, onChanged }: { projectId: string; entries: BoardEntry[]; tasks: Task[]; onChanged: () => Promise<void> }) {
+export function Activity({ projectId, entries, tasks, onChanged }: { projectId: string; entries: BoardEntry[]; tasks: Task[]; onChanged: () => Promise<void> }) {
   const api = useApi();
   const [text, setText] = useState('');
   const [kind, setKind] = useState<BoardEntry['kind']>('note');

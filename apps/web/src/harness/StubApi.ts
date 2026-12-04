@@ -1,6 +1,7 @@
-import type { AttentionQueue, Brief, Policy, Proof, Lens, ReviewCommentInput, Actor, Approval, BoardEntry, BoardEvent, Project, ProjectOverview, Task, Thread, ThreadDetail, ThreadEvent, ThreadItem, ThreadStreamEvent, User, WorkUnitView, WorkspaceSnapshot } from '@review-workspace/schema';
+import type { Preferences, ViewSpec, Widget, AttentionQueue, Brief, Policy, Proof, Lens, ReviewCommentInput, Actor, Approval, BoardEntry, BoardEvent, Project, ProjectOverview, Task, Thread, ThreadDetail, ThreadEvent, ThreadItem, ThreadStreamEvent, User, WorkUnitView, WorkspaceSnapshot } from '@review-workspace/schema';
 import type { ApiLike } from '../api';
 import type { Fixture } from '../fixtures/workspaces';
+import { DEMO_CATALOG, DEMO_PREFERENCES, DEMO_TEMPLATES, demoCompose } from '../fixtures/views';
 
 /** An in-memory ApiLike that serves a fixture snapshot and mutates on archive. */
 export type StubApi = ApiLike & { sentComments: { workUnitId: string; input: ReviewCommentInput }[] };
@@ -130,7 +131,48 @@ export function stubApi(fixture: Fixture, options?: { failWorkspace?: boolean })
   };
   let seen = false;
 
+  // Views and preferences, in memory.
+  const views: ViewSpec[] = structuredClone(fixture.views ?? []);
+  let preferences: Preferences = { ...DEMO_PREFERENCES };
+  const viewsChanged = (viewId: string) => { boardSeq += 1; for (const listener of boardListeners) listener({ type: 'views.changed', seq: boardSeq, viewId }); };
+  const withIds = (widgets: (Omit<Widget, 'id'> | Widget)[]): Widget[] => widgets.map((widget, index) => ({ ...widget, id: 'id' in widget && widget.id ? widget.id : `w-${Date.now().toString(36)}-${index}` }));
+  const requireView = (id: string) => {
+    const view = views.find((item) => item.id === id);
+    if (!view) throw new Error('That view no longer exists.');
+    return view;
+  };
+  const putView = (view: ViewSpec) => {
+    const index = views.findIndex((item) => item.id === view.id);
+    if (index >= 0) views[index] = view; else views.push(view);
+    return structuredClone(view);
+  };
+  const newView = (name: string, widgets: (Omit<Widget, 'id'> | Widget)[], prompt?: string): ViewSpec => putView({ id: `view-${views.length + 1}-${Date.now().toString(36)}`, name, ownerId: 'local', ownerName: 'You', shared: false, widgets: withIds(widgets), createdAt: now(), updatedAt: now(), ...(prompt ? { prompt } : {}) });
+
   return {
+    views: async () => structuredClone(views),
+    view: async (id) => structuredClone(requireView(id)),
+    createView: async (input) => newView(input.name, input.widgets, input.prompt),
+    updateView: async (id, patch) => putView({ ...requireView(id), ...patch, widgets: patch.widgets ? withIds(patch.widgets) : requireView(id).widgets, updatedAt: now() }),
+    deleteView: async (id) => { views.splice(views.indexOf(requireView(id)), 1); },
+    duplicateView: async (id) => { const view = requireView(id); return newView(`${view.name} (copy)`, view.widgets.map(({ id: _id, ...rest }) => rest)); },
+    composeView: async (input) => {
+      const dark = /dark mode/i.test(input.prompt);
+      if (dark) { preferences = { ...preferences, theme: 'dark' }; viewsChanged('preferences'); }
+      const current = input.viewId ? requireView(input.viewId) : undefined;
+      const result = demoCompose(input.prompt, current);
+      const view = current ? putView({ ...current, widgets: withIds(result.widgets), updatedAt: now() }) : newView(input.prompt.split(/[,.]/)[0]!.slice(0, 40), result.widgets, input.prompt);
+      return { view, understood: [...result.understood, ...(dark ? ['Dark theme'] : [])], edited: result.edited, ...(input.refineWith ? { threadId: 'thread-designer' } : {}) };
+    },
+    viewTemplates: async () => structuredClone(DEMO_TEMPLATES),
+    viewCatalog: async () => structuredClone(DEMO_CATALOG),
+    fromTemplate: async (templateId, projectId) => {
+      const template = DEMO_TEMPLATES.find((item) => item.id === templateId);
+      if (!template) throw new Error('Template not found.');
+      const project = projectId ? requireProject(projectId) : undefined;
+      return newView(project ? `${template.name} — ${project.name}` : template.name, template.widgets.map((widget) => ({ ...widget, filter: project && widget.type !== 'note' && widget.type !== 'track-records' ? { ...widget.filter, projectId: project.id } : widget.filter })));
+    },
+    preferences: async () => ({ ...preferences }),
+    setPreferences: async (patch) => { preferences = { ...preferences, ...patch }; viewsChanged('preferences'); return { ...preferences }; },
     proof: async (workUnitId) => proofFor(workUnitId),
     runProof: async (workUnitId, action) => (action === 'attack' ? { threadId: 'thread-adversary' } : proofFor(workUnitId)),
     setContract: async (taskId, input) => {

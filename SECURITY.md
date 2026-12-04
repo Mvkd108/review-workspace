@@ -82,6 +82,15 @@ Full access, so a teammate's account is equivalent to shell access as the user
 running the host. Members differ from owners only in managing users. Only give
 accounts to people you would give that access.
 
+**Views are data, not code.** A view, whether composed from a sentence or
+saved by a designer agent, is a list of widgets from a fixed catalog with
+closed filter sets; the host refuses unknown widget types and drops unknown
+filters, so no agent can put markup or script on the page. Designer agents run
+read-only, see only `save_view`, `configure_workspace`, and `whoami`, may save
+only the view they were started for, and change only the appearance of the
+person who asked. Only a view's owner can edit or delete it; shared views are
+read-only to others.
+
 ## Things that are in scope
 
 - Executing a gate that was never approved, or executing a definition that

@@ -5,8 +5,8 @@ import test from 'node:test';
 test('published JSON schema and OpenAPI share the package version', async () => {
   const schema = JSON.parse(await readFile(new URL('../schema/workspace.schema.json', import.meta.url)));
   const openapi = JSON.parse(await readFile(new URL('../openapi.json', import.meta.url)));
-  assert.equal(schema.properties.schemaVersion.const, '0.8.0');
-  assert.equal(openapi.info.version, '0.8.0');
+  assert.equal(schema.properties.schemaVersion.const, '0.9.0');
+  assert.equal(openapi.info.version, '0.9.0');
 });
 
 // Never release with the schema, the OpenAPI document,
@@ -99,6 +99,17 @@ test('0.8.0 documents contracts, proof, house rules, track records, attention, a
   assert.deepEqual(schema.$defs.queueEntry.properties.disposition.enum, ['needs-you', 'audit', 'cleared']);
   assert.deepEqual(schema.$defs.queueEntry.not, { required: ['score'] }, 'the queue never carries a numeric score');
   for (const route of ['/tasks/{taskId}/contract/approve', '/work-units/{id}/proof/attack', '/work-units/{id}/proof/mutation', '/attention', '/brief', '/policies', '/track-records', '/projects/{projectId}/plan']) {
+    assert.ok(openapi.paths[route], `OpenAPI documents ${route}`);
+  }
+});
+
+test('0.9.0 documents views, widgets, templates, and preferences', async () => {
+  const schema = JSON.parse(await readFile(new URL('../schema/workspace.schema.json', import.meta.url)));
+  const openapi = JSON.parse(await readFile(new URL('../openapi.json', import.meta.url)));
+  assert.equal(schema.$defs.widget.properties.type.enum.length, 12);
+  assert.equal(schema.$defs.widget.properties.filter.additionalProperties, false, 'widget filters are a closed set');
+  assert.deepEqual(schema.$defs.preferences.properties.theme.enum, ['light', 'dark', 'system']);
+  for (const route of ['/views', '/views/compose', '/views/templates', '/views/catalog', '/views/from-template', '/views/{viewId}', '/views/{viewId}/duplicate', '/preferences']) {
     assert.ok(openapi.paths[route], `OpenAPI documents ${route}`);
   }
 });
