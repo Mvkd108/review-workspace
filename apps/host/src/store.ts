@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { Actor, Approval, BoardEntry, Checkpoint, GateDefinition, GateRun, Project, Task, TaskScope, Thread, ThreadEvent, ThreadItem, User, WorkUnit, WorkUnitVisibility } from '@review-workspace/schema';
+import type { AdversaryFinding, AdversaryRound, Policy, TaskContract, Actor, Approval, BoardEntry, Checkpoint, GateDefinition, GateRun, Project, Task, TaskScope, Thread, ThreadEvent, ThreadItem, User, WorkUnit, WorkUnitVisibility } from '@review-workspace/schema';
 import { isWithinPath } from './paths.js';
 
 export { isWithinPath };
@@ -9,7 +9,7 @@ export { isWithinPath };
 type SqlValue = string | number | bigint | null;
 
 /** The storage schema version, tracked with SQLite's PRAGMA user_version. */
-export const DATABASE_SCHEMA_VERSION = 5;
+export const DATABASE_SCHEMA_VERSION = 6;
 
 interface Migration {
   version: number;
@@ -240,6 +240,62 @@ const MIGRATIONS: ReadonlyArray<Migration> = [
           deletions INTEGER NOT NULL
         );
         CREATE INDEX IF NOT EXISTS checkpoints_by_unit ON checkpoints(work_unit_id, seq);
+      `);
+    },
+  },
+  {
+    // Version 6: contracts, proof reports, adversary rounds, house rules, outcomes, audits.
+    version: 6,
+    up(database) {
+      if (!tableHasColumn(database, 'tasks', 'contract_json')) database.exec('ALTER TABLE tasks ADD COLUMN contract_json TEXT');
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS reports (
+          work_unit_id TEXT NOT NULL REFERENCES work_units(id) ON DELETE CASCADE,
+          kind TEXT NOT NULL,
+          fingerprint TEXT NOT NULL,
+          json TEXT NOT NULL,
+          at TEXT NOT NULL,
+          PRIMARY KEY (work_unit_id, kind)
+        );
+        CREATE TABLE IF NOT EXISTS adversary_rounds (
+          id TEXT PRIMARY KEY,
+          work_unit_id TEXT NOT NULL REFERENCES work_units(id) ON DELETE CASCADE,
+          json TEXT NOT NULL,
+          started_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS adversary_findings (
+          id TEXT PRIMARY KEY,
+          work_unit_id TEXT NOT NULL REFERENCES work_units(id) ON DELETE CASCADE,
+          round_id TEXT NOT NULL,
+          json TEXT NOT NULL,
+          at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS policies (
+          id TEXT PRIMARY KEY,
+          project_id TEXT,
+          json TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS outcomes (
+          id TEXT PRIMARY KEY,
+          provider TEXT NOT NULL,
+          area TEXT NOT NULL,
+          work_unit_id TEXT,
+          json TEXT NOT NULL,
+          at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS audits (
+          work_unit_id TEXT NOT NULL,
+          fingerprint TEXT NOT NULL,
+          result TEXT NOT NULL,
+          by_user TEXT NOT NULL,
+          at TEXT NOT NULL,
+          PRIMARY KEY (work_unit_id, fingerprint)
+        );
+        CREATE TABLE IF NOT EXISTS user_state (
+          user_id TEXT PRIMARY KEY,
+          last_seen TEXT NOT NULL
+        );
       `);
     },
   },
@@ -592,15 +648,17 @@ export class WorkspaceStore {
   saveTask(task: Task): void {
     this.database.prepare(`
       INSERT INTO tasks (id, project_id, parent_task_id, title, description, status, repository_root, work_unit_id,
-        assignee_thread_id, claims_json, created_by_json, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        assignee_thread_id, claims_json, created_by_json, created_at, updated_at, contract_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET title=excluded.title, description=excluded.description, status=excluded.status,
         repository_root=excluded.repository_root, work_unit_id=excluded.work_unit_id,
-        assignee_thread_id=excluded.assignee_thread_id, claims_json=excluded.claims_json, updated_at=excluded.updated_at
+        assignee_thread_id=excluded.assignee_thread_id, claims_json=excluded.claims_json, updated_at=excluded.updated_at,
+        contract_json=excluded.contract_json
     `).run(
       task.id, task.projectId, task.parentTaskId ?? null, task.title, task.description, task.status,
       task.repositoryRoot ?? null, task.workUnitId ?? null, task.assigneeThreadId ?? null,
       JSON.stringify(task.claims), JSON.stringify(task.createdBy), task.createdAt, task.updatedAt,
+      task.contract ? JSON.stringify(task.contract) : null,
     );
   }
 
@@ -619,6 +677,7 @@ export class WorkspaceStore {
       ...(row.work_unit_id ? { workUnitId: String(row.work_unit_id) } : {}),
       ...(row.assignee_thread_id ? { assigneeThreadId: String(row.assignee_thread_id) } : {}),
       claims: JSON.parse(String(row.claims_json)) as string[],
+      ...(row.contract_json ? { contract: JSON.parse(String(row.contract_json)) as TaskContract } : {}),
       createdBy: parseActor(row.created_by_json)!,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
@@ -751,5 +810,83 @@ export class WorkspaceStore {
     if (!row?.item_json) return undefined;
     const item = JSON.parse(row.item_json) as { paths?: string[] };
     return item.paths?.length ? { paths: item.paths, at: String(row.at) } : undefined;
+  }
+
+  // --- proof, memory, attention -------------------------------------------
+
+  saveReport(workUnitId: string, kind: string, fingerprint: string, value: unknown): void {
+    this.database.prepare('INSERT OR REPLACE INTO reports (work_unit_id, kind, fingerprint, json, at) VALUES (?, ?, ?, ?, ?)')
+      .run(workUnitId, kind, fingerprint, JSON.stringify(value), new Date().toISOString());
+  }
+
+  getReport<T>(workUnitId: string, kind: string): { fingerprint: string; value: T } | undefined {
+    const row = this.database.prepare('SELECT fingerprint, json FROM reports WHERE work_unit_id = ? AND kind = ?').get(workUnitId, kind) as { fingerprint?: string; json?: string } | undefined;
+    return row?.json ? { fingerprint: String(row.fingerprint), value: JSON.parse(row.json) as T } : undefined;
+  }
+
+  saveRound(round: AdversaryRound): void {
+    this.database.prepare('INSERT OR REPLACE INTO adversary_rounds (id, work_unit_id, json, started_at) VALUES (?, ?, ?, ?)').run(round.id, round.workUnitId, JSON.stringify(round), round.startedAt);
+  }
+
+  listRounds(workUnitId?: string): AdversaryRound[] {
+    const rows = (workUnitId
+      ? this.database.prepare('SELECT json FROM adversary_rounds WHERE work_unit_id = ? ORDER BY started_at').all(workUnitId)
+      : this.database.prepare('SELECT json FROM adversary_rounds ORDER BY started_at').all()) as { json: string }[];
+    return rows.map((row) => JSON.parse(row.json) as AdversaryRound);
+  }
+
+  saveFinding(finding: AdversaryFinding): void {
+    this.database.prepare('INSERT OR REPLACE INTO adversary_findings (id, work_unit_id, round_id, json, at) VALUES (?, ?, ?, ?, ?)').run(finding.id, finding.workUnitId, finding.roundId, JSON.stringify(finding), finding.at);
+  }
+
+  listFindings(workUnitId: string): AdversaryFinding[] {
+    const rows = this.database.prepare('SELECT json FROM adversary_findings WHERE work_unit_id = ? ORDER BY at').all(workUnitId) as { json: string }[];
+    return rows.map((row) => JSON.parse(row.json) as AdversaryFinding);
+  }
+
+  savePolicy(policy: Policy): void {
+    this.database.prepare('INSERT OR REPLACE INTO policies (id, project_id, json, created_at) VALUES (?, ?, ?, ?)').run(policy.id, policy.projectId ?? null, JSON.stringify(policy), policy.createdAt);
+  }
+
+  listPolicies(): Policy[] {
+    const rows = this.database.prepare('SELECT json FROM policies ORDER BY created_at').all() as { json: string }[];
+    return rows.map((row) => JSON.parse(row.json) as Policy);
+  }
+
+  deletePolicy(id: string): boolean {
+    return this.database.prepare('DELETE FROM policies WHERE id = ?').run(id).changes > 0;
+  }
+
+  saveOutcome(id: string, provider: string, area: string, workUnitId: string | undefined, value: unknown): void {
+    this.database.prepare('INSERT OR REPLACE INTO outcomes (id, provider, area, work_unit_id, json, at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(id, provider, area, workUnitId ?? null, JSON.stringify(value), new Date().toISOString());
+  }
+
+  listOutcomes<T>(): (T & { provider: string; area: string; at: string })[] {
+    const rows = this.database.prepare('SELECT provider, area, json, at FROM outcomes ORDER BY at').all() as { provider: string; area: string; json: string; at: string }[];
+    return rows.map((row) => ({ ...(JSON.parse(row.json) as T), provider: row.provider, area: row.area, at: row.at }));
+  }
+
+  saveAudit(workUnitId: string, fingerprint: string, result: 'clean' | 'defect', by: string): void {
+    this.database.prepare('INSERT OR REPLACE INTO audits (work_unit_id, fingerprint, result, by_user, at) VALUES (?, ?, ?, ?, ?)').run(workUnitId, fingerprint, result, by, new Date().toISOString());
+  }
+
+  listAudits(): { workUnitId: string; fingerprint: string; result: 'clean' | 'defect'; at: string }[] {
+    const rows = this.database.prepare('SELECT * FROM audits ORDER BY at').all() as Record<string, SqlValue>[];
+    return rows.map((row) => ({ workUnitId: String(row.work_unit_id), fingerprint: String(row.fingerprint), result: String(row.result) as 'clean' | 'defect', at: String(row.at) }));
+  }
+
+  lastSeen(userId: string): string | undefined {
+    const row = this.database.prepare('SELECT last_seen FROM user_state WHERE user_id = ?').get(userId) as { last_seen?: string } | undefined;
+    return row?.last_seen;
+  }
+
+  markSeen(userId: string, at = new Date().toISOString()): void {
+    this.database.prepare('INSERT OR REPLACE INTO user_state (user_id, last_seen) VALUES (?, ?)').run(userId, at);
+  }
+
+  countTurnsSince(since: string): number {
+    const row = this.database.prepare(`SELECT COUNT(*) AS n FROM thread_events WHERE at > ? AND item_json LIKE '%"kind":"turn-finished"%'`).get(since) as { n: number };
+    return Number(row.n);
   }
 }

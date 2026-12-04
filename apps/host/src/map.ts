@@ -11,7 +11,7 @@ import type {
   Task,
   WorkUnitView,
 } from '@review-workspace/schema';
-import type { BoardService } from './board.js';
+import { claimsOverlap, type BoardService } from './board.js';
 import { canonicalPath } from './paths.js';
 import { runGit } from './process.js';
 import type { WorkspaceStore } from './store.js';
@@ -165,7 +165,7 @@ export class MapService {
       changes,
       claims,
       presence,
-      collisions: await this.collisions(views, roots, taskByUnit),
+      collisions: [...await this.collisions(views, roots, taskByUnit), ...this.predicted(tasks, project.repositories[0] ?? '')],
       generatedAt: new Date().toISOString(),
     };
   }
@@ -213,6 +213,29 @@ export class MapService {
       }
     }
     return collisions.sort((x, y) => (x.kind === y.kind ? y.paths.length - x.paths.length : x.kind === 'conflict' ? -1 : 1));
+  }
+
+  /**
+   * Planned collisions: open tasks whose claimed ground (contract blast radius,
+   * else claims) overlaps, where at least one has not started. Seen before a
+   * line is written, so the orchestrator can sequence instead of colliding.
+   */
+  private predicted(tasks: Task[], defaultRoot: string): MapCollision[] {
+    const open = tasks.filter((task) => ['todo', 'in-progress', 'blocked', 'review'].includes(task.status));
+    const ground = (task: Task) => (task.contract?.blastRadius.length ? task.contract.blastRadius : task.claims);
+    const result: MapCollision[] = [];
+    for (let i = 0; i < open.length; i += 1) {
+      for (let j = i + 1; j < open.length; j += 1) {
+        const a = open[i]!;
+        const b = open[j]!;
+        if (a.status !== 'todo' && b.status !== 'todo') continue;
+        const shared = ground(a).filter((x) => ground(b).some((y) => claimsOverlap(x, y)));
+        if (shared.length === 0) continue;
+        const side = (task: Task): MapCollisionSide => ({ workUnitId: task.workUnitId ?? '', taskId: task.id, branch: task.workUnitId ? '' : 'not started', taskTitle: task.title });
+        result.push({ kind: 'predicted', repositoryRoot: a.repositoryRoot ?? defaultRoot, paths: shared, a: side(a), b: side(b) });
+      }
+    }
+    return result;
   }
 
   /** Files Git cannot merge cleanly between two commits, or null when unknown. Cached by commit pair. */

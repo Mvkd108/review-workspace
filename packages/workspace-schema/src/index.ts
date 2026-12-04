@@ -1,4 +1,4 @@
-export const WORKSPACE_SCHEMA_VERSION = '0.7.0' as const;
+export const WORKSPACE_SCHEMA_VERSION = '0.8.0' as const;
 
 /**
  * How current the evidence in a snapshot is. `fresh` means every active work
@@ -252,7 +252,7 @@ export type ProviderKind = 'claude-code' | 'codex';
 export type RuntimeMode = 'plan' | 'supervised' | 'auto-accept-edits' | 'auto' | 'full-access';
 
 /** A worker does a task in a worktree; an orchestrator plans and drives workers for a project. */
-export type ThreadRole = 'worker' | 'orchestrator';
+export type ThreadRole = 'worker' | 'orchestrator' | 'adversary';
 
 /** `running` while a turn's provider process is alive; otherwise `idle`. */
 export type ThreadStatus = 'idle' | 'running';
@@ -385,6 +385,8 @@ export interface Task {
   assigneeThreadId?: string;
   /** Path globs the task claims, so parallel agents avoid colliding. */
   claims: string[];
+  /** What must be true when this task is done; agents may propose it, only a person approves it. */
+  contract?: TaskContract;
   createdBy: Actor;
   createdAt: string;
   updatedAt: string;
@@ -407,7 +409,8 @@ export interface TaskPatch {
 
 /** Start an agent on a task: creates the task's branch and worktree if needed, then a worker thread. */
 export interface StartTaskInput {
-  provider: ProviderKind;
+  /** `auto` routes to the provider with the best track record for this kind of work. */
+  provider: ProviderKind | 'auto';
   runtimeMode?: RuntimeMode;
   model?: string;
   /** Extra instructions; the task title and description are always sent. */
@@ -535,7 +538,8 @@ export type LensFlagCode =
   | 'unexplained'
   | 'dependency-change'
   | 'debug-leftover'
-  | 'todo-added';
+  | 'todo-added'
+  | 'policy';
 
 export interface LensFlag {
   code: LensFlagCode;
@@ -544,6 +548,8 @@ export interface LensFlag {
   detail: string;
   /** Indexes into the hunk's lines that triggered the flag. */
   lines?: number[];
+  /** For `policy` flags: the house rule that raised it. */
+  policyId?: string;
 }
 
 export interface LensLine {
@@ -658,7 +664,8 @@ export interface Timeline {
 
 /** A review comment sent to the agent working in a worktree. */
 export interface ReviewCommentInput {
-  items: { path: string; line?: number; excerpt?: string; text: string }[];
+  /** `rule: true` also learns the comment as a house rule for this path. */
+  items: { path: string; line?: number; excerpt?: string; text: string; rule?: boolean }[];
   /** The thread to send to; defaults to the agent assigned to the worktree. */
   threadId?: string;
 }
@@ -718,7 +725,9 @@ export interface MapPresence {
 }
 
 export interface MapCollisionSide {
+  /** Empty for a task that has not started yet. */
   workUnitId: string;
+  taskId?: string;
   branch: string;
   taskTitle?: string;
   agent?: string;
@@ -730,7 +739,8 @@ export interface MapCollisionSide {
  * change the same files (including uncommitted edits), which may conflict.
  */
 export interface MapCollision {
-  kind: 'conflict' | 'overlap';
+  /** `predicted`: planned work whose claims overlap active or planned work, before anyone writes code. */
+  kind: 'conflict' | 'overlap' | 'predicted';
   repositoryRoot: string;
   paths: string[];
   a: MapCollisionSide;
@@ -745,4 +755,251 @@ export interface ProjectMap {
   presence: MapPresence[];
   collisions: MapCollision[];
   generatedAt: string;
+}
+
+
+// ---------------------------------------------------------------------------
+// Governing intent (0.8.0). A person approves what must be true; agents build
+// it, other agents and the host try to break it, and the system remembers the
+// person's judgement so the next review costs less.
+// ---------------------------------------------------------------------------
+
+/** A command that proves part of a contract. Runs with `shell: false` in the worktree. */
+export interface ContractCheck {
+  name: string;
+  program: string;
+  args: string[];
+  timeoutMs?: number;
+}
+
+export type ContractStatus = 'draft' | 'approved';
+
+export interface TaskContract {
+  /** What the change is for, in a sentence or two. */
+  intent: string;
+  /** What must never break. Proven by checks, or by an adversary failing to break it. */
+  invariants: string[];
+  /** Commands that must pass on the exact current diff. */
+  checks: ContractCheck[];
+  /** Path globs the change may touch. Empty means the task's claims. */
+  blastRadius: string[];
+  /** Optional command printing one output line per recorded input, run on base and on the change. */
+  probe?: { program: string; args: string[] };
+  status: ContractStatus;
+  /** Hash of the approved clauses; an agent edit after approval cannot match it. */
+  hash?: string;
+  proposedBy: Actor;
+  approvedBy?: string;
+  approvedAt?: string;
+}
+
+export interface ContractInput {
+  intent: string;
+  invariants?: string[];
+  /** Commands as single strings, e.g. "pnpm test -- csv". Parsed into argument vectors. */
+  checks?: { name: string; command: string; timeoutMs?: number }[];
+  blastRadius?: string[];
+  probe?: string;
+}
+
+export type ClauseStatus = 'satisfied' | 'violated' | 'unproven';
+
+export interface ContractClause {
+  kind: 'blast-radius' | 'check' | 'invariant' | 'adversary' | 'mutation' | 'behaviour';
+  label: string;
+  status: ClauseStatus;
+  detail: string;
+}
+
+export interface ContractVerdict {
+  status: ClauseStatus | 'no-contract' | 'draft';
+  clauses: ContractClause[];
+  fingerprint: string;
+  evaluatedAt: string;
+}
+
+export type FindingSeverity = 'high' | 'medium' | 'low';
+
+export interface AdversaryFinding {
+  id: string;
+  roundId: string;
+  workUnitId: string;
+  severity: FindingSeverity;
+  title: string;
+  detail: string;
+  /** How to reproduce: a test file, a command, or input. */
+  reproduction?: string;
+  /** True when the adversary demonstrated a real failure, not just a concern. */
+  broke: boolean;
+  status: 'open' | 'fixed' | 'dismissed';
+  at: string;
+}
+
+export interface AdversaryRound {
+  id: string;
+  workUnitId: string;
+  threadId: string;
+  provider: ProviderKind;
+  /** The provider that built the change, for the cross-provider claim. */
+  builtBy?: ProviderKind;
+  fingerprint: string;
+  outcome: 'running' | 'resisted' | 'broken' | 'failed';
+  findings: number;
+  startedAt: string;
+  finishedAt?: string;
+}
+
+export interface Mutant {
+  id: string;
+  path: string;
+  line: number;
+  original: string;
+  mutated: string;
+  operator: string;
+  status: 'killed' | 'survived' | 'error';
+}
+
+export interface MutationReport {
+  workUnitId: string;
+  fingerprint: string;
+  command: string;
+  total: number;
+  killed: number;
+  mutants: Mutant[];
+  durationMs: number;
+  at: string;
+  /** Set when mutation testing could not run, e.g. no check command. */
+  skipped?: string;
+}
+
+export interface BehaviourSample {
+  index: number;
+  before: string;
+  after: string;
+}
+
+export interface BehaviourReport {
+  workUnitId: string;
+  fingerprint: string;
+  command: string;
+  total: number;
+  changed: number;
+  samples: BehaviourSample[];
+  at: string;
+  error?: string;
+}
+
+export type ReversibilityLevel = 'reversible' | 'guarded' | 'irreversible';
+
+export interface Reversibility {
+  level: ReversibilityLevel;
+  reasons: string[];
+  /** Steps that undo this change once merged. */
+  undo: string[];
+}
+
+export interface PolicyHit {
+  policyId: string;
+  text: string;
+  path: string;
+  line?: number;
+}
+
+/** Everything that says whether a change can be trusted without reading it. */
+export interface Proof {
+  workUnitId: string;
+  taskId?: string;
+  contract: ContractVerdict;
+  rounds: AdversaryRound[];
+  findings: AdversaryFinding[];
+  mutation?: MutationReport;
+  behaviour?: BehaviourReport;
+  reversibility: Reversibility;
+  policyHits: PolicyHit[];
+}
+
+export type PolicyKind = 'taste' | 'decision' | 'suppression';
+
+/**
+ * A house rule learned from a person's review. Taste and decisions are given to
+ * every agent and, with a pattern, enforced by the Lens; suppressions silence a
+ * flag the person judged acceptable in certain paths.
+ */
+export interface Policy {
+  id: string;
+  projectId?: string;
+  kind: PolicyKind;
+  text: string;
+  /** Regular expression matched against added lines. */
+  pattern?: string;
+  /** Path globs the rule applies to; empty means everywhere. */
+  paths: string[];
+  /** For suppressions: the flag silenced. */
+  flagCode?: LensFlagCode;
+  source: 'comment' | 'dismissal' | 'manual';
+  createdBy: string;
+  createdAt: string;
+  hits: number;
+}
+
+export interface PolicyInput {
+  projectId?: string;
+  kind: PolicyKind;
+  text: string;
+  pattern?: string;
+  paths?: string[];
+  flagCode?: LensFlagCode;
+  source?: Policy['source'];
+}
+
+export type WorkArea = 'tests' | 'migration' | 'ui' | 'api' | 'infra' | 'docs' | 'core';
+
+/** How a provider has performed in one kind of work, from recorded outcomes. */
+export interface TrackRecord {
+  provider: ProviderKind;
+  area: WorkArea;
+  turns: number;
+  contractsSatisfied: number;
+  contractsViolated: number;
+  /** Turns whose change carried a high-severity integrity flag. */
+  gamedChecks: number;
+  /** Adversary rounds against this provider's work that broke it. */
+  broken: number;
+  resisted: number;
+  /** Mean share of mutants killed, 0–1, when measured. */
+  mutationKillRate?: number;
+}
+
+export type Disposition = 'needs-you' | 'audit' | 'cleared';
+
+export interface QueueEntry {
+  workUnitId: string;
+  projectId?: string;
+  projectName?: string;
+  title: string;
+  branch: string;
+  disposition: Disposition;
+  /** Why it landed here, most important first. Never a numeric score. */
+  reasons: string[];
+  reversibility: ReversibilityLevel;
+}
+
+export interface AttentionQueue {
+  entries: QueueEntry[];
+  /** How audits of cleared work have gone, and what that bounds. */
+  audit: { sampled: number; clean: number; defects: number; rate: number; statement: string };
+  generatedAt: string;
+}
+
+export interface Brief {
+  since: string;
+  generatedAt: string;
+  turns: number;
+  tasksReady: number;
+  contractsAwaitingApproval: number;
+  contractsViolated: number;
+  adversaryBreaks: number;
+  rulesLearned: number;
+  needsYou: QueueEntry[];
+  headline: string;
 }

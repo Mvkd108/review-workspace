@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://review-workspace.dev/schema/0.7.0/workspace.schema.json",
+  "$id": "https://review-workspace.dev/schema/0.8.0/workspace.schema.json",
   "title": "Review Workspace Snapshot",
   "type": "object",
   "required": ["schemaVersion", "seq", "generatedAt", "workUnits"],
   "properties": {
-    "schemaVersion": { "const": "0.7.0" },
+    "schemaVersion": { "const": "0.8.0" },
     "seq": { "type": "integer", "minimum": 0 },
     "generatedAt": { "type": "string", "format": "date-time" },
     "status": { "enum": ["fresh", "inspecting", "stale"] },
@@ -98,7 +98,7 @@
       "properties": {
         "id": { "type": "string" },
         "workUnitId": { "type": "string" },
-        "role": { "enum": ["worker", "orchestrator"] },
+        "role": { "enum": ["worker", "orchestrator", "adversary"] },
         "projectId": { "type": "string" },
         "taskId": { "type": "string" },
         "parentThreadId": { "type": "string" },
@@ -141,7 +141,7 @@
         "userId": { "type": "string" },
         "threadId": { "type": "string" },
         "provider": { "enum": ["claude-code", "codex"] },
-        "role": { "enum": ["worker", "orchestrator"] }
+        "role": { "enum": ["worker", "orchestrator", "adversary"] }
       }
     },
     "project": {
@@ -210,7 +210,7 @@
       "type": "object",
       "required": ["code", "severity", "title", "detail"],
       "properties": {
-        "code": { "enum": ["test-assertion-removed", "test-expectation-changed", "test-skipped", "test-focused", "test-removed", "test-file-deleted", "check-bypassed", "test-mode-branch", "secret", "type-suppressed", "error-swallowed", "out-of-scope", "unexplained", "dependency-change", "debug-leftover", "todo-added"] },
+        "code": { "enum": ["test-assertion-removed", "test-expectation-changed", "test-skipped", "test-focused", "test-removed", "test-file-deleted", "check-bypassed", "test-mode-branch", "secret", "type-suppressed", "error-swallowed", "out-of-scope", "unexplained", "dependency-change", "debug-leftover", "todo-added", "policy"] },
         "severity": { "enum": ["high", "medium", "info"] },
         "title": { "type": "string" },
         "detail": { "type": "string" },
@@ -258,6 +258,46 @@
         "a": { "type": "object" },
         "b": { "type": "object" }
       }
+    },
+    "taskContract": {
+      "type": "object",
+      "required": ["intent", "invariants", "checks", "blastRadius", "status", "proposedBy"],
+      "properties": {
+        "intent": { "type": "string" },
+        "invariants": { "type": "array", "items": { "type": "string" } },
+        "checks": { "type": "array", "items": { "type": "object", "required": ["name", "program", "args"] } },
+        "blastRadius": { "type": "array", "items": { "type": "string" } },
+        "status": { "enum": ["draft", "approved"] },
+        "hash": { "type": "string" }
+      }
+    },
+    "contractVerdict": {
+      "type": "object",
+      "required": ["status", "clauses"],
+      "properties": {
+        "status": { "enum": ["satisfied", "violated", "unproven", "no-contract", "draft"] },
+        "clauses": { "type": "array", "items": { "type": "object", "required": ["kind", "label", "status", "detail"] } }
+      }
+    },
+    "adversaryRound": {
+      "type": "object",
+      "required": ["id", "workUnitId", "threadId", "provider", "outcome", "findings"],
+      "properties": { "outcome": { "enum": ["running", "resisted", "broken", "failed"] } }
+    },
+    "policy": {
+      "type": "object",
+      "required": ["id", "kind", "text", "paths", "source"],
+      "properties": { "kind": { "enum": ["taste", "decision", "suppression"] }, "source": { "enum": ["comment", "dismissal", "manual"] } }
+    },
+    "queueEntry": {
+      "type": "object",
+      "required": ["workUnitId", "title", "disposition", "reasons", "reversibility"],
+      "properties": {
+        "disposition": { "enum": ["needs-you", "audit", "cleared"] },
+        "reversibility": { "enum": ["reversible", "guarded", "irreversible"] },
+        "reasons": { "type": "array", "items": { "type": "string" } }
+      },
+      "not": { "required": ["score"] }
     },
     "user": {
       "type": "object",

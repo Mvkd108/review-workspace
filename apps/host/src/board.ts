@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import type {
+  ProviderKind,
   Actor,
   BoardEntry,
   BoardEntryKind,
@@ -53,6 +54,10 @@ export interface BoardDependencies {
   resolveUnit(workUnitId: string): WorkUnit | undefined;
   /** Something on a project's board changed. */
   onChanged(projectId: string): void;
+  /** Extra context for an agent on a task: its contract and the house rules. */
+  contextFor?(task: Task): string;
+  /** Resolve `auto` to the provider with the best track record for the task. */
+  resolveProvider?(requested: unknown, task: Task): { provider: ProviderKind; reason?: string };
 }
 
 function slug(text: string, max = 40): string {
@@ -329,6 +334,8 @@ export class BoardService {
     if (task.assigneeThreadId && this.threads.isRunning(task.assigneeThreadId)) {
       throw new Error('An agent is already working on this task. Message it or stop it first.');
     }
+    const routed = this.deps.resolveProvider ? this.deps.resolveProvider(input.provider, task) : { provider: input.provider };
+    input = { ...input, provider: routed.provider };
     const unit = await this.ensureWorktree(task, project, input.baseRef, input.provider);
     const preamble = this.workerPreamble(project, { ...task, workUnitId: unit.id }, unit);
     const prompt = input.prompt?.trim() ? input.prompt : `Do this task: ${task.title}`;
@@ -348,7 +355,7 @@ export class BoardService {
     });
     const started = this.store.getTask(task.id)!;
     this.store.saveTask({ ...started, status: 'in-progress', assigneeThreadId: detail.thread.id, workUnitId: unit.id, updatedAt: new Date().toISOString() });
-    this.post(project.id, { kind: 'agent', taskId: task.id, text: `Started ${detail.thread.provider} on “${task.title}” in ${unit.branch}.` }, actor);
+    this.post(project.id, { kind: 'agent', taskId: task.id, text: `Started ${detail.thread.provider} on “${task.title}” in ${unit.branch}.${'reason' in routed && routed.reason ? ` ${routed.reason}` : ''}` }, actor);
     return detail;
   }
 
@@ -387,7 +394,7 @@ The \`workspace\` MCP tools are your shared context with the other agents and th
 Task: ${task.title} (id ${task.id})
 ${task.description ? `Details:\n${task.description}\n` : ''}Your worktree is ${unit.worktreePath} on branch ${unit.branch}. Change files only there and commit your work to that branch.${task.claims.length ? `\nThis task claims: ${task.claims.join(', ')}.` : ''}
 ${tools}
-Git and the project's trusted checks decide whether the work is ready, not your report, so leave the branch in a state that passes them.`;
+Git and the project's trusted checks decide whether the work is ready, not your report, so leave the branch in a state that passes them.${this.deps.contextFor?.(task) ?? ''}`;
   }
 
   orchestratorPreamble(project: Project): string {
@@ -402,7 +409,11 @@ Use the \`workspace\` MCP tools:
 - agent_status, read_agent_output, message_agent, stop_agent to follow and steer agents.
 - update_task and post_update to keep the board accurate.
 When an agent you started finishes, you receive a message with its result. Check the board, then start follow-up work or report to the person.
-When a decision belongs to the person, post_update with kind "blocker" and stop; do not guess. Agents' reports are claims; Git and the project's checks decide readiness.`;
+- propose_contract for each task before starting it: intent, invariants, check commands, blast radius. A person approves it; work is judged against it.
+- plan_order to put tasks into waves whose claimed paths do not overlap, so parallel agents never collide.
+- start_agent with provider "auto" routes to the provider whose track record in that kind of work is best; track_records shows them.
+- Every change is attacked by an adversary from another provider; findings come back to the builder.
+When a decision belongs to the person, post_update with kind "blocker" and stop; do not guess. Agents' reports are claims; Git and the project's checks decide readiness.${this.deps.contextFor ? this.deps.contextFor({ projectId: project.id } as Task) : ''}`;
   }
 
   orchestratorFor(projectId: string): Thread | undefined {

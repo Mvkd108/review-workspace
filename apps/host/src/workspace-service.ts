@@ -35,6 +35,9 @@ import { McpServer } from './mcp.js';
 import type { Actor, BoardEvent, Thread, TurnOutcome, Lens, ReviewCommentInput, ReviewCommentResult, Task, ThreadCreateInput, ThreadDetail, Timeline } from '@review-workspace/schema';
 import { CheckpointService } from './checkpoints.js';
 import { MapService } from './map.js';
+import { PolicyService } from './policy.js';
+import { ProofService } from './proof-service.js';
+import { ScratchSpace } from './verification.js';
 import { buildLens, type LensThread } from './lens.js';
 import { ThreadConflictError } from './thread-service.js';
 
@@ -187,6 +190,10 @@ export class WorkspaceService {
   readonly checkpoints: CheckpointService;
   /** The living map and collision radar. */
   readonly map: MapService;
+  /** House rules learned from review. */
+  readonly policies: PolicyService;
+  /** Contracts, adversaries, mutation, behaviour, track records, and attention. */
+  readonly proof: ProofService;
   private stopping = false;
   private boardSeq = 0;
   private readonly boardTimers = new Map<string, NodeJS.Timeout>();
@@ -209,24 +216,47 @@ export class WorkspaceService {
         // Checkpoint first, so the snapshot holds this turn's work before a woken parent starts the next.
         void this.checkpointTurn(thread, outcome).finally(() => {
           if (this.stopping) return;
+          if (thread.role === 'adversary') this.proof.onAdversaryFinished(thread, outcome);
+          else void this.proof.recordTurn(thread, outcome).catch(() => { /* track records are best effort */ });
           this.board.onTurnFinished(thread, outcome, summary, detail);
           this.board.flushAll();
         });
       },
     }, { runDirectory: path.join(store.dataDirectory, 'run'), ...(deps.maxRunning ? { maxRunning: deps.maxRunning } : {}) });
+    const worktreesDirectory = deps.worktreesDirectory ?? defaultWorktreesDirectory(store.dataDirectory);
+    this.policies = new PolicyService(store);
     this.board = new BoardService({
       store,
       threads: this.threads,
       git: this.git,
-      worktreesDirectory: deps.worktreesDirectory ?? defaultWorktreesDirectory(store.dataDirectory),
+      worktreesDirectory,
       views: () => this.snapshot.workUnits,
       register: (input) => this.register(input as WorkUnitRegistration),
       resolveUnit: (id) => this.store.getWorkUnit(id),
       onChanged: (projectId) => this.emitBoard(projectId),
+      contextFor: (task) => {
+        const contract = task.contract;
+        const contractText = contract ? `\nContract${contract.status === 'approved' ? ' (approved by a person; you cannot change it)' : ' (draft, awaiting approval)'}:\n- Intent: ${contract.intent}\n${contract.invariants.map((item) => `- Must never break: ${item}`).join('\n')}${contract.checks.length ? `\n- Must pass: ${contract.checks.map((check) => [check.program, ...check.args].join(' ')).join('; ')}` : ''}${contract.blastRadius.length ? `\n- Touch only: ${contract.blastRadius.join(', ')}` : ''}\nAn adversary from another provider will try to break your change.` : '';
+        return `${contractText}${this.policies.preamble(task.projectId)}`;
+      },
+      resolveProvider: (requested, task) => this.proof.resolveProvider(requested, task),
     });
-    this.mcp = new McpServer(this.board, this.threads);
     this.checkpoints = new CheckpointService(store, path.join(store.dataDirectory, 'run'));
     this.map = new MapService(store, this.board, () => this.snapshot.workUnits);
+    this.proof = new ProofService({
+      store,
+      threads: this.threads,
+      board: this.board,
+      checkpoints: this.checkpoints,
+      policies: this.policies,
+      scratch: new ScratchSpace(path.join(worktreesDirectory, '.scratch')),
+      providers: () => [...(deps.providers ?? defaultProviders()).keys()],
+      views: () => this.snapshot.workUnits,
+      lens: (workUnitId) => this.lens(workUnitId),
+      refresh: (unit) => this.refresh({ worktreePaths: [unit.worktreePath] }),
+      onChanged: (projectId) => { if (projectId) this.emitBoard(projectId); },
+    });
+    this.mcp = new McpServer(this.board, this.threads, this.proof, this.policies);
   }
 
   private async checkpointTurn(thread: Thread, outcome: TurnOutcome): Promise<void> {
@@ -276,7 +306,9 @@ export class WorkspaceService {
         diff = this.git.getCachedDiff(unit.id) ?? '';
       }
       const fingerprint = this.views.get(unit.id)?.change?.fingerprint ?? '';
-      return buildLens({ workUnitId: unit.id, worktreePath: unit.worktreePath, fingerprint, diff, threads, tasks, claims });
+      const lens = buildLens({ workUnitId: unit.id, worktreePath: unit.worktreePath, fingerprint, diff, threads, tasks, claims });
+      this.policies.apply(lens, await this.projectIdFor(unit.id));
+      return lens;
     }
     const start = await this.checkpoints.resolve(unit, from ?? 'base');
     const end = await this.checkpoints.resolve(unit, to ?? 'current');
@@ -294,10 +326,19 @@ export class WorkspaceService {
         if (seq > fromSeq && seq <= toSeq) turnFilter.add(event.turnId);
       }
     }
-    return buildLens({
+    const lens = buildLens({
       workUnitId: unit.id, worktreePath: unit.worktreePath, fingerprint: `${start.commit}..${end.commit}`, diff, threads, tasks, claims, turnFilter,
       range: { from: from ?? 'base', to: to ?? 'current', label: `From ${start.label} to ${end.label}` },
     });
+    this.policies.apply(lens, await this.projectIdFor(unit.id));
+    return lens;
+  }
+
+  private async projectIdFor(workUnitId: string): Promise<string | undefined> {
+    const task = this.store.listTasks().find((item) => item.workUnitId === workUnitId);
+    if (task) return task.projectId;
+    const unit = this.store.getWorkUnit(workUnitId);
+    return unit ? (await this.board.projectForUnit(unit))?.id : undefined;
   }
 
   async timeline(workUnitId: string): Promise<Timeline> {
@@ -324,6 +365,11 @@ export class WorkspaceService {
       return `- ${where}${excerpt}\n  ${item.text.trim().slice(0, 4_000)}`;
     }).join('\n');
     const message = `Review from ${actor.name} on your change in ${unit.branch}. Address each point, then reply with what you changed or why you disagree:\n${body}`;
+    const projectId = await this.projectIdFor(unit.id);
+    for (const item of items.filter((entry) => entry.rule)) {
+      const dir = item.path.includes('/') ? `${item.path.slice(0, item.path.lastIndexOf('/'))}/**` : item.path;
+      this.policies.create({ ...(projectId ? { projectId } : {}), kind: 'taste', text: item.text.trim(), paths: [dir], source: 'comment' }, actor.name);
+    }
     const queued = this.threads.isRunning(target.id);
     this.board.noteHumanTurn(target.id);
     this.board.deliverMessage(target.id, message);

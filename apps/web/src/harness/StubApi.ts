@@ -167,7 +167,7 @@ export function stubApi(fixture: Fixture, options?: { failWorkspace?: boolean })
       const index = tasks.findIndex((task) => task.id === taskId);
       const task = tasks[index];
       if (!task) throw new Error('Task not found.');
-      const detail = newThread({ provider: input.provider, title: task.title, projectId: task.projectId, taskId, runtimeMode: input.runtimeMode ?? 'auto-accept-edits', createdBy: me });
+      const detail = newThread({ provider: input.provider === 'auto' ? 'claude-code' : input.provider, title: task.title, projectId: task.projectId, taskId, runtimeMode: input.runtimeMode ?? 'auto-accept-edits', createdBy: me });
       tasks[index] = { ...task, status: 'in-progress', assigneeThreadId: detail.thread.id, updatedAt: now() };
       addEntry(task.projectId, 'agent', `Started ${input.provider} on “${task.title}”.`, taskId);
       changed(task.projectId);

@@ -7,6 +7,9 @@ import type {
   GateDefinitionInput,
   OrchestratorInput,
   ProjectInput,
+  ContractInput,
+  PolicyInput,
+  ProviderKind,
   ReviewCommentInput,
   ReviewedFilesInput,
   StartTaskInput,
@@ -121,7 +124,7 @@ function localCors(request: IncomingMessage, response: ServerResponse): void {
   if (origin && LOOPBACK_ORIGIN.test(origin)) {
     response.setHeader('access-control-allow-origin', origin);
     response.setHeader('vary', 'origin');
-    response.setHeader('access-control-allow-methods', 'GET,POST,PATCH,DELETE,OPTIONS');
+    response.setHeader('access-control-allow-methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
     response.setHeader('access-control-allow-headers', 'content-type');
   }
 }
@@ -330,6 +333,61 @@ export async function startServer(service: WorkspaceService, host: string, port:
         const removed = await service.removeGate(id(gateMatch[1]), id(gateMatch[2]));
         return removed ? noContent(response) : json(response, 404, { error: 'Trusted gate not found.' });
       }
+      // --- proof, memory, attention ---
+      const contractMatch = pathname.match(/^\/api\/v1\/tasks\/([^/]+)\/contract(\/approve)?$/);
+      if (contractMatch) {
+        const taskId = id(contractMatch[1]);
+        if (!contractMatch[2] && request.method === 'PUT') return json(response, 200, service.proof.setContract(taskId, await readJson<ContractInput>(request), actor!));
+        if (contractMatch[2] && request.method === 'POST') return json(response, 200, service.proof.approveContract(taskId, actor!));
+      }
+      const proofMatch = pathname.match(/^\/api\/v1\/work-units\/([^/]+)\/proof(?:\/(checks|mutation|behaviour|attack))?$/);
+      if (proofMatch) {
+        const unitId = id(proofMatch[1]);
+        const action = proofMatch[2];
+        if (!action && request.method === 'GET') return json(response, 200, await service.proof.proof(unitId));
+        if (request.method === 'POST' && action === 'checks') return json(response, 200, await service.proof.runChecks(unitId));
+        if (request.method === 'POST' && action === 'mutation') return json(response, 200, await service.proof.runMutation(unitId));
+        if (request.method === 'POST' && action === 'behaviour') return json(response, 200, await service.proof.runBehaviour(unitId));
+        if (request.method === 'POST' && action === 'attack') {
+          const input = await readJson<{ provider?: ProviderKind; instructions?: string }>(request);
+          const started = await service.proof.attack(unitId, input.provider, actor!, input.instructions);
+          return json(response, 202, { round: started.round, threadId: started.thread.thread.id });
+        }
+      }
+      const findingMatch = pathname.match(/^\/api\/v1\/work-units\/([^/]+)\/findings\/([^/]+)\/dismiss$/);
+      if (findingMatch && request.method === 'POST') return json(response, 200, service.proof.dismissFinding(id(findingMatch[1]), id(findingMatch[2])));
+      const dismissMatch = pathname.match(/^\/api\/v1\/work-units\/([^/]+)\/dismiss$/);
+      if (dismissMatch && request.method === 'POST') {
+        const input = await readJson<{ path?: string; flagCode?: string; reason?: string }>(request);
+        if (!input.path || !input.flagCode) throw new Error('Name the file and the flag to accept.');
+        const task = service.proof.taskForUnit(id(dismissMatch[1]));
+        return json(response, 201, service.policies.create({
+          ...(task ? { projectId: task.projectId } : {}),
+          kind: 'suppression', flagCode: input.flagCode as NonNullable<PolicyInput['flagCode']>, paths: [input.path], source: 'dismissal',
+          text: input.reason?.trim() || `Accepted “${input.flagCode}” in ${input.path}`,
+        }, session!.user.name));
+      }
+      const auditMatch = pathname.match(/^\/api\/v1\/work-units\/([^/]+)\/audit$/);
+      if (auditMatch && request.method === 'POST') {
+        const input = await readJson<{ result?: string }>(request);
+        return json(response, 200, service.proof.audit(id(auditMatch[1]), input.result, session!.user.name));
+      }
+      if (pathname === '/api/v1/policies') {
+        if (request.method === 'GET') return json(response, 200, service.policies.list(url.searchParams.get('project') ?? undefined));
+        if (request.method === 'POST') return json(response, 201, service.policies.create(await readJson<PolicyInput>(request), session!.user.name));
+      }
+      const policyMatch = pathname.match(/^\/api\/v1\/policies\/([^/]+)$/);
+      if (policyMatch && request.method === 'DELETE') return service.policies.remove(id(policyMatch[1])) ? noContent(response) : json(response, 404, { error: 'Rule not found.' });
+      if (request.method === 'GET' && pathname === '/api/v1/track-records') return json(response, 200, service.proof.trackRecords());
+      if (request.method === 'GET' && pathname === '/api/v1/attention') return json(response, 200, await service.proof.queue());
+      if (request.method === 'GET' && pathname === '/api/v1/brief') return json(response, 200, await service.proof.brief(session!.user.id));
+      if (request.method === 'POST' && pathname === '/api/v1/brief/seen') {
+        service.proof.markSeen(session!.user.id);
+        return noContent(response);
+      }
+      const planMatch = pathname.match(/^\/api\/v1\/projects\/([^/]+)\/plan$/);
+      if (planMatch && request.method === 'GET') return json(response, 200, service.proof.planOrder(id(planMatch[1])));
+
       const lensMatch = pathname.match(/^\/api\/v1\/work-units\/([^/]+)\/(lens|timeline|comments)$/);
       if (lensMatch) {
         const unitId = id(lensMatch[1]);

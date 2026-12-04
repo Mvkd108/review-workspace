@@ -3,6 +3,8 @@ import { WORKSPACE_SCHEMA_VERSION } from '@review-workspace/schema';
 import { MAX_SWARM_DEPTH, type BoardService } from './board.js';
 import { APPROVAL_TOOL } from './providers/types.js';
 import { actorForThread, type ThreadService } from './thread-service.js';
+import type { ProofService } from './proof-service.js';
+import type { PolicyService } from './policy.js';
 
 /**
  * The host's MCP server: the shared context agents work from. Every call is
@@ -28,6 +30,8 @@ interface ToolDefinition {
   inputSchema: Record<string, unknown>;
   /** Only shown to and callable by orchestrators. */
   orchestratorOnly?: boolean;
+  /** Only shown to and callable by adversaries. */
+  adversaryOnly?: boolean;
   /** Hidden from tools/list; called by the agent runtime, not the model. */
   hidden?: boolean;
 }
@@ -74,7 +78,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Start a coding agent on a task in its own branch and worktree. You are told when it finishes.',
     inputSchema: object({
       taskId: { type: 'string' },
-      provider: { type: 'string', enum: ['claude-code', 'codex'] },
+      provider: { type: 'string', enum: ['auto', 'claude-code', 'codex'], description: 'auto picks the provider with the best track record for this kind of work.' },
       runtimeMode: { type: 'string', enum: AGENT_MODES, description: 'Defaults to auto-accept-edits. Full access needs a person.' },
       model: { type: 'string' },
       prompt: { type: 'string', description: 'Instructions beyond the task title and description.' },
@@ -92,6 +96,33 @@ export const TOOLS: readonly ToolDefinition[] = [
     inputSchema: object({ threadId: { type: 'string' }, message: { type: 'string' } }, ['threadId', 'message']),
   },
   { name: 'stop_agent', description: 'Stop an agent’s running turn. Its thread and worktree are kept.', inputSchema: object({ threadId: { type: 'string' } }, ['threadId']) },
+  {
+    name: 'propose_contract',
+    description: 'Propose what must be true when a task is done. A person approves it; agents cannot change an approved contract. Checks are commands that must pass (no shell); blastRadius are path globs the change may touch.',
+    inputSchema: object({
+      taskId: { type: 'string', description: 'Defaults to your own task.' },
+      intent: { type: 'string' },
+      invariants: { type: 'array', items: { type: 'string' } },
+      checks: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, command: { type: 'string' } }, required: ['name', 'command'] } },
+      blastRadius: { type: 'array', items: { type: 'string' } },
+      probe: { type: 'string', description: 'Optional command printing one output line per recorded input, compared before and after.' },
+    }, ['intent']),
+  },
+  { name: 'plan_order', description: 'Group the project’s open tasks into waves whose claimed paths do not overlap. Start one wave at a time.', inputSchema: object({}) },
+  { name: 'track_records', description: 'How each provider has performed by kind of work: gamed checks, contract results, adversary breaks.', inputSchema: object({}) },
+  { name: 'house_rules', description: 'The rules the people on this project have taught the workspace. Follow them.', inputSchema: object({}) },
+  {
+    name: 'report_finding',
+    description: 'Report a way you broke, or could break, the change. Set broke=true only when you demonstrated a failure with a test or command.',
+    inputSchema: object({
+      severity: { type: 'string', enum: ['high', 'medium', 'low'] },
+      title: { type: 'string' },
+      detail: { type: 'string' },
+      reproduction: { type: 'string', description: 'The failing test, command, or input.' },
+      broke: { type: 'boolean' },
+    }, ['title', 'detail', 'broke']),
+    adversaryOnly: true,
+  },
   {
     name: APPROVAL_TOOL,
     description: 'Permission prompt handler used by the agent runtime in supervised mode.',
@@ -117,7 +148,12 @@ function str(args: Record<string, unknown>, key: string, required = false): stri
 }
 
 export class McpServer {
-  constructor(private readonly board: BoardService, private readonly threads: ThreadService) {}
+  constructor(
+    private readonly board: BoardService,
+    private readonly threads: ThreadService,
+    private readonly proof?: ProofService,
+    private readonly policies?: PolicyService,
+  ) {}
 
   /** Handle one HTTP body (a request, a notification, or a batch). Returns undefined when nothing is owed. */
   async handle(body: unknown, caller: Thread): Promise<unknown> {
@@ -146,7 +182,7 @@ export class McpServer {
       case 'tools/list':
         return reply({
           tools: TOOLS
-            .filter((tool) => !tool.hidden && (!tool.orchestratorOnly || caller.role === 'orchestrator'))
+            .filter((tool) => !tool.hidden && (!tool.orchestratorOnly || caller.role === 'orchestrator') && (!tool.adversaryOnly || caller.role === 'adversary'))
             .map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
         });
       case 'tools/call': {
@@ -248,7 +284,7 @@ export class McpServer {
         const runtimeMode = (str(args, 'runtimeMode') ?? 'auto-accept-edits') as RuntimeMode;
         if (!AGENT_MODES.includes(runtimeMode)) throw new ToolError('Agents may start sub-agents in plan, supervised, auto-accept-edits, or auto mode. Full access needs a person.');
         const detail = await this.board.startTask(taskId, {
-          provider: str(args, 'provider', true)! as 'claude-code',
+          provider: str(args, 'provider', true)! as 'auto',
           runtimeMode,
           ...(str(args, 'model') ? { model: str(args, 'model')! } : {}),
           ...(str(args, 'prompt') ? { prompt: str(args, 'prompt')! } : {}),
@@ -289,6 +325,40 @@ export class McpServer {
         await this.threads.stop(target.id);
         this.board.post(this.projectOf(caller), { kind: 'agent', ...(target.taskId ? { taskId: target.taskId } : {}), text: `Stopped ${actorForThread(target).name}.` }, actor);
         return text({ stopped: target.id });
+      }
+      case 'propose_contract': {
+        if (!this.proof) throw new ToolError('Contracts are not available.');
+        const taskId = str(args, 'taskId') ?? caller.taskId;
+        if (!taskId) throw new ToolError('You have no task; pass taskId.');
+        if (this.board.requireTask(taskId).projectId !== this.projectOf(caller)) throw new ToolError('No task with that id in this project.');
+        const task = this.proof.setContract(taskId, {
+          intent: str(args, 'intent', true)!,
+          ...(Array.isArray(args.invariants) ? { invariants: args.invariants as string[] } : {}),
+          ...(Array.isArray(args.checks) ? { checks: args.checks as { name: string; command: string }[] } : {}),
+          ...(Array.isArray(args.blastRadius) ? { blastRadius: args.blastRadius as string[] } : {}),
+          ...(str(args, 'probe') ? { probe: str(args, 'probe')! } : {}),
+        }, actor);
+        return text({ contract: task.contract, note: 'Proposed. A person must approve it before its checks run.' });
+      }
+      case 'plan_order':
+        if (!this.proof) throw new ToolError('Planning is not available.');
+        return text(this.proof.planOrder(this.projectOf(caller)));
+      case 'track_records':
+        if (!this.proof) throw new ToolError('Track records are not available.');
+        return text(this.proof.trackRecords());
+      case 'house_rules':
+        return text((this.policies?.list(caller.projectId) ?? []).filter((rule) => rule.kind !== 'suppression').map((rule) => ({ rule: rule.text, paths: rule.paths })));
+      case 'report_finding': {
+        if (!this.proof) throw new ToolError('Findings are not available.');
+        if (caller.role !== 'adversary') throw new ToolError('Only adversaries report findings.');
+        const finding = this.proof.reportFinding(caller, {
+          ...(str(args, 'severity') ? { severity: str(args, 'severity')! } : {}),
+          title: str(args, 'title', true)!,
+          detail: str(args, 'detail') ?? '',
+          ...(str(args, 'reproduction') ? { reproduction: str(args, 'reproduction')! } : {}),
+          broke: args.broke === true,
+        });
+        return text({ recorded: finding.id });
       }
       case APPROVAL_TOOL: {
         const decision = await this.threads.requestApproval(caller.id, str(args, 'tool_name') ?? 'tool', args.input ?? {});
