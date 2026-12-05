@@ -165,8 +165,11 @@ export async function runMutation(dir: string, workUnitId: string, fingerprint: 
       continue;
     }
     const lines = original.split('\n');
-    if (lines[mutant.line - 1] !== mutant.original) continue;
-    lines[mutant.line - 1] = mutant.mutated;
+    // Checkouts on Windows may use CRLF; match the line without its \r and keep it.
+    const current = lines[mutant.line - 1] ?? '';
+    const ending = current.endsWith('\r') ? '\r' : '';
+    if (current.slice(0, current.length - ending.length) !== mutant.original.replace(/\r$/, '')) continue;
+    lines[mutant.line - 1] = mutant.mutated.replace(/\r$/, '') + ending;
     writeFileSync(file, lines.join('\n'));
     try {
       const result = await runCheck(dir, check);

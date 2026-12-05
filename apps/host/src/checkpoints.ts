@@ -58,8 +58,19 @@ export class CheckpointService {
     }
   }
 
-  /** Take a checkpoint after a turn and record what it changed since the previous one. */
-  async capture(unit: WorkUnit, thread: Thread, turnId: string, outcome: TurnOutcome, instruction: string): Promise<Checkpoint> {
+  /** Captures in flight per work unit; two turns ending together must not take the same sequence number. */
+  private readonly queues = new Map<string, Promise<unknown>>();
+
+  /** Take a checkpoint after a turn and record what it changed since the previous one. One at a time per work unit. */
+  capture(unit: WorkUnit, thread: Thread, turnId: string, outcome: TurnOutcome, instruction: string): Promise<Checkpoint> {
+    const previous = this.queues.get(unit.id) ?? Promise.resolve();
+    const next = previous.catch(() => undefined).then(() => this.captureNow(unit, thread, turnId, outcome, instruction));
+    this.queues.set(unit.id, next);
+    void next.catch(() => undefined).finally(() => { if (this.queues.get(unit.id) === next) this.queues.delete(unit.id); });
+    return next;
+  }
+
+  private async captureNow(unit: WorkUnit, thread: Thread, turnId: string, outcome: TurnOutcome, instruction: string): Promise<Checkpoint> {
     const label = instruction.trim().split('\n').find((line) => line.trim())?.slice(0, 200) ?? 'Agent turn';
     const commit = await this.snapshot(unit.worktreePath, `Review Workspace checkpoint: ${label}`);
     const previous = this.store.listCheckpoints(unit.id).at(-1);

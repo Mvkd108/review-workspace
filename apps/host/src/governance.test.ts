@@ -5,7 +5,10 @@ import { buildLens } from './lens.js';
 import { recategorize } from './policy.js';
 import { assessReversibility } from './reversibility.js';
 import { auditBound, auditStatement, chooseProvider, classifyArea, disposition, sampled, trackRecords, trust, type QueueSignals } from './trust.js';
-import { planMutants } from './verification.js';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { planMutants, runMutation } from './verification.js';
 
 const person = { kind: 'human' as const, userId: 'u', name: 'Ada' };
 const diff = (path: string, body: string, status = '') => [`diff --git a/${path} b/${path}`, ...(status ? [status] : []), `--- a/${path}`, `+++ b/${path}`, '@@ -1,1 +1,3 @@', body, ''].join('\n');
@@ -133,6 +136,23 @@ describe('mutation planning', () => {
     const mutants = planMutants(lens);
     expect(mutants).toEqual([expect.objectContaining({ path: 'src/sum.js', line: 1, operator: 'arithmetic flipped', mutated: 'export const sum = (a, b) => a - b;' })]);
   });
+});
+
+describe('mutation on Windows line endings', () => {
+  it('plants the mutant in a CRLF checkout and restores the file exactly', async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'review-workspace-crlf-'));
+    try {
+      const source = 'export const sum = (a, b) => a + b;\r\nexport const one = 1;\r\n';
+      writeFileSync(path.join(dir, 'sum.mjs'), source);
+      writeFileSync(path.join(dir, 'check.mjs'), 'import { sum } from "./sum.mjs";\nif (sum(2, 3) !== 5) process.exit(1);\n');
+      const lens = lensOf(diff('sum.mjs', '+export const sum = (a, b) => a + b;'));
+      const report = await runMutation(dir, 'unit', 'f', lens, { name: 'check', program: process.execPath, args: ['check.mjs'], timeoutMs: 30_000 });
+      expect(report).toMatchObject({ total: 1, killed: 1 });
+      expect(readFileSync(path.join(dir, 'sum.mjs'), 'utf8')).toBe(source);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
 
 describe('areas ignore accompanying tests', () => {

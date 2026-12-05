@@ -13,7 +13,7 @@ import { WorkspaceStore } from './store.js';
 import { WorkspaceService } from './workspace-service.js';
 import { cleanupTemporary, dataDirectory, git, jsonRequest, temporaryRoot } from './test-helpers.js';
 
-afterEach(cleanupTemporary);
+afterEach(cleanupTemporary, 30_000);
 
 const fakeClaude = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../test-fixtures/fake-claude.mjs');
 class Fake extends ClaudeCodeAdapter {
@@ -100,7 +100,7 @@ describe('Auto-attack', () => {
       await server.close();
       await service.stop();
     }
-  });
+  }, 60_000);
 
   it('waits for the builder to finish when it moves its own task to review mid-turn', async () => {
     const root = await shop();
@@ -121,7 +121,7 @@ describe('Auto-attack', () => {
       await server.close();
       await service.stop();
     }
-  });
+  }, 60_000);
 
   it('respects the project switch and the limit of automatic rounds', async () => {
     const root = await shop();
@@ -142,7 +142,7 @@ describe('Auto-attack', () => {
       await server.close();
       await service.stop();
     }
-  });
+  }, 60_000);
 });
 
 describe('Housekeeping', () => {
@@ -209,7 +209,7 @@ describe('Housekeeping', () => {
       await server.close();
       await service.stop();
     }
-  });
+  }, 60_000);
 
   it('reports and runs over HTTP', async () => {
     const { service, server } = await start();
@@ -224,5 +224,5 @@ describe('Housekeeping', () => {
       await server.close();
       await service.stop();
     }
-  });
+  }, 60_000);
 });

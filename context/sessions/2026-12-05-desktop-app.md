@@ -29,3 +29,23 @@ through the MCP bridge, the UI rendered, and quitting stopped the host.
 
 macOS and Windows installers (built only by the workflow), signing, real
 Claude Code and Codex CLIs.
+
+## Merged to main; CI fixes
+
+The owner asked to merge: PR #2 merged into `main`, and the `Desktop app`
+workflow built the macOS, Windows, and Linux installers successfully (run
+47494825531). The first CI run on `main` with this work then failed, exposing
+older bugs that had never run in CI:
+
+- Linux: a watcher event during shutdown scheduled a snapshot after the store
+  closed. `handleWorktreeChange` and its timer now do nothing while stopping,
+  and `stop()` clears the timer again before closing the store.
+- Windows: two checkpoints could take the same sequence number when a turn
+  ended before the previous capture finished; captures are now serialized per
+  work unit.
+- Windows: mutation testing planted nothing in CRLF checkouts; lines are now
+  matched without their `\r`, which is kept. A unit test covers it.
+- Windows: the housekeeping test timed out at 5 s; the autonomy tests now have
+  60 s, like the other integration tests.
+
+These fixes are on the working branch, not yet on `main`.

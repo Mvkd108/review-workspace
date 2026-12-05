@@ -544,18 +544,21 @@ export class WorkspaceService {
     // database and take the daemon down during shutdown.
     while (this.refreshing) await this.refreshing;
     await this.watcher?.close();
+    // A watcher event may have scheduled a refresh while agents were stopping.
+    if (this.refreshDebounce) clearTimeout(this.refreshDebounce);
     this.store.close();
   }
 
   /** Public for tests and watcher wiring: a file changed and must be reinspected. */
   handleWorktreeChange(changedPath: string): void {
-    if (!changedPath) return;
+    if (!changedPath || this.stopping) return;
     const worktreePath = this.matchWorktreePath(changedPath);
     if (!worktreePath) return;
     this.pendingPaths.add(worktreePath);
     if (this.refreshDebounce) return;
     this.refreshDebounce = setTimeout(() => {
       this.refreshDebounce = undefined;
+      if (this.stopping) return;
       this.publishSnapshot('stale');
       // Drain the coalesced pending paths; do not escalate to a full refresh.
       void this.drainRefresh();

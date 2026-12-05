@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-12-05 (desktop app)
+Last updated: 2026-12-05 (desktop app; CI fixes for Windows and shutdown)
 
 The work-unit vocabulary in the schema is:
 `visibility` (`active`/`archived`) is persisted and operator-controlled, while
