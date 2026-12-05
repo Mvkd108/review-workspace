@@ -384,3 +384,20 @@ reference. The favicon is live (a data
 URL updated from project counts); `apps/web/public/favicon.svg` is regenerated
 with `node apps/web/scripts/generate-icons.mts`.
 
+
+## 2026-12-05 — Adversaries start themselves; the host cleans up after itself
+
+- **Moving a task to review is the trigger**, because it is the moment the
+  builder says it is done. The attack waits for the builder's turn to end, so
+  it never attacks half-written work, and for a free agent slot rather than
+  exceeding the limit.
+- **Bounded by diff and by count.** One automatic round per fingerprint, and a
+  per-project cap (default 3) after which a person decides; a person can always
+  start another by hand. Per-project switch, default on.
+- **Housekeeping removes only host-made things**, with a dry run visible first:
+  scratch under `.scratch`, checkpoint refs past a count, run-file orphans. It
+  never removes a registered worktree (the standing rule), never follows
+  symlinks, and refuses paths outside its roots. Retention is by count and age,
+  not by disk pressure, so behaviour is predictable.
+- Archive time is not recorded by archiving itself; housekeeping records when it
+  first saw a change archived, so retention can only be longer than stated.

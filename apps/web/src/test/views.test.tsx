@@ -88,8 +88,8 @@ describe('Views', () => {
   it('sets appearance by hand and deletes a view after confirming', async () => {
     const user = userEvent.setup();
     await openCockpit();
-    await user.click(screen.getByRole('button', { name: 'Appearance' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Appearance' });
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Settings' });
     await user.click(within(dialog).getByRole('radio', { name: 'Plum' }));
     await user.selectOptions(within(dialog).getByLabelText('Density'), 'compact');
     await waitFor(() => expect(document.documentElement.dataset.accent).toBe('plum'));

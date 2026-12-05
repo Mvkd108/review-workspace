@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Preferences, ProjectSummary, ViewSpec, ViewTemplate } from '@review-workspace/schema';
+import type { HousekeepingStatus, Preferences, ProjectSummary, ViewSpec, ViewTemplate } from '@review-workspace/schema';
 import { useApi } from '../../components/ApiContext';
 import { Button } from '../../components/Button';
 import { FieldError } from '../../components/ErrorBanner';
@@ -101,4 +101,53 @@ export function AppearanceForm({ preferences, views, onSaved }: { preferences: P
     <p className="appearance-hint">You can also say it: type “dark mode, compact, ocean accent” into any view’s bar, or ask a designer agent.</p>
     {error && <FieldError>{error}</FieldError>}
   </div>;
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
+  return `${value >= 10 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+}
+
+const KIND_LABEL: Record<string, string> = { scratch: 'Scratch checkouts', checkpoints: 'Checkpoints', 'run-file': 'Run files' };
+
+/**
+ * Housekeeping: what the host would remove now, and what it removed last.
+ * It only ever touches what it made: scratch checkouts, old checkpoints, and
+ * orphaned run files. Registered worktrees are never removed.
+ */
+export function HousekeepingPanel() {
+  const api = useApi();
+  const [status, setStatus] = useState<HousekeepingStatus | undefined>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const load = () => api.housekeeping().then(setStatus, (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)));
+  useEffect(() => { void load(); }, [api]); // eslint-disable-line react-hooks/exhaustive-deps
+  const run = async () => {
+    setBusy(true);
+    try { await api.runHousekeeping(); await load(); setError(''); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); } finally { setBusy(false); }
+  };
+  const pending = status?.pending.actions ?? [];
+  const groups = Object.entries(pending.reduce<Record<string, number>>((counts, action) => ({ ...counts, [action.kind]: (counts[action.kind] ?? 0) + 1 }), {}));
+  return <section aria-labelledby="housekeeping-title" className="settings-section housekeeping">
+    <h3 id="housekeeping-title">Housekeeping</h3>
+    <p className="appearance-hint">The host removes only what it made: scratch checkouts for adversaries and mutation tests, checkpoints past the newest {status?.policy.maxCheckpointsPerUnit ?? 300} per change, and run files left by a crash. Your worktrees are never touched. It runs every {status?.policy.intervalHours ?? 6} hours.</p>
+    {!status ? <p className="appearance-hint">Loading…</p> : <>
+      {pending.length === 0
+        ? <p className="housekeeping-clean">Nothing to clean up.</p>
+        : <div className="housekeeping-pending">
+          <p><strong>{formatBytes(status.pending.bytesFreed)}</strong> can be freed: {groups.map(([kind, count]) => `${count} ${(KIND_LABEL[kind] ?? kind).toLowerCase()}`).join(', ')}.</p>
+          <details>
+            <summary>What would be removed</summary>
+            <ul>{pending.map((action, index) => <li key={index}>{action.description}{action.bytes ? ` (${formatBytes(action.bytes)})` : ''}</li>)}</ul>
+          </details>
+        </div>}
+      {status.last && <p className="appearance-hint" aria-label="Last clean-up">Last cleaned {new Date(status.last.at).toLocaleString()}: {status.last.actions.length} item{status.last.actions.length === 1 ? '' : 's'}, {formatBytes(status.last.bytesFreed)} freed{status.last.errors.length ? `, ${status.last.errors.length} failed` : ''}.</p>}
+      <div><Button variant="secondary" size="small" onClick={() => void run()} disabled={busy || pending.length === 0}>{busy ? 'Cleaning up…' : 'Clean up now'}</Button></div>
+    </>}
+    {error && <FieldError>{error}</FieldError>}
+  </section>;
 }

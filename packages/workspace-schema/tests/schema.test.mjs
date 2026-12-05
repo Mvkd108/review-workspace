@@ -5,8 +5,8 @@ import test from 'node:test';
 test('published JSON schema and OpenAPI share the package version', async () => {
   const schema = JSON.parse(await readFile(new URL('../schema/workspace.schema.json', import.meta.url)));
   const openapi = JSON.parse(await readFile(new URL('../openapi.json', import.meta.url)));
-  assert.equal(schema.properties.schemaVersion.const, '0.9.0');
-  assert.equal(openapi.info.version, '0.9.0');
+  assert.equal(schema.properties.schemaVersion.const, '0.10.0');
+  assert.equal(openapi.info.version, '0.10.0');
 });
 
 // Never release with the schema, the OpenAPI document,
@@ -112,4 +112,15 @@ test('0.9.0 documents views, widgets, templates, and preferences', async () => {
   for (const route of ['/views', '/views/compose', '/views/templates', '/views/catalog', '/views/from-template', '/views/{viewId}', '/views/{viewId}/duplicate', '/preferences']) {
     assert.ok(openapi.paths[route], `OpenAPI documents ${route}`);
   }
+});
+
+test('0.10.0 documents auto-attack settings and housekeeping', async () => {
+  const schema = JSON.parse(await readFile(new URL('../schema/workspace.schema.json', import.meta.url)));
+  const openapi = JSON.parse(await readFile(new URL('../openapi.json', import.meta.url)));
+  assert.equal(schema.$defs.project.properties.settings.$ref, '#/$defs/projectSettings');
+  assert.equal(schema.$defs.projectSettings.properties.maxAutoRounds.maximum, 10);
+  assert.deepEqual(schema.$defs.adversaryRound.properties.trigger.enum, ['auto', 'manual']);
+  assert.deepEqual(schema.$defs.housekeepingAction.properties.kind.enum, ['scratch', 'checkpoints', 'run-file']);
+  assert.ok(schema.$defs.housekeepingStatus.required.includes('policy'));
+  assert.ok(openapi.paths['/housekeeping'].get && openapi.paths['/housekeeping'].post, 'OpenAPI documents /housekeeping');
 });

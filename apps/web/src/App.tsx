@@ -10,7 +10,7 @@ import { IconButton } from './components/IconButton';
 import { Dialog } from './components/Dialog';
 import { BrandMark, useLiveFavicon } from './brand/BrandMark';
 import { ViewCanvas } from './features/views/ViewCanvas';
-import { AppearanceForm, ViewStudio } from './features/views/ViewStudio';
+import { AppearanceForm, HousekeepingPanel, ViewStudio } from './features/views/ViewStudio';
 import { Detail } from './features/review/Detail';
 import { MissionControl } from './features/mission/MissionControl';
 import { SignIn, TeamDialog } from './features/team/Team';
@@ -218,7 +218,7 @@ export function App({ api: client = api }: { api?: ApiLike }) {
           </div>
           <div className="topbar-actions">
             {session && !session.local && <span className="who">Signed in as {session.user.name}</span>}
-            <Button variant="secondary" size="small" onClick={() => setShowAppearance(true)}>Appearance</Button>
+            <Button variant="secondary" size="small" onClick={() => setShowAppearance(true)}>Settings</Button>
             {session?.user.role === 'owner' && <Button variant="secondary" size="small" onClick={() => setShowTeam(true)}>Team</Button>}
             {session && !session.local && <Button variant="secondary" size="small" onClick={() => void client.signOut().then(() => setNeedsSignIn(true))}>Sign out</Button>}
             <span className={`connection ${connected ? 'online' : ''}`}><i />{connected ? 'Live' : 'Reconnecting'}</span>
@@ -253,9 +253,13 @@ export function App({ api: client = api }: { api?: ApiLike }) {
         </div>}
         {showRegister && <RegistrationForm onClose={() => setShowRegister(false)} onSaved={refresh} />}
         {showTeam && <TeamDialog onClose={() => setShowTeam(false)} />}
-        {showAppearance && <Dialog onClose={() => setShowAppearance(false)} labelledBy="appearance-title">
-          <h2 id="appearance-title" className="dialog-title">Appearance</h2>
-          <AppearanceForm preferences={preferences} views={views} onSaved={setPreferences} />
+        {showAppearance && <Dialog onClose={() => setShowAppearance(false)} labelledBy="settings-title">
+          <h2 id="settings-title" className="dialog-title">Settings</h2>
+          <section aria-labelledby="appearance-title" className="settings-section">
+            <h3 id="appearance-title">Appearance</h3>
+            <AppearanceForm preferences={preferences} views={views} onSaved={setPreferences} />
+          </section>
+          <HousekeepingPanel />
         </Dialog>}
       </div>
     </ApiContext.Provider>

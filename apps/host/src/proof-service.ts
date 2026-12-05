@@ -21,7 +21,7 @@ import type {
   WorkUnit,
   WorkUnitView,
 } from '@review-workspace/schema';
-import { claimsOverlap, type BoardService } from './board.js';
+import { HOST_ACTOR, claimsOverlap, type BoardService } from './board.js';
 import type { CheckpointService } from './checkpoints.js';
 import { approveContract, contractHash, judgeContract, normalizeContract, type CheckResult } from './contracts.js';
 import type { PolicyService } from './policy.js';
@@ -33,6 +33,10 @@ import { runBehaviour, runCheck, runMutation, type ScratchSpace } from './verifi
 
 const AUDIT_RATE = Number(process.env.REVIEW_WORKSPACE_AUDIT_RATE) || 0.2;
 const SEVERITIES: readonly FindingSeverity[] = ['high', 'medium', 'low'];
+export const DEFAULT_MAX_AUTO_ROUNDS = 3;
+
+/** Why an automatic attack did or did not start; said on the board and returned for tests. */
+export type AutoAttackResult = 'started' | 'off' | 'no-worktree' | 'running' | 'limit' | 'already-attacked' | 'queued' | 'no-change' | 'failed';
 
 export interface ProofDependencies {
   store: WorkspaceStore;
@@ -60,6 +64,11 @@ export interface ProofDependencies {
  * what a person looks at next.
  */
 export class ProofService {
+  /** Tasks waiting for an automatic attack: their builder is mid-turn, or the agent limit is reached. */
+  private readonly pendingAttacks = new Set<string>();
+  /** Changes whose auto-attack limit was already announced, so the board says it once. */
+  private readonly limitAnnounced = new Set<string>();
+
   constructor(private readonly deps: ProofDependencies) {}
 
   private get store() { return this.deps.store; }
@@ -207,7 +216,7 @@ export class ProofService {
   // --- adversaries --------------------------------------------------------
 
   /** Start an adversary — by default from a different provider than the builder — on a scratch copy of the exact change. */
-  async attack(workUnitId: string, requested: ProviderKind | undefined, actor: Actor, instructions?: string): Promise<{ round: AdversaryRound; thread: ThreadDetail }> {
+  async attack(workUnitId: string, requested: ProviderKind | undefined, actor: Actor, instructions?: string, trigger: 'auto' | 'manual' = 'manual'): Promise<{ round: AdversaryRound; thread: ThreadDetail }> {
     const unit = this.unit(workUnitId);
     if (this.store.listRounds(unit.id).some((round) => round.outcome === 'running')) throw new ThreadConflictError('An adversary is already attacking this change.');
     await this.deps.refresh(unit);
@@ -236,11 +245,77 @@ export class ProofService {
     const round: AdversaryRound = {
       id: randomUUID(), workUnitId: unit.id, threadId: detail.thread.id, provider,
       ...(builder ? { builtBy: builder.provider } : {}),
-      fingerprint, outcome: 'running', findings: 0, startedAt: new Date().toISOString(),
+      fingerprint, outcome: 'running', findings: 0, trigger, startedAt: new Date().toISOString(),
     };
     this.store.saveRound(round);
-    if (task) this.deps.board.post(task.projectId, { kind: 'agent', taskId: task.id, text: `Started a ${provider} adversary against ${builder ? `${builder.provider}’s` : 'this'} change${builder && builder.provider === provider ? ' (same provider: no other was available)' : ''}.` }, actor);
+    if (task) this.deps.board.post(task.projectId, { kind: 'agent', taskId: task.id, text: `${trigger === 'auto' ? 'The task moved to review, so I s' : 'S'}tarted a ${provider} adversary against ${builder ? `${builder.provider}’s` : 'this'} change${builder && builder.provider === provider ? ' (same provider: no other was available)' : ''}.` }, actor);
     return { round, thread: detail };
+  }
+
+  // --- auto-attack ----------------------------------------------------------
+
+  /** A task changed status: moving to review starts (or queues) an adversary. */
+  onTaskStatus(task: Task, previous: Task['status']): void {
+    if (task.status !== 'review' || previous === 'review') return;
+    void this.autoAttack(task.id).catch(() => { /* reported on the board */ });
+  }
+
+  /**
+   * Attack a task's change automatically, once per diff, within the project's
+   * limit of automatic rounds. Waits while the builder is still mid-turn (its
+   * work is not finished) or while the agent limit is reached.
+   */
+  async autoAttack(taskId: string): Promise<AutoAttackResult> {
+    const task = this.store.getTask(taskId);
+    if (!task?.workUnitId || task.status !== 'review') return 'no-worktree';
+    const settings = this.store.getProject(task.projectId)?.settings;
+    if (settings?.autoAttack === false) return 'off';
+    const unit = this.store.getWorkUnit(task.workUnitId);
+    if (!unit) return 'no-worktree';
+    const rounds = this.store.listRounds(unit.id);
+    if (rounds.some((round) => round.outcome === 'running')) return 'running';
+    if (task.assigneeThreadId && this.deps.threads.isRunning(task.assigneeThreadId)) {
+      this.pendingAttacks.add(task.id);
+      return 'queued';
+    }
+    const limit = settings?.maxAutoRounds ?? DEFAULT_MAX_AUTO_ROUNDS;
+    if (rounds.filter((round) => round.trigger === 'auto').length >= limit) {
+      if (!this.limitAnnounced.has(unit.id)) {
+        this.limitAnnounced.add(unit.id);
+        this.deps.board.post(task.projectId, { kind: 'blocker', taskId: task.id, text: `“${task.title}” has had ${limit} automatic adversary round${limit === 1 ? '' : 's'}. Review it, or start another attack yourself.` }, HOST_ACTOR);
+      }
+      return 'limit';
+    }
+    await this.deps.refresh(unit);
+    const fingerprint = this.fingerprint(unit.id);
+    if (!fingerprint) return 'no-change';
+    if (rounds.some((round) => round.fingerprint === fingerprint && round.outcome !== 'failed')) return 'already-attacked';
+    if (this.deps.threads.runningCount() >= this.deps.threads.maxRunning) {
+      if (!this.pendingAttacks.has(task.id)) this.deps.board.post(task.projectId, { kind: 'note', taskId: task.id, text: `An adversary will attack “${task.title}” when an agent slot frees up (${this.deps.threads.maxRunning} are running).` }, HOST_ACTOR);
+      this.pendingAttacks.add(task.id);
+      return 'queued';
+    }
+    try {
+      await this.attack(unit.id, undefined, HOST_ACTOR, undefined, 'auto');
+      this.pendingAttacks.delete(task.id);
+      return 'started';
+    } catch (error) {
+      this.pendingAttacks.delete(task.id);
+      this.deps.board.post(task.projectId, { kind: 'blocker', taskId: task.id, text: `Could not start an automatic adversary for “${task.title}”: ${error instanceof Error ? error.message : String(error)}` }, HOST_ACTOR);
+      return 'failed';
+    }
+  }
+
+  /** Retry queued automatic attacks; called when a turn ends and on the host's tick. */
+  async drainAttacks(): Promise<void> {
+    for (const taskId of [...this.pendingAttacks]) {
+      this.pendingAttacks.delete(taskId);
+      await this.autoAttack(taskId).catch(() => undefined);
+    }
+  }
+
+  get queuedAttacks(): readonly string[] {
+    return [...this.pendingAttacks];
   }
 
   private adversaryPreamble(unit: WorkUnit, task: Task | undefined, lens: Lens, base: string): string {

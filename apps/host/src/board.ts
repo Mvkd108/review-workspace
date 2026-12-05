@@ -10,6 +10,7 @@ import type {
   OrchestratorInput,
   Project,
   ProjectInput,
+  ProjectSettings,
   ProjectOverview,
   ProjectSummary,
   StartTaskInput,
@@ -38,6 +39,14 @@ export const MAX_SWARM_DEPTH = Number(process.env.REVIEW_WORKSPACE_MAX_SWARM_DEP
 /** Turns a thread may take on its own, woken by its sub-agents, before a person must speak again. */
 const MAX_AUTO_TURNS = 25;
 
+/** Keep only known project settings with sane values. */
+export function cleanSettings(input: ProjectSettings): ProjectSettings {
+  return {
+    ...(typeof input.autoAttack === 'boolean' ? { autoAttack: input.autoAttack } : {}),
+    ...(typeof input.maxAutoRounds === 'number' && Number.isFinite(input.maxAutoRounds) ? { maxAutoRounds: Math.max(0, Math.min(10, Math.floor(input.maxAutoRounds))) } : {}),
+  };
+}
+
 export const HOST_ACTOR: Actor = { kind: 'system', name: 'Review Workspace' };
 export const LOCAL_OWNER: Actor = { kind: 'human', userId: 'local', name: 'You' };
 
@@ -56,6 +65,8 @@ export interface BoardDependencies {
   onChanged(projectId: string): void;
   /** Extra context for an agent on a task: its contract and the house rules. */
   contextFor?(task: Task): string;
+  /** A task's status changed; used to start an adversary when work reaches review. */
+  onTaskStatus?(task: Task, previous: TaskStatus): void;
   /** Resolve `auto` to the provider with the best track record for the task. */
   resolveProvider?(requested: unknown, task: Task): { provider: ProviderKind; reason?: string };
 }
@@ -120,6 +131,7 @@ export class BoardService {
       ...(input.name?.trim() ? { name: input.name.trim().slice(0, 120) } : {}),
       ...(input.description !== undefined ? { description: input.description.trim() } : {}),
       ...(input.repositories ? { repositories: await this.normalizeRepositories(input.repositories) } : {}),
+      ...(input.settings ? { settings: cleanSettings({ ...project.settings, ...input.settings }) } : {}),
       updatedAt: new Date().toISOString(),
     };
     this.store.saveProject(next);
@@ -243,6 +255,7 @@ export class BoardService {
     this.store.saveTask(next);
     if (patch.status && patch.status !== task.status) {
       this.post(task.projectId, { kind: 'status', taskId, text: `“${task.title}”: ${task.status} → ${patch.status}.` }, actor);
+      this.deps.onTaskStatus?.(next, task.status);
     } else {
       this.deps.onChanged(task.projectId);
     }

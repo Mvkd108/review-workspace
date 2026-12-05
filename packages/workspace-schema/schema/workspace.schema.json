@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://review-workspace.dev/schema/0.9.0/workspace.schema.json",
+  "$id": "https://review-workspace.dev/schema/0.10.0/workspace.schema.json",
   "title": "Review Workspace Snapshot",
   "type": "object",
   "required": [
@@ -11,7 +11,7 @@
   ],
   "properties": {
     "schemaVersion": {
-      "const": "0.9.0"
+      "const": "0.10.0"
     },
     "seq": {
       "type": "integer",
@@ -482,6 +482,9 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "settings": {
+          "$ref": "#/$defs/projectSettings"
         }
       },
       "additionalProperties": false
@@ -921,6 +924,12 @@
             "broken",
             "failed"
           ]
+        },
+        "trigger": {
+          "enum": [
+            "auto",
+            "manual"
+          ]
         }
       }
     },
@@ -1186,6 +1195,128 @@
         "home": {
           "type": "string",
           "description": "mission, review, or a view id"
+        }
+      }
+    },
+    "projectSettings": {
+      "type": "object",
+      "description": "Per-project settings. autoAttack (default true): a task moving to review starts a cross-provider adversary. maxAutoRounds (default 3, 0–10): automatic rounds per change.",
+      "properties": {
+        "autoAttack": {
+          "type": "boolean"
+        },
+        "maxAutoRounds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        }
+      },
+      "additionalProperties": false
+    },
+    "housekeepingAction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "description"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "scratch",
+            "checkpoints",
+            "run-file"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "workUnitId": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "bytes": {
+          "type": "integer"
+        }
+      }
+    },
+    "housekeepingReport": {
+      "type": "object",
+      "required": [
+        "at",
+        "dryRun",
+        "actions",
+        "bytesFreed",
+        "errors"
+      ],
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/housekeepingAction"
+          }
+        },
+        "bytesFreed": {
+          "type": "integer"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "housekeepingStatus": {
+      "type": "object",
+      "required": [
+        "pending",
+        "policy"
+      ],
+      "properties": {
+        "last": {
+          "$ref": "#/$defs/housekeepingReport"
+        },
+        "pending": {
+          "$ref": "#/$defs/housekeepingReport"
+        },
+        "policy": {
+          "type": "object",
+          "required": [
+            "scratchIdleDays",
+            "archivedRetentionDays",
+            "maxCheckpointsPerUnit",
+            "keepAdversaryCheckouts",
+            "intervalHours"
+          ],
+          "properties": {
+            "scratchIdleDays": {
+              "type": "number"
+            },
+            "archivedRetentionDays": {
+              "type": "number"
+            },
+            "maxCheckpointsPerUnit": {
+              "type": "number"
+            },
+            "keepAdversaryCheckouts": {
+              "type": "number"
+            },
+            "intervalHours": {
+              "type": "number"
+            }
+          }
         }
       }
     }

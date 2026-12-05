@@ -21,15 +21,15 @@ Governing intent follow-ups, after real use:
   work and the reverse. Record false flags and broken stand-in assumptions.
 - Language-aware mutation operators (via tree-sitter) so fewer mutants fail to
   compile; parallel mutant runs in several scratch checkouts.
-- Auto-attack: start an adversary automatically when a worker sets a task to
-  review, within the agent limit.
-- Prune scratch checkouts and old checkpoint refs.
+- Watch auto-attack on real work: is three rounds the right default, and
+  should a break automatically hand the task back to in-progress?
 
 Review-layer follow-ups, after real use:
 - Tune detector precision from real agent diffs; record false positives here.
 - Codex provenance at text level once it runs through `codex app-server`.
 - A cross-project "review inbox" ordering every Lens by read-first lines.
-- Checkpoint pruning for long-lived worktrees (refs accumulate per turn).
+- Housekeeping keeps checkpoints by count; consider thinning old ones (keep
+  one per hour after a week) once real worktrees show how fast they grow.
 
 1. **Run it for real on your machine.** Start the host, create a project, and
    give the orchestrator a small goal with Claude Code. Confirm the agents list

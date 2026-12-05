@@ -9,14 +9,43 @@ While the project is pre-1.0, minor versions may change the schema.
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-05
+
+Auto-attack and housekeeping: adversaries start on their own, and the host
+cleans up after itself.
+
 ### Added
 
+- **Auto-attack.** When a task moves to review — set by a person or by the
+  worker itself — the host starts an adversary from a different provider
+  against the change. It waits for the builder's turn to end and for a free
+  agent slot, never attacks the same diff twice, and stops after a per-project
+  number of automatic rounds (3 by default), posting a blocker so a person
+  decides. Rounds record `trigger: "auto" | "manual"`; the Lens marks automatic
+  ones. Each project has a switch and a rounds limit in its header
+  (`Project.settings.autoAttack`, `maxAutoRounds`; `PATCH /projects/{id}`).
+- **Housekeeping.** Every 6 hours, and on **Settings → Clean up now**
+  (`GET`/`POST /api/v1/housekeeping`), the host removes what it made and no
+  longer needs: adversary checkouts beyond the newest two per change, mutation
+  and probe checkouts unused for 7 days, scratch for unregistered changes or
+  changes archived for 30 days, checkpoints beyond the newest 300 per change
+  (refs and rows), and run files orphaned by a crash. It shows what it would
+  remove before it does. It never removes a registered worktree, never follows a
+  symbolic link, and refuses paths outside its own folders. Tune it with
+  `REVIEW_WORKSPACE_SCRATCH_IDLE_DAYS`, `REVIEW_WORKSPACE_ARCHIVE_RETENTION_DAYS`,
+  and `REVIEW_WORKSPACE_MAX_CHECKPOINTS`; turn it off with
+  `REVIEW_WORKSPACE_HOUSEKEEPING=off`.
 - **A generated, living mark: the diff grid.** A mirrored 5×5 of added and
   removed cells, seeded by hashing the product name, drawn by code
   (`apps/web/src/brand/mark.ts`). In the topbar and the browser tab its centre
   cell turns red when something needs you, the grid dims when no agent is
   working, and it follows the accent and theme. The static `favicon.svg` is
   generated from the same function.
+
+### Changed
+
+- **Appearance** is now **Settings**, with Appearance and Housekeeping sections.
+- Database schema version 8 (project settings, host state).
 
 ### Removed
 

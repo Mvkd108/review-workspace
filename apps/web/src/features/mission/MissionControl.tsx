@@ -193,6 +193,34 @@ function ProjectForm({ onClose, onCreated }: { onClose: () => void; onCreated: (
   </Dialog>;
 }
 
+/** Whether a task moving to review starts an adversary on its own, and how many times per change. */
+function AutoAttackSwitch({ projectId, settings, onChanged, onError }: { projectId: string; settings: ProjectOverview['project']['settings']; onChanged: () => Promise<void>; onError: (text: string) => void }) {
+  const api = useApi();
+  const on = settings?.autoAttack !== false;
+  const rounds = settings?.maxAutoRounds ?? 3;
+  const save = async (patch: { autoAttack?: boolean; maxAutoRounds?: number }) => {
+    try {
+      await api.updateProject(projectId, { settings: patch });
+      await onChanged();
+    } catch (cause) {
+      onError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+  return <div className="auto-attack">
+    <label className="auto-attack-switch">
+      <input type="checkbox" role="switch" checked={on} onChange={(event) => void save({ autoAttack: event.target.checked })} />
+      <span>Attack changes in review automatically</span>
+    </label>
+    {on && <label className="auto-attack-rounds">
+      <span>up to</span>
+      <select aria-label="Automatic rounds per change" value={rounds} onChange={(event) => void save({ maxAutoRounds: Number(event.target.value) })}>
+        {[1, 2, 3, 5, 10].map((count) => <option key={count} value={count}>{count}</option>)}
+      </select>
+      <span>round{rounds === 1 ? '' : 's'} per change</span>
+    </label>}
+  </div>;
+}
+
 function ProjectBoard({ overview, onChanged, onOpenWorkUnit, onError, subscribe }: { overview: ProjectOverview; onChanged: () => Promise<void>; onOpenWorkUnit: (id: string) => void; onError: (text: string) => void; subscribe: MissionControlProps['subscribe'] }) {
   const { project, counts } = overview;
   const [view, setView] = useState<'board' | 'map'>('board');
@@ -204,9 +232,12 @@ function ProjectBoard({ overview, onChanged, onOpenWorkUnit, onError, subscribe 
         <h1>{project.name}</h1>
         {project.description && <p className="project-description">{project.description}</p>}
         <p className="project-repos">{project.repositories.join(' · ')}</p>
-        <div className="board-toggle" role="group" aria-label="Project view">
-          <button aria-pressed={view === 'board'} onClick={() => setView('board')}>Board</button>
-          <button aria-pressed={view === 'map'} onClick={() => setView('map')}>Map</button>
+        <div className="project-controls">
+          <div className="board-toggle" role="group" aria-label="Project view">
+            <button aria-pressed={view === 'board'} onClick={() => setView('board')}>Board</button>
+            <button aria-pressed={view === 'map'} onClick={() => setView('map')}>Map</button>
+          </div>
+          <AutoAttackSwitch projectId={project.id} settings={project.settings} onChanged={onChanged} onError={onError} />
         </div>
       </div>
       <dl className="project-stats">

@@ -65,6 +65,14 @@ under the worktrees directory's `.scratch` folder, reset to a snapshot before
 each use), so the agent's worktree is never modified. Dependency folders such
 as `node_modules` are linked into scratch checkouts from the agent's worktree.
 
+**It removes only what it created.** Housekeeping deletes scratch checkouts
+under `.scratch`, checkpoint refs under `refs/review-workspace/checkpoints/`
+with their rows, and orphaned files in its own run directory. Before removing a
+path it resolves the scratch root, refuses anything outside it, and refuses any
+path that is a registered worktree. It never follows a symbolic link, so a
+linked `node_modules` folder in an agent's worktree survives. Archived changes
+keep their scratch and checkpoints for 30 days.
+
 **It serves an HTTP API.** By default the server binds to `127.0.0.1` and the
 person at the machine needs no sign-in. A request counts as local only when it
 arrives on the loopback interface *and* names a loopback host, so DNS rebinding
@@ -112,6 +120,8 @@ read-only to others.
   the contract changed without re-approval.
 - Mutation testing, a probe, or an adversary modifying an agent's worktree
   rather than a scratch checkout.
+- Housekeeping removing a registered worktree, a path outside the host's
+  scratch or run directories, or anything reached through a symbolic link.
 - A merge-readiness claim that reports `ready` for a branch Git says conflicts.
 
 ## Things that are not vulnerabilities

@@ -155,6 +155,7 @@ export function ProofPanel({ view, onChanged }: { view: WorkUnitView; onChanged?
               <strong>{providerName(round.provider)}</strong> attacked {round.builtBy ? `${providerName(round.builtBy)}’s` : 'this'} change{' '}
               <span className="round-outcome">{round.outcome === 'resisted' ? 'and failed to break it' : round.outcome === 'broken' ? `and broke it (${round.findings} finding${round.findings === 1 ? '' : 's'})` : round.outcome === 'running' ? '— attacking now' : '— ended without a result'}</span>
               {round.builtBy && round.builtBy !== round.provider && <>{' '}<span className="cross">cross-provider</span></>}
+              {round.trigger === 'auto' && <>{' '}<span className="cross auto" title="Started because the task moved to review">automatic</span></>}
             </li>
           ))}
         </ul>

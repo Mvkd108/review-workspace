@@ -87,7 +87,10 @@ remembers your judgement.
 - **Adversaries.** "Attack with an adversary" starts an agent from a
   *different provider* on a scratch copy of the change whose only job is to
   break it, reporting findings — demonstrated breaks pinned to the invariant
-  they break. Breaks go straight back to the builder.
+  they break. Breaks go straight back to the builder. **Auto-attack** does this
+  by itself when a task moves to review: once per diff, after the builder's
+  turn ends, within the agent limit, and at most three automatic rounds per
+  change (set per project in its header) before it asks you.
 - **Test the tests.** Mutation testing plants small deliberate bugs in the
   changed lines (in a scratch checkout) and runs the contract's check. A bug the
   tests don't notice is shown with the exact line, proving "tests pass" says
@@ -234,6 +237,22 @@ review-workspace users add NAME [--owner] | list | remove NAME | token NAME
 ```
 
 By default the server binds to `127.0.0.1` and you need no sign-in.
+
+## Housekeeping
+
+The host cleans up only what it created. Every 6 hours, or from **Settings →
+Clean up now**, it removes adversary scratch checkouts beyond the newest two
+per change, mutation and probe checkouts unused for 7 days, scratch for changes
+that are unregistered or archived for 30 days, checkpoints beyond the newest 300
+per change, and run files left by a crash. Settings shows what would go first.
+Registered worktrees are never removed.
+
+| Variable | Default |
+| --- | --- |
+| `REVIEW_WORKSPACE_SCRATCH_IDLE_DAYS` | `7` |
+| `REVIEW_WORKSPACE_ARCHIVE_RETENTION_DAYS` | `30` |
+| `REVIEW_WORKSPACE_MAX_CHECKPOINTS` | `300` |
+| `REVIEW_WORKSPACE_HOUSEKEEPING` | on; `off` disables the timer |
 
 ## Team use
 

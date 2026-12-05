@@ -2,6 +2,8 @@ import type {
   ComposeEditResult,
   ComposeInput,
   Preferences,
+  HousekeepingReport,
+  HousekeepingStatus,
   ViewInput,
   ViewSpec,
   ViewTemplate,
@@ -86,6 +88,9 @@ export interface ApiLike {
   signOut(): Promise<void>;
   projects(): Promise<ProjectSummary[]>;
   createProject(input: ProjectInput): Promise<Project>;
+  updateProject(id: string, patch: Partial<ProjectInput>): Promise<Project>;
+  housekeeping(): Promise<HousekeepingStatus>;
+  runHousekeeping(): Promise<HousekeepingReport>;
   project(id: string): Promise<ProjectOverview>;
   createTask(projectId: string, input: TaskInput): Promise<Task>;
   updateTask(taskId: string, patch: TaskPatch): Promise<Task>;
@@ -177,6 +182,9 @@ export const api: ApiLike = {
   signOut: () => request<void>('/session', { method: 'DELETE' }),
   projects: () => request<ProjectSummary[]>('/projects'),
   createProject: (input) => request<Project>('/projects', { method: 'POST', body: JSON.stringify(input) }),
+  updateProject: (id, patch) => request<Project>(`/projects/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  housekeeping: () => request<HousekeepingStatus>('/housekeeping'),
+  runHousekeeping: () => request<HousekeepingReport>('/housekeeping', { method: 'POST' }),
   project: (id) => request<ProjectOverview>(`/projects/${encodeURIComponent(id)}`),
   createTask: (projectId, input) => request<Task>(`/projects/${encodeURIComponent(projectId)}/tasks`, { method: 'POST', body: JSON.stringify(input) }),
   updateTask: (taskId, patch) => request<Task>(`/tasks/${encodeURIComponent(taskId)}`, { method: 'PATCH', body: JSON.stringify(patch) }),

@@ -1,4 +1,4 @@
-export const WORKSPACE_SCHEMA_VERSION = '0.9.0' as const;
+export const WORKSPACE_SCHEMA_VERSION = '0.10.0' as const;
 
 /**
  * How current the evidence in a snapshot is. `fresh` means every active work
@@ -358,14 +358,25 @@ export interface Project {
   description: string;
   /** Canonical repository roots that belong to this product. */
   repositories: string[];
+  /** How the workspace behaves for this project. Absent fields take their defaults. */
+  settings?: ProjectSettings;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Per-project behaviour (0.10.0). */
+export interface ProjectSettings {
+  /** Start an adversary automatically when a task moves to review. Default true. */
+  autoAttack?: boolean;
+  /** Automatic adversary rounds per change before a person must ask for another. Default 3. */
+  maxAutoRounds?: number;
 }
 
 export interface ProjectInput {
   name: string;
   description?: string;
   repositories: string[];
+  settings?: ProjectSettings;
 }
 
 export type TaskStatus = 'todo' | 'in-progress' | 'blocked' | 'review' | 'done' | 'cancelled';
@@ -847,6 +858,8 @@ export interface AdversaryRound {
   fingerprint: string;
   outcome: 'running' | 'resisted' | 'broken' | 'failed';
   findings: number;
+  /** `auto`: started because the task moved to review; `manual`: a person or agent asked. */
+  trigger?: 'auto' | 'manual';
   startedAt: string;
   finishedAt?: string;
 }
@@ -1125,3 +1138,37 @@ export interface ComposeEditResult extends ComposeResult {
   /** True when the request was understood as an edit of the current view rather than a new layout. */
   edited: boolean;
 }
+
+// ---------------------------------------------------------------------------
+// Housekeeping (0.10.0): the host cleans up only what it owns — scratch
+// checkouts, old checkpoint refs, and orphaned run files — never a registered
+// worktree.
+
+export interface HousekeepingAction {
+  kind: 'scratch' | 'checkpoints' | 'run-file';
+  /** What is (or was) removed, in words. */
+  description: string;
+  workUnitId?: string;
+  path?: string;
+  /** Checkpoints dropped, for kind `checkpoints`. */
+  count?: number;
+  bytes?: number;
+}
+
+export interface HousekeepingReport {
+  at: string;
+  /** True when this only lists what would be removed. */
+  dryRun: boolean;
+  actions: HousekeepingAction[];
+  bytesFreed: number;
+  /** Anything that could not be removed, and why. */
+  errors: string[];
+}
+
+export interface HousekeepingStatus {
+  last?: HousekeepingReport;
+  /** What the next run would remove now. */
+  pending: HousekeepingReport;
+  policy: { scratchIdleDays: number; archivedRetentionDays: number; maxCheckpointsPerUnit: number; keepAdversaryCheckouts: number; intervalHours: number };
+}
+

@@ -1,4 +1,4 @@
-import type { Preferences, ViewSpec, Widget, AttentionQueue, Brief, Policy, Proof, Lens, ReviewCommentInput, Actor, Approval, BoardEntry, BoardEvent, Project, ProjectOverview, Task, Thread, ThreadDetail, ThreadEvent, ThreadItem, ThreadStreamEvent, User, WorkUnitView, WorkspaceSnapshot } from '@review-workspace/schema';
+import type { HousekeepingReport, HousekeepingStatus, Preferences, ViewSpec, Widget, AttentionQueue, Brief, Policy, Proof, Lens, ReviewCommentInput, Actor, Approval, BoardEntry, BoardEvent, Project, ProjectOverview, Task, Thread, ThreadDetail, ThreadEvent, ThreadItem, ThreadStreamEvent, User, WorkUnitView, WorkspaceSnapshot } from '@review-workspace/schema';
 import type { ApiLike } from '../api';
 import type { Fixture } from '../fixtures/workspaces';
 import { DEMO_CATALOG, DEMO_PREFERENCES, DEMO_TEMPLATES, demoCompose } from '../fixtures/views';
@@ -134,6 +134,15 @@ export function stubApi(fixture: Fixture, options?: { failWorkspace?: boolean })
   // Views and preferences, in memory.
   const views: ViewSpec[] = structuredClone(fixture.views ?? []);
   let preferences: Preferences = { ...DEMO_PREFERENCES };
+  // Housekeeping: a little to clean up until someone runs it.
+  const HOUSEKEEPING_POLICY: HousekeepingStatus['policy'] = { scratchIdleDays: 7, archivedRetentionDays: 30, maxCheckpointsPerUnit: 300, keepAdversaryCheckouts: 2, intervalHours: 6 };
+  let housekeepingPending: HousekeepingReport['actions'] = [
+    { kind: 'scratch', description: 'Scratch checkout 3f2a91c0/adversary-1: an older adversary round', bytes: 48_200_000 },
+    { kind: 'scratch', description: 'Scratch checkout 3f2a91c0/mutation-sum: unused for over 7 days', bytes: 12_600_000 },
+    { kind: 'run-file', description: 'Orphaned run file turn-8c1e.json', bytes: 2_048 },
+  ];
+  let housekeepingLast: HousekeepingReport | undefined;
+  const housekeepingReport = (dryRun: boolean, actions: HousekeepingReport['actions']): HousekeepingReport => ({ at: now(), dryRun, actions, bytesFreed: actions.reduce((sum, action) => sum + (action.bytes ?? 0), 0), errors: [] });
   const viewsChanged = (viewId: string) => { boardSeq += 1; for (const listener of boardListeners) listener({ type: 'views.changed', seq: boardSeq, viewId }); };
   const withIds = (widgets: (Omit<Widget, 'id'> | Widget)[]): Widget[] => widgets.map((widget, index) => ({ ...widget, id: 'id' in widget && widget.id ? widget.id : `w-${Date.now().toString(36)}-${index}` }));
   const requireView = (id: string) => {
@@ -245,6 +254,19 @@ export function stubApi(fixture: Fixture, options?: { failWorkspace?: boolean })
       projects.set(project.id, project);
       addEntry(project.id, 'created', `Created project ${project.name}.`);
       return project;
+    },
+    updateProject: async (id, patch) => {
+      const project = requireProject(id);
+      const next: Project = { ...project, ...(patch.name ? { name: patch.name } : {}), ...(patch.description !== undefined ? { description: patch.description } : {}), ...(patch.settings ? { settings: { ...project.settings, ...patch.settings } } : {}), updatedAt: now() };
+      projects.set(id, next);
+      changed(id);
+      return next;
+    },
+    housekeeping: async () => ({ ...(housekeepingLast ? { last: housekeepingLast } : {}), pending: housekeepingReport(true, housekeepingPending), policy: HOUSEKEEPING_POLICY }),
+    runHousekeeping: async () => {
+      housekeepingLast = housekeepingReport(false, housekeepingPending);
+      housekeepingPending = [];
+      return housekeepingLast;
     },
     project: async (id) => structuredClone(overview(id)),
     createTask: async (projectId, input) => {

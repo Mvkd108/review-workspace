@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-12-05 (generated mark)
+Last updated: 2026-12-05 (auto-attack and housekeeping, schema 0.10.0)
 
 The work-unit vocabulary in the schema is:
 `visibility` (`active`/`archived`) is persisted and operator-controlled, while
@@ -15,6 +15,28 @@ commit `bebd094`. The repository was renamed from `GenUI-Harness` to
 
 The read-only agent channel and managed
 threads are also implemented.
+
+## Auto-attack and housekeeping (2026-12-05, schema 0.10.0)
+
+- **Auto-attack.** `BoardService.updateTask` calls `onTaskStatus`; on a move
+  into review `ProofService.autoAttack(taskId)` checks, in order: project switch
+  (`Project.settings.autoAttack`, default on), no running round, builder not
+  mid-turn (else queued), automatic rounds below `maxAutoRounds` (default 3;
+  one blocker post at the limit), a fingerprint not already attacked, and a free
+  agent slot (else queued with one note). Queued attacks drain when any turn
+  ends and on the host tick. Rounds carry `trigger`.
+- **Housekeeping.** `apps/host/src/housekeeping.ts`: `plan()` builds scratch,
+  checkpoint, and run-file actions; `run()` applies them one at a time and saves
+  the report in `host_state`; `status()` adds a dry run and the policy. Archive
+  time is recorded in `host_state` the first time housekeeping sees an archived
+  change. Timer every 6h (first after 1 min), off with
+  `REVIEW_WORKSPACE_HOUSEKEEPING=off`. Routes `GET`/`POST /housekeeping`.
+- Migration 8: `projects.settings_json`, `host_state`.
+- Web: the auto-attack switch and rounds selector in the project header;
+  **Settings** dialog (was Appearance) with a Housekeeping section; the Lens
+  marks automatic rounds.
+- Tests: `apps/host/src/autonomy.integration.test.ts` (5), web
+  `src/test/autonomy.test.tsx` (3), schema test for 0.10.0.
 
 ## Brand (2026-12-05)
 

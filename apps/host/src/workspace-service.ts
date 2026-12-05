@@ -38,6 +38,7 @@ import { MapService } from './map.js';
 import { PolicyService } from './policy.js';
 import { ProofService } from './proof-service.js';
 import { ScratchSpace } from './verification.js';
+import { HousekeepingService } from './housekeeping.js';
 import { ViewService } from './views.js';
 import { buildLens, type LensThread } from './lens.js';
 import { ThreadConflictError } from './thread-service.js';
@@ -197,6 +198,7 @@ export class WorkspaceService {
   readonly proof: ProofService;
   /** Views (layouts) people compose by asking, and their preferences. */
   readonly layouts: ViewService;
+  readonly housekeeping: HousekeepingService;
   private stopping = false;
   private boardSeq = 0;
   private readonly boardTimers = new Map<string, NodeJS.Timeout>();
@@ -223,6 +225,7 @@ export class WorkspaceService {
           else void this.proof.recordTurn(thread, outcome).catch(() => { /* track records are best effort */ });
           this.board.onTurnFinished(thread, outcome, summary, detail);
           this.board.flushAll();
+          void this.proof.drainAttacks();
         });
       },
     }, { runDirectory: path.join(store.dataDirectory, 'run'), ...(deps.maxRunning ? { maxRunning: deps.maxRunning } : {}) });
@@ -243,6 +246,7 @@ export class WorkspaceService {
         return `${contractText}${this.policies.preamble(task.projectId)}`;
       },
       resolveProvider: (requested, task) => this.proof.resolveProvider(requested, task),
+      onTaskStatus: (task, previous) => { if (!this.stopping) this.proof.onTaskStatus(task, previous); },
     });
     this.checkpoints = new CheckpointService(store, path.join(store.dataDirectory, 'run'));
     this.map = new MapService(store, this.board, () => this.snapshot.workUnits);
@@ -270,6 +274,12 @@ export class WorkspaceService {
       },
     });
     this.mcp = new McpServer(this.board, this.threads, this.proof, this.policies, this.layouts);
+    this.housekeeping = new HousekeepingService({
+      store,
+      scratchRoot: path.join(worktreesDirectory, '.scratch'),
+      runDirectory: path.join(store.dataDirectory, 'run'),
+      anyRunning: () => this.threads.runningCount() > 0,
+    });
   }
 
   private async checkpointTurn(thread: Thread, outcome: TurnOutcome): Promise<void> {
@@ -496,6 +506,7 @@ export class WorkspaceService {
     });
     this.interval = setInterval(() => void this.tick(), 15_000);
     this.interval.unref();
+    if (process.env.REVIEW_WORKSPACE_HOUSEKEEPING !== 'off') this.housekeeping.start();
     // First reconciliation runs in the background and publishes partial
     // snapshots as each work unit completes; the shell was already available.
     void this.refresh();
@@ -509,6 +520,7 @@ export class WorkspaceService {
       await this.refresh();
     }
     await this.refresh({ agentOnly: true });
+    await this.proof.drainAttacks();
   }
 
   /** Recover the degraded worktree path from a watcher error message, if any. */
@@ -522,6 +534,7 @@ export class WorkspaceService {
   async stop(): Promise<void> {
     // Running agent turns are interrupted, never orphaned; their threads record it.
     this.stopping = true;
+    this.housekeeping.stop();
     await this.threads.stopAll();
     for (const timer of this.boardTimers.values()) clearTimeout(timer);
     if (this.interval) clearInterval(this.interval);

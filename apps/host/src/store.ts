@@ -9,7 +9,7 @@ export { isWithinPath };
 type SqlValue = string | number | bigint | null;
 
 /** The storage schema version, tracked with SQLite's PRAGMA user_version. */
-export const DATABASE_SCHEMA_VERSION = 7;
+export const DATABASE_SCHEMA_VERSION = 8;
 
 interface Migration {
   version: number;
@@ -313,6 +313,19 @@ const MIGRATIONS: ReadonlyArray<Migration> = [
         );
         CREATE TABLE IF NOT EXISTS preferences (
           user_id TEXT PRIMARY KEY,
+          json TEXT NOT NULL
+        );
+      `);
+    },
+  },
+  {
+    // Version 8: per-project settings (auto-attack) and host state (housekeeping reports).
+    version: 8,
+    up(database) {
+      if (!tableHasColumn(database, 'projects', 'settings_json')) database.exec('ALTER TABLE projects ADD COLUMN settings_json TEXT');
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS host_state (
+          key TEXT PRIMARY KEY,
           json TEXT NOT NULL
         );
       `);
@@ -636,10 +649,10 @@ export class WorkspaceStore {
 
   saveProject(project: Project): void {
     this.database.prepare(`
-      INSERT INTO projects (id, name, description, repositories_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+      INSERT INTO projects (id, name, description, repositories_json, settings_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET name=excluded.name, description=excluded.description,
-        repositories_json=excluded.repositories_json, updated_at=excluded.updated_at
-    `).run(project.id, project.name, project.description, JSON.stringify(project.repositories), project.createdAt, project.updatedAt);
+        repositories_json=excluded.repositories_json, settings_json=excluded.settings_json, updated_at=excluded.updated_at
+    `).run(project.id, project.name, project.description, JSON.stringify(project.repositories), project.settings ? JSON.stringify(project.settings) : null, project.createdAt, project.updatedAt);
   }
 
   listProjects(): Project[] {
@@ -649,6 +662,7 @@ export class WorkspaceStore {
       name: String(row.name),
       description: String(row.description),
       repositories: JSON.parse(String(row.repositories_json)) as string[],
+      ...(row.settings_json ? { settings: JSON.parse(String(row.settings_json)) as NonNullable<Project['settings']> } : {}),
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
     }));
@@ -821,6 +835,23 @@ export class WorkspaceStore {
       additions: Number(row.additions),
       deletions: Number(row.deletions),
     }));
+  }
+
+  /** Remove checkpoint rows; the caller deletes their refs. */
+  deleteCheckpoints(workUnitId: string, ids: readonly string[]): number {
+    let removed = 0;
+    const statement = this.database.prepare('DELETE FROM checkpoints WHERE work_unit_id = ? AND id = ?');
+    for (const id of ids) removed += Number(statement.run(workUnitId, id).changes);
+    return removed;
+  }
+
+  getHostState<T>(key: string): T | undefined {
+    const row = this.database.prepare('SELECT json FROM host_state WHERE key = ?').get(key) as { json?: string } | undefined;
+    return row?.json ? JSON.parse(row.json) as T : undefined;
+  }
+
+  setHostState(key: string, value: unknown): void {
+    this.database.prepare('INSERT OR REPLACE INTO host_state (key, json) VALUES (?, ?)').run(key, JSON.stringify(value));
   }
 
   /** The most recent files an agent's tool wrote, for live presence on the map. */

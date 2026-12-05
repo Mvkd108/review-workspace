@@ -336,6 +336,10 @@ export async function startServer(service: WorkspaceService, host: string, port:
         const removed = await service.removeGate(id(gateMatch[1]), id(gateMatch[2]));
         return removed ? noContent(response) : json(response, 404, { error: 'Trusted gate not found.' });
       }
+      // --- housekeeping ---
+      if (pathname === '/api/v1/housekeeping' && request.method === 'GET') return json(response, 200, service.housekeeping.status());
+      if (pathname === '/api/v1/housekeeping' && request.method === 'POST') return json(response, 200, await service.housekeeping.run());
+
       // --- views and preferences ---
       if (pathname.startsWith('/api/v1/views') || pathname === '/api/v1/preferences') {
         const user = session!.user;

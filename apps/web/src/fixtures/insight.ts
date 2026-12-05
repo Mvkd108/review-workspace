@@ -234,7 +234,7 @@ export function demoProof(workUnitId: string): Proof {
         { kind: 'behaviour', label: 'Behaviour change is intended', status: 'unproven', detail: '2 of 40 recorded outputs changed. Confirm they should.' },
       ],
     },
-    rounds: [{ id: 'round-1', workUnitId, threadId: 'thread-adv-1', provider: 'codex', builtBy: 'claude-code', fingerprint: 'demo', outcome: 'broken', findings: 2, startedAt: at(6), finishedAt: at(4) }],
+    rounds: [{ id: 'round-1', workUnitId, threadId: 'thread-adv-1', provider: 'codex', builtBy: 'claude-code', fingerprint: 'demo', outcome: 'broken', findings: 2, trigger: 'auto', startedAt: at(6), finishedAt: at(4) }],
     findings: [
       { id: 'finding-1', roundId: 'round-1', workUnitId, severity: 'high', title: 'toCsv emits an unquoted comma', detail: 'A name containing a comma splits into two columns, so the importer misreads every following field.', reproduction: 'node -e "console.log(require(\'./dist/csv\').toCsv([{ name: \'Acme, Inc\' }]))"  # prints: name\\nAcme, Inc', broke: true, status: 'open', at: at(5) },
       { id: 'finding-2', roundId: 'round-1', workUnitId, severity: 'medium', title: 'No backpressure on slow clients', detail: 'pipe() into a stalled response buffers the whole export in memory.', broke: false, status: 'open', at: at(4) },
