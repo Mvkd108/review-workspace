@@ -8,9 +8,10 @@ renamed to `2026-12-01-managed-threads.md`) and deleted the local reference
 clone outside the repository. Git history is unchanged.
 
 Designed four code-generated marks (confluence, aperture, merge roots, diff
-grid) and shipped Confluence as a living mark: one strand per agent at work, a
-dot when something needs you, coloured by accent and theme, in the topbar and
-the browser tab.
+grid). Confluence shipped first; the owner then chose the diff grid, which is
+now the mark: a fixed mirrored pattern whose centre cell lights when something
+needs you and which dims when no agent works, coloured by accent and theme, in
+the topbar and the browser tab.
 
 ## Files
 

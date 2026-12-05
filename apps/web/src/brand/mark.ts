@@ -3,10 +3,8 @@
  * function from parameters to an SVG string on a 64×64 grid, so the same
  * source draws the favicon, the topbar mark, and the live icon.
  *
- * The chosen mark is Confluence: several agent strands curve in, pass through
- * one lens, and leave as a single straight line — many agents, one reviewed
- * truth. Its live form draws one strand per agent at work and a dot when
- * something needs you.
+ * The chosen mark is the diff grid (see `diffGrid`). Confluence, aperture,
+ * and merge roots are earlier concepts, kept so the mark can be switched.
  */
 
 export interface MarkColors {
@@ -109,19 +107,35 @@ export function hash(text: string): number {
   return value;
 }
 
-/** Diff grid: a mirrored 5×5 pattern of added and removed cells, seeded by a name. */
-export function diffGrid({ bg, fg, alert = '#e0533f' }: MarkColors, seed = 'review-workspace'): string {
+export interface DiffGridOptions extends MarkColors {
+  /** Agents are at work: full strength. Off draws the resting grid, dimmed. */
+  active?: boolean;
+  /** Light the centre cell: something needs you. */
+  needsYou?: boolean;
+  /** Pattern seed; the product name by default. */
+  seed?: string;
+}
+
+/**
+ * Diff grid — the product's mark. A mirrored 5×5 of added (light) and removed
+ * (red) cells, seeded by hashing the product name, so the pattern is fixed and
+ * recognisable. The centre cell is the one that needs you: red when something
+ * does, quiet otherwise. The grid dims when no agent is working.
+ */
+export function diffGrid({ bg, fg, alert = '#e0533f', active = true, needsYou = true, seed = 'review-workspace' }: DiffGridOptions): string {
   let bits = hash(seed);
+  const strength = active ? 1 : 0.5;
   const cells: string[] = [];
   for (let row = 0; row < 5; row += 1) {
     for (let column = 0; column < 3; column += 1) {
       const on = bits & 1;
       const removed = (bits >> 1) & 1 && row % 2 === 1;
       bits = (bits >>> 2) | ((bits & 3) << 30);
-      if (!on && !(row === 2 && column === 2)) continue;
-      const color = row === 2 && column === 2 ? alert : removed ? alert : fg;
-      const opacity = row === 2 && column === 2 ? 1 : removed ? 0.7 : 1 - row * 0.08;
-      for (const x of new Set([column, 4 - column])) cells.push(`<rect x="${9 + x * 9.6}" y="${9 + row * 9.6}" width="8" height="8" rx="2" fill="${color}" opacity="${round(opacity)}"/>`);
+      const centre = row === 2 && column === 2;
+      if (!on && !centre) continue;
+      const color = centre ? (needsYou ? alert : fg) : removed ? alert : fg;
+      const opacity = centre ? (needsYou ? 1 : 0.35 * strength) : (removed ? 0.7 : 1 - row * 0.08) * strength;
+      for (const x of new Set([column, 4 - column])) cells.push(`<rect${centre ? ' data-cell="centre"' : ''} x="${round(9 + x * 9.6)}" y="${round(9 + row * 9.6)}" width="8" height="8" rx="2" fill="${color}" opacity="${round(opacity)}"/>`);
     }
   }
   return tile(bg, cells.join(''));

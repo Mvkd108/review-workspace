@@ -18,10 +18,10 @@ threads are also implemented.
 
 ## Brand (2026-12-05)
 
-The mark is generated: `apps/web/src/brand/mark.ts` (`confluence`, plus the
-aperture, merge-roots, and diff-grid alternatives) and `BrandMark.tsx` (live
-topbar mark and `useLiveFavicon`). Strands follow running agents, a dot shows
-needs-you. The external reference project's name and its local clone are gone.
+The mark is generated: `apps/web/src/brand/mark.ts` (`diffGrid`, chosen by
+the owner; confluence, aperture, and merge roots kept) and `BrandMark.tsx`
+(live topbar mark and `useLiveFavicon`). The centre cell lights when something
+needs you; the grid dims when no agent is working. The external reference project's name and its local clone are gone.
 
 ## Views (2026-12-04, schema 0.9.0)
 

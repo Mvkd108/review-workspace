@@ -1,24 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { App } from '../App';
-import { confluence, MAX_STRANDS } from '../brand/mark';
+import { diffGrid } from '../brand/mark';
 import { fixtureByName } from '../fixtures/workspaces';
 import { stubApi } from '../harness/StubApi';
 
 const colors = { bg: '#000', fg: '#fff' };
-const strands = (svg: string) => (svg.match(/<path d="M10 /g) ?? []).length;
+const centre = (svg: string) => /<rect data-cell="centre"[^>]*fill="([^"]+)" opacity="([\d.]+)"/.exec(svg)!.slice(1);
+const opacities = (svg: string) => [...svg.matchAll(/opacity="([\d.]+)"/g)].map((match) => Number(match[1]));
 
 describe('The generated mark', () => {
-  it('is deterministic, draws one strand per agent up to a cap, and a dot when something needs you', () => {
-    expect(confluence({ ...colors, strands: 3 })).toBe(confluence({ ...colors, strands: 3 }));
-    expect(strands(confluence({ ...colors, strands: 1 }))).toBe(1);
-    expect(strands(confluence({ ...colors, strands: 3 }))).toBe(3);
-    expect(strands(confluence({ ...colors, strands: 40 }))).toBe(MAX_STRANDS);
-    const resting = [...confluence({ ...colors, strands: 0 }).matchAll(/opacity="([\d.]+)"/g)].map((match) => Number(match[1]));
-    expect(resting.length).toBeGreaterThan(0);
-    expect(Math.max(...resting)).toBeLessThanOrEqual(0.45);
-    expect(confluence({ ...colors, needsYou: true })).toContain('cx="52" cy="12"');
-    expect(confluence({ ...colors })).not.toContain('cx="52" cy="12"');
+  it('is a fixed, mirrored pattern; the centre lights when something needs you; idle dims it', () => {
+    const svg = diffGrid(colors);
+    expect(svg).toBe(diffGrid(colors));
+    expect(diffGrid({ ...colors, seed: 'other' })).not.toBe(svg);
+    const xs = [...svg.matchAll(/ x="([\d.]+)" y="([\d.]+)"/g)].map((match) => `${Math.round(56.4 - Number(match[1]))},${match[2]}`);
+    const mirrored = new Set([...svg.matchAll(/ x="([\d.]+)" y="([\d.]+)"/g)].map((match) => `${Math.round(Number(match[1]))},${match[2]}`));
+    for (const point of xs) expect(mirrored.has(point)).toBe(true);
+    expect(centre(diffGrid({ ...colors, alert: '#f00', needsYou: true }))).toEqual(['#f00', '1']);
+    expect(centre(diffGrid({ ...colors, alert: '#f00', needsYou: false }))[0]).toBe('#fff');
+    expect(Math.max(...opacities(diffGrid({ ...colors, active: false, needsYou: false })))).toBeLessThanOrEqual(0.5);
   });
 
   it('labels the live mark and keeps the tab icon in step', async () => {

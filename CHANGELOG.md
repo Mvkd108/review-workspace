@@ -11,11 +11,12 @@ While the project is pre-1.0, minor versions may change the schema.
 
 ### Added
 
-- **A generated, living mark.** "Confluence": agent strands curve into one
-  lens and leave as a single line. It is drawn by code (`apps/web/src/brand/mark.ts`);
-  the topbar mark and the browser-tab icon draw one strand per agent at work,
-  a dot when something needs you, and follow the accent and theme. The static
-  `favicon.svg` is generated from the same function.
+- **A generated, living mark: the diff grid.** A mirrored 5×5 of added and
+  removed cells, seeded by hashing the product name, drawn by code
+  (`apps/web/src/brand/mark.ts`). In the topbar and the browser tab its centre
+  cell turns red when something needs you, the grid dims when no agent is
+  working, and it follows the accent and theme. The static `favicon.svg` is
+  generated from the same function.
 
 ### Removed
 

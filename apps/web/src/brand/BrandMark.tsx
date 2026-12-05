@@ -1,12 +1,12 @@
 import { useEffect, useMemo } from 'react';
-import { ACCENT_TILE, MAX_STRANDS, confluence, dataUrl } from './mark';
+import { ACCENT_TILE, dataUrl, diffGrid } from './mark';
 
 /**
- * The live mark: one strand per agent at work (resting when none), and a dot
- * when something needs you. Drawn in the current accent through CSS variables.
+ * The live mark: the diff grid, dimmed when no agent is working, with its
+ * centre cell lit when something needs you. Drawn in the current accent.
  */
 export function BrandMark({ agents = 0, needsYou = 0 }: { agents?: number; needsYou?: number }) {
-  const svg = useMemo(() => confluence({ bg: 'var(--accent)', fg: 'var(--on-accent)', strands: agents, needsYou: needsYou > 0 }), [agents, needsYou]);
+  const svg = useMemo(() => diffGrid({ bg: 'var(--accent)', fg: 'var(--on-accent)', active: agents > 0, needsYou: needsYou > 0 }), [agents, needsYou]);
   const label = `Review Workspace: ${agents ? `${agents} agent${agents === 1 ? '' : 's'} working` : 'no agents working'}${needsYou ? `, ${needsYou} need${needsYou === 1 ? 's' : ''} you` : ''}`;
   return <span className="brand-logo" role="img" aria-label={label} title={label} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
@@ -22,6 +22,6 @@ export function useLiveFavicon(agents: number, needsYou: number, accent: string,
       document.head.appendChild(link);
     }
     link.type = 'image/svg+xml';
-    link.href = dataUrl(confluence({ ...palette, strands: Math.min(MAX_STRANDS, agents), needsYou: needsYou > 0 }));
+    link.href = dataUrl(diffGrid({ ...palette, active: agents > 0, needsYou: needsYou > 0 }));
   }, [agents, needsYou, accent, theme]);
 }
