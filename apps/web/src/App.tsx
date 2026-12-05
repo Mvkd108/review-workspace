@@ -8,6 +8,7 @@ import { GlobalError } from './components/ErrorBanner';
 import { Icon } from './components/Icon';
 import { IconButton } from './components/IconButton';
 import { Dialog } from './components/Dialog';
+import { BrandMark, useLiveFavicon } from './brand/BrandMark';
 import { ViewCanvas } from './features/views/ViewCanvas';
 import { AppearanceForm, ViewStudio } from './features/views/ViewStudio';
 import { Detail } from './features/review/Detail';
@@ -60,6 +61,7 @@ export function App({ api: client = api }: { api?: ApiLike }) {
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [mode, setModeState] = useState<Mode>(() => storedMode() ?? 'review');
   const [needsYou, setNeedsYou] = useState(0);
+  const [agentsWorking, setAgentsWorking] = useState(0);
   const [showTeam, setShowTeam] = useState(false);
   const [views, setViews] = useState<ViewSpec[]>([]);
   const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES);
@@ -90,6 +92,7 @@ export function App({ api: client = api }: { api?: ApiLike }) {
       }
     } catch { /* views are optional; the fixed sections still work */ }
   }, [client]);
+  useLiveFavicon(agentsWorking, needsYou, preferences.accent, preferences.theme === 'system' ? (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : preferences.theme);
   useEffect(() => {
     applyPreferences(preferences);
     if (preferences.theme !== 'system' || typeof window.matchMedia !== 'function') return;
@@ -103,6 +106,7 @@ export function App({ api: client = api }: { api?: ApiLike }) {
     try {
       const projects = await client.projects();
       setNeedsYou(projects.reduce((sum, item) => sum + item.counts.needsYou, 0));
+      setAgentsWorking(projects.reduce((sum, item) => sum + item.counts.runningAgents, 0));
       // Someone who has projects lands on mission control unless they chose otherwise.
       if (chooseMode && projects.length > 0 && storedMode() === null) setModeState('mission');
     } catch (reason) {
@@ -196,7 +200,7 @@ export function App({ api: client = api }: { api?: ApiLike }) {
       <div className="app-shell">
         <header className="topbar">
           <div className="topbar-left">
-            <div className="brand"><span className="brand-mark">R</span><div><strong>Review Workspace</strong><span>Agents &amp; review</span></div></div>
+            <div className="brand"><BrandMark agents={agentsWorking} needsYou={needsYou} /><div><strong>Review Workspace</strong><span>Agents &amp; review</span></div></div>
             <nav className="nav-tabs" aria-label="Sections">
               <button className={mode === 'mission' ? 'active' : ''} aria-current={mode === 'mission' ? 'page' : undefined} onClick={() => setMode('mission')}>
                 Mission control{needsYou > 0 && <span className="nav-badge" aria-label={`${needsYou} need you`}>{needsYou}</span>}

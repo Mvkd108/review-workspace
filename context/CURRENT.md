@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-12-04 (views, 0.9.0)
+Last updated: 2026-12-05 (generated mark)
 
 The work-unit vocabulary in the schema is:
 `visibility` (`active`/`archived`) is persisted and operator-controlled, while
@@ -13,8 +13,15 @@ repository is published on `main` at
 commit `bebd094`. The repository was renamed from `GenUI-Harness` to
 `review-workspace` on 2026-08-22, and the local `origin` remote tracks it.
 
-The read-only agent channel and the first T3 Code parity slice (managed
-threads) are also implemented.
+The read-only agent channel and managed
+threads are also implemented.
+
+## Brand (2026-12-05)
+
+The mark is generated: `apps/web/src/brand/mark.ts` (`confluence`, plus the
+aperture, merge-roots, and diff-grid alternatives) and `BrandMark.tsx` (live
+topbar mark and `useLiveFavicon`). Strands follow running agents, a dot shows
+needs-you. The external reference project's name and its local clone are gone.
 
 ## Views (2026-12-04, schema 0.9.0)
 
@@ -167,7 +174,7 @@ real bridge. Codex has still never run against a real binary here.
 
 ## Managed threads (2026-12-01, schema 0.5.0-beta.0)
 
-The owner decided to build toward T3 Code parity (see the 2026-12-01 amendment
+The owner decided to build managed agent threads (see the 2026-12-01 entry
 in `DECISIONS.md`). The first slice is implemented and verified:
 
 - `apps/host/src/thread-service.ts` runs threads on registered, non-archived
@@ -400,7 +407,7 @@ worktrees. Gate arguments are entered one argument per line.
 
 - Interactive approvals, worktree creation per thread, commit/push/PR, per-turn
   checkpoints, terminals, ACP providers, remote and phone access, and a desktop
-  shell. These are the T3 Code parity roadmap in `NEXT.md`.
+  shell. These are the roadmap in `NEXT.md`.
 - Cursor activity is not observable through transcripts.
 
 ## Known limitations

@@ -234,7 +234,7 @@ export type WorkspaceEvent = {
 };
 
 // ---------------------------------------------------------------------------
-// Managed threads (0.5.0). Vocabulary follows T3 Code: a thread is the durable
+// Managed threads (0.5.0). A thread is the durable
 // conversation bound to a work unit, a turn is one user-to-agent run, a
 // provider is the agent runtime the host drives, and the runtime mode is the
 // thread's permission policy. Threads never feed merge readiness: only Git and

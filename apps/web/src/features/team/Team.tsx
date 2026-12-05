@@ -1,3 +1,4 @@
+import { BrandMark } from '../../brand/BrandMark';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { User, UserRole } from '@review-workspace/schema';
 import { useApi } from '../../components/ApiContext';
@@ -28,7 +29,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   };
   return <main className="sign-in">
     <form className="stack-form sign-in-card" onSubmit={submit}>
-      <span className="brand-mark" aria-hidden="true">R</span>
+      <span aria-hidden="true"><BrandMark /></span>
       <h1>Sign in to Review Workspace</h1>
       <p>Paste the token the owner gave you. It was printed by <code>review-workspace users add</code> or shown once in the Team dialog.</p>
       <label>Token <input value={token} onChange={(event) => setToken(event.target.value)} autoFocus autoComplete="off" spellCheck={false} placeholder="rw_…" /></label>

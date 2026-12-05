@@ -24,8 +24,7 @@ reviewable too.
 ## Direction
 
 Built for the owner's own daily use first, and then for a team sharing one
-workspace. The project is built on top of T3 Code (`pingdotgg/t3code`) and works toward
-feature parity with it: managed agent threads, approvals, worktree per thread,
+workspace. The roadmap covers the full agent workflow: managed agent threads, approvals, worktree per thread,
 Git actions, checkpoints, terminals, more providers, and eventually remote and
 desktop surfaces. The review strengths of this codebase — Git evidence, trusted
 gates, reason-first ranking — stay on top of that.

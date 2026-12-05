@@ -38,12 +38,12 @@ Review-layer follow-ups, after real use:
    environment (its Claude Code loads no extra MCP servers). Then do the same
    with Codex, which has never run against a real binary here.
 2. **Codex through `codex app-server`.** Gives Codex supervised approvals and
-   streaming, as T3 Code does.
+   streaming.
 3. **Git actions from mission control.** Commit, push, and open a pull request
    for a task's branch, gated on merge readiness `ready`, showing exact commands.
 4. **Trusted checks after each turn.** Run a project's required gates
    automatically when a worker's turn ends, and show the result on the task card.
-5. **Per-turn checkpoints and revert** (hidden Git refs, as T3 Code does).
+5. **Per-turn checkpoints and revert** (hidden Git refs).
 6. **Notifications.** Desktop or phone push when something lands in Needs you.
 7. **Composer parity:** model picker per provider, markdown rendering,
    attachments, keyboard shortcuts.

@@ -2,15 +2,12 @@
 
 ## Outcome
 
-The owner asked to bring the project up to date with T3 Code
-(`pingdotgg/t3code`). Asked to choose a scope, they picked **feature parity**
-over toolchain alignment, review-UX borrowing, or a gap report. They also stated
-that the project is built on top of T3 Code. That conflicts with the frozen
+The owner asked for a full agent workflow, starting with managed threads. That
+conflicts with the frozen
 "agent control" exclusion, so `LAUNCH_CONTRACT.md` now carries a dated
 2026-12-01 amendment and `DECISIONS.md` records the approach.
 
-Slice 1 is implemented: managed threads on registered worktrees, using T3
-Code's vocabulary (thread, turn, provider, adapter, runtime mode).
+Slice 1 is implemented: managed threads on registered worktrees, with the vocabulary thread, turn, provider, adapter, and runtime mode.
 
 ## Files changed
 

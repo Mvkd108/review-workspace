@@ -12,8 +12,7 @@ lands in **Mission control**, where whatever needs you shows up first. Then the
 approved, and says whether a branch is ready, with the evidence attached.
 
 Agents' reports are claims. Git and your approved checks decide merge readiness,
-and the workspace never deletes a worktree. Built on
-[T3 Code](https://github.com/pingdotgg/t3code)'s thread model.
+and the workspace never deletes a worktree.
 
 ```
 pnpm start -- --data-dir .review-workspace
@@ -267,8 +266,8 @@ from one inside a long tool call, so expect the occasional false positive.
 Projects, tasks, the shared board over MCP, the orchestrator with sub-agent
 swarms, supervised approvals for Claude Code, mission control, and team access
 are implemented, alongside the repo and agent channels. Commit/push/PR from the
-UI, per-turn checkpoints, terminals, more providers, and mobile clients — the
-rest of T3 Code parity — are **not** yet. See
+UI, per-turn checkpoints, terminals, more providers, and mobile clients are
+**not** yet. See
 [`context/`](context/) for the full state, the decision log, and the ordered next
 steps; it is the durable handoff for both people and agents.
 

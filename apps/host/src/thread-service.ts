@@ -148,7 +148,7 @@ export function actorForThread(thread: Thread): Actor {
 }
 
 /**
- * Managed agent threads, after T3 Code's thread model: a thread is durable,
+ * Managed agent threads: a thread is durable,
  * each turn runs one provider process, and the provider's own session id lets
  * the next turn resume the conversation. Workers run in a work unit's
  * worktree, one running turn per worktree; orchestrators run read-only at a

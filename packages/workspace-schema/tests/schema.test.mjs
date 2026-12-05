@@ -55,7 +55,7 @@ test('OpenAPI covers the archive, unarchive, and bulk archive operations', async
   assert.equal(openapi.paths['/work-units/archive'].post.summary.includes('multiple'), true);
 });
 
-test('managed threads use the T3 Code vocabulary and stay out of snapshots', async () => {
+test('managed threads keep their vocabulary and stay out of snapshots', async () => {
   const schema = JSON.parse(await readFile(new URL('../schema/workspace.schema.json', import.meta.url)));
   const openapi = JSON.parse(await readFile(new URL('../openapi.json', import.meta.url)));
   const thread = schema.$defs.thread;

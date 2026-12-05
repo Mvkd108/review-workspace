@@ -3,7 +3,7 @@
 This directory is the durable handoff for people and coding agents. Read it in
 this order before inspecting the implementation:
 
-1. `PRODUCT.md` — what this is, the direction (T3 Code parity), and the
+1. `PRODUCT.md` — what this is, the direction, and the
    engineering principles that still hold.
 2. `CURRENT.md` — verified implementation state and limitations.
 3. `DECISIONS.md` — architectural decisions that should not be rediscovered.

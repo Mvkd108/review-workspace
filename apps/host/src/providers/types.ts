@@ -36,7 +36,7 @@ export interface ParsedLine {
 
 /**
  * The boundary translating a provider's native protocol into thread items.
- * Mirrors T3 Code's adapter concept: launch details and output parsing are
+ * An adapter: launch details and output parsing are
  * provider-specific; persistence, streaming, and lifecycle are not.
  */
 export interface ProviderAdapter {

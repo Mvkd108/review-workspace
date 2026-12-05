@@ -3,13 +3,12 @@
 ## Outcome
 
 The owner retired the launch plan and set the goal: a tool that is good for
-their own use and for team use, built on T3 Code toward parity.
+their own use and for team use.
 
 - `LAUNCH_CONTRACT.md`, `PHASE0A_KILL_TEST.md`, and `kill-test/` moved to
   `context/archive/launch-plan/` with a README marking them historical.
 - `scripts/check-context.mjs` no longer requires the contract.
-- `PRODUCT.md` has a Direction section (personal, then team use; T3 Code
-  parity) in place of the phase gates. Kept principles: Git and gates decide
+- `PRODUCT.md` has a Direction section (personal, then team use) in place of the phase gates. Kept principles: Git and gates decide
   readiness, no implicit worktree deletion, reasons not scores, localhost-only
   until authenticated team access, fast shell and bounded diff rendering.
 - `NEXT.md` lost the kill-test plan; team access is now roadmap step 3.
