@@ -49,7 +49,10 @@ Review-layer follow-ups, after real use:
    attachments, keyboard shortcuts.
 8. **More providers** through ACP (Cursor, OpenCode, and others).
 9. **Terminal panel** bound to a task worktree.
-10. **Mobile client and desktop shell**, on top of team access.
+10. **Mobile client**, on top of team access. The desktop app exists; next for
+    it: run the GitHub workflow and try the macOS and Windows installers,
+    Apple/Microsoft signing (needs certificates as repository secrets), and
+    auto-update (electron-updater against GitHub releases).
 
 The project instructions (`AGENTS.md`, mirrored from the ChatGPT project) still
 call the product "not an agent orchestrator". The owner should update them at

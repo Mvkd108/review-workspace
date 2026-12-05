@@ -30,6 +30,7 @@ export class CodexAdapter implements ProviderAdapter {
       // TOML basic strings accept JSON string escapes.
       args.push('-c', `mcp_servers.${MCP_SERVER_NAME}.command=${JSON.stringify(request.mcp.command)}`);
       args.push('-c', `mcp_servers.${MCP_SERVER_NAME}.args=${JSON.stringify(request.mcp.args)}`);
+      if (request.mcp.env) args.push('-c', `mcp_servers.${MCP_SERVER_NAME}.env={ ${Object.entries(request.mcp.env).map(([key, value]) => `${key} = ${JSON.stringify(value)}`).join(', ')} }`);
     }
     if (request.resume && request.sessionId) args.push('resume', request.sessionId);
     args.push('-');

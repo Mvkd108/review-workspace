@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-12-05 (auto-attack and housekeeping, schema 0.10.0)
+Last updated: 2026-12-05 (desktop app)
 
 The work-unit vocabulary in the schema is:
 `visibility` (`active`/`archived`) is persisted and operator-controlled, while
@@ -15,6 +15,39 @@ commit `bebd094`. The repository was renamed from `GenUI-Harness` to
 
 The read-only agent channel and managed
 threads are also implemented.
+
+## Desktop app (2026-12-05)
+
+The owner asked for a desktop app, taking what helps from T3 Code's desktop
+app (MIT). Built `apps/desktop` (Electron 45, Node 24 inside):
+
+- `main.ts`: single instance; loading page, then the host's URL in a sandboxed
+  window (no preload, no Node); external links open in the browser; window
+  bounds remembered; menu (Open in Browser, Open Data Folder, Restart
+  Workspace, Open Workspace Log); macOS keeps running with no window; quit
+  stops the host (SIGTERM, then SIGKILL after 6 s); the host is restarted up to
+  twice if it dies, then an error page with the log tail.
+- `shell-env.ts`: runs the login shell once (`-ilc`, markers around `env`,
+  8 s timeout) and merges its environment and PATH over the app's, plus common
+  CLI folders. Windows uses the inherited PATH. Idea from T3 Code; our own code.
+- `host-process.ts`: reuses a Review Workspace host already on 4317
+  (`/api/v1/workspace` probe), else picks 4317 or a free port and spawns
+  `resources/host/cli.js` on Electron's binary with `ELECTRON_RUN_AS_NODE=1`;
+  logs to the app's logs folder.
+- `attention.ts`: polls `/api/v1/projects` every 8 s for the dock badge and a
+  notification when a project's needs-you count rises.
+- `scripts/stage-host.mjs` bundles the built host with esbuild into
+  `dist-host/` (no node_modules; chunks beside `cli.js` so assets and the MCP
+  bridge resolve). `scripts/make-icon.mjs` renders `build/icon.png` from
+  `diffGrid`. `electron-builder.yml`: dmg+zip (arm64, x64, ad hoc signed),
+  NSIS (x64, arm64), AppImage+deb. `.github/workflows/desktop.yml` builds them on
+  each OS (manual run or `desktop-v*` tag).
+- Host: clears `ELECTRON_RUN_AS_NODE` at startup; the MCP config carries it as
+  `env` when running under Electron (Claude `env`, Codex `-c ...env={...}`).
+- Verified here: the dev app and the packaged Linux AppImage (extracted) under
+  xvfb with Playwright — host starts, a stand-in agent posts to the board over
+  MCP, the UI renders, quitting stops the host. Not verified: macOS and Windows
+  builds (no runners here), real CLIs.
 
 ## Auto-attack and housekeeping (2026-12-05, schema 0.10.0)
 
@@ -428,8 +461,8 @@ worktrees. Gate arguments are entered one argument per line.
 ## Not built yet
 
 - Interactive approvals, worktree creation per thread, commit/push/PR, per-turn
-  checkpoints, terminals, ACP providers, remote and phone access, and a desktop
-  shell. These are the roadmap in `NEXT.md`.
+  checkpoints, terminals, ACP providers, and remote and phone access. (The
+  desktop app now exists; see above.) These are the roadmap in `NEXT.md`.
 - Cursor activity is not observable through transcripts.
 
 ## Known limitations

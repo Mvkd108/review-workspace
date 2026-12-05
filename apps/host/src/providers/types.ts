@@ -17,7 +17,7 @@ export interface TurnRequest {
   /** True when `sessionId` already exists and the turn resumes it. */
   resume: boolean;
   /** The host's MCP server for this turn, launched through the stdio bridge. */
-  mcp?: { command: string; args: string[]; configPath: string };
+  mcp?: { command: string; args: string[]; configPath: string; env?: Record<string, string> };
 }
 
 /** The MCP server name agents see; tools appear as `mcp__workspace__<tool>` in Claude Code. */

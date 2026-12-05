@@ -14,6 +14,11 @@ approved, and says whether a branch is ready, with the evidence attached.
 Agents' reports are claims. Git and your approved checks decide merge readiness,
 and the workspace never deletes a worktree.
 
+**Desktop app:** download the installer for your system from the
+repository's **Actions → Desktop app** run (or a `desktop-v*` release), or build
+and open it from source with `pnpm install && pnpm desktop`. See
+[Desktop app](#desktop-app).
+
 ```
 pnpm start -- --data-dir .review-workspace
 # then open http://127.0.0.1:4317
@@ -210,6 +215,42 @@ linter, your build.
 - **Node.js 24 or newer.** The host uses the built-in `node:sqlite` module.
 - **pnpm 11 or newer.**
 - **Git** on your `PATH`.
+
+## Desktop app
+
+Review Workspace is also a desktop app for macOS, Windows, and Linux. It is the
+same host and interface in one window: open it and you are in Mission control.
+
+- **Finds your tools.** Apps opened from the Dock or Start menu don't get your
+  terminal's `PATH`, so the app asks your login shell for its environment once
+  at startup. `claude`, `codex`, `git`, and anything else your terminal can run
+  are found, with the same API keys and settings.
+- **Brings its own runtime.** The host runs on the app's built-in Node, so
+  Node.js and pnpm are not needed to use it. Git and the agent CLIs (installed
+  and signed in) still are.
+- **Shares your workspace.** It uses the same data folder as the command-line
+  host. If a host is already running on port 4317 it opens that one instead of
+  starting a second.
+- **Tells you when you're needed.** The dock badge counts what needs you, and a
+  notification appears when something new does while the window is in the
+  background.
+- On macOS, closing the window leaves agents running; quit the app to stop
+  them. **File → Restart Workspace** restarts the host; **Help → Open Workspace
+  Log** shows its log.
+
+**Get it.** In GitHub, open **Actions → Desktop app → Run workflow**; when it
+finishes, download the installer for your system from the run's artifacts
+(`.dmg` for macOS, `.exe` for Windows, `.AppImage` or `.deb` for Linux). Pushing
+a tag such as `desktop-v0.10.0` also attaches them to a release.
+
+The builds are not yet signed with an Apple or Microsoft certificate. On macOS,
+the first time, right-click the app and choose **Open** (or run
+`xattr -dr com.apple.quarantine "/Applications/Review Workspace.app"`). On
+Windows, choose **More info → Run anyway**.
+
+**From source:** `pnpm install && pnpm desktop` builds everything and opens the
+app; `pnpm desktop:dist` builds installers for the system you are on, into
+`apps/desktop/release/`.
 
 ## Install and run
 

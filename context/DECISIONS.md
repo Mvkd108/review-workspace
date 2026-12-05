@@ -401,3 +401,17 @@ with `node apps/web/scripts/generate-icons.mts`.
   not by disk pressure, so behaviour is predictable.
 - Archive time is not recorded by archiving itself; housekeeping records when it
   first saw a change archived, so retention can only be longer than stated.
+
+## 2026-12-05 — A desktop app that wraps the host, not a second app
+
+- **Electron, running the existing host as a child process** on Electron's own
+  Node (24 in Electron 45, which has `node:sqlite`). The window shows the
+  host's web UI unchanged, so the browser and the desktop app are one product.
+- **The login shell's environment** is read once at startup, because apps
+  launched from the Dock lack the terminal PATH and the agent CLIs would not be
+  found. Approach taken from T3 Code's desktop app (MIT); our code is simpler.
+- **One workspace per machine.** Same data folder as the CLI; an already
+  running host is reused rather than duplicated.
+- **No Node in the renderer, no preload, no IPC.** Desktop features (badge,
+  notifications) poll the host's public API from the main process.
+- Unsigned for now: ad hoc on macOS, unsigned on Windows, documented.

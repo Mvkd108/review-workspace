@@ -19,7 +19,7 @@ function mcpClient() {
   const configPath = flag('--mcp-config');
   if (!configPath) return undefined;
   const server = JSON.parse(readFileSync(configPath, 'utf8')).mcpServers.workspace;
-  const child = spawn(server.command, server.args, { stdio: ['pipe', 'pipe', 'inherit'] });
+  const child = spawn(server.command, server.args, { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, ...server.env } });
   let buffer = '';
   const waiting = new Map();
   child.stdout.setEncoding('utf8');

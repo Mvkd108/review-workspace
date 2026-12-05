@@ -65,6 +65,15 @@ under the worktrees directory's `.scratch` folder, reset to a snapshot before
 each use), so the agent's worktree is never modified. Dependency folders such
 as `node_modules` are linked into scratch checkouts from the agent's worktree.
 
+**The desktop app runs the same host.** It starts the host as a child
+process on loopback with the same data folder and rules as the command line, and
+shows it in a sandboxed window with no Node access. Links to anything but the
+host open in your browser. At startup it runs your login shell once
+(`$SHELL -ilc 'env'`) to read the environment a terminal would have, and passes
+that to the host, so agents see the same variables (including API keys) your
+terminal does. Builds are currently signed ad hoc on macOS and unsigned on
+Windows; verify where you downloaded them from.
+
 **It removes only what it created.** Housekeeping deletes scratch checkouts
 under `.scratch`, checkpoint refs under `refs/review-workspace/checkpoints/`
 with their rows, and orphaned files in its own run directory. Before removing a

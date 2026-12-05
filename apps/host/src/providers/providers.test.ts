@@ -52,6 +52,12 @@ describe('Codex adapter', () => {
       .toEqual(['exec', '--json', '--dangerously-bypass-approvals-and-sandbox', 'resume', 'th', '-']);
   });
 
+  it('passes the MCP bridge its environment as a TOML table when it needs one', () => {
+    const args = adapter.launch({ prompt: 'p', runtimeMode: 'plan', resume: false, mcp: { command: '/Apps/Review Workspace', args: ['bridge.js', 'run.json'], configPath: 'x', env: { ELECTRON_RUN_AS_NODE: '1' } } }).args;
+    expect(args).toContain('mcp_servers.workspace.env={ ELECTRON_RUN_AS_NODE = "1" }');
+    expect(adapter.launch({ prompt: 'p', runtimeMode: 'plan', resume: false, mcp: { command: 'node', args: [], configPath: 'x' } }).args.join(' ')).not.toContain('.env=');
+  });
+
   it('parses the exec JSON event stream', () => {
     expect(adapter.parseLine(JSON.stringify({ type: 'thread.started', thread_id: 'th-1' })).sessionId).toBe('th-1');
     expect(adapter.parseLine(JSON.stringify({ type: 'item.started', item: { id: 'c1', type: 'command_execution', command: 'npm test', status: 'in_progress' } })).items)

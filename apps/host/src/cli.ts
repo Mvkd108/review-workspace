@@ -15,6 +15,10 @@ function openBrowser(url: string): void {
 }
 
 async function main(): Promise<void> {
+  // The desktop app starts the host on Electron's binary in Node mode. Agents and
+  // the commands they run must not inherit that switch (it would break any
+  // Electron app they launch); the MCP bridge is given it explicitly instead.
+  delete process.env.ELECTRON_RUN_AS_NODE;
   const options = parseArgs(process.argv.slice(2));
 
   const [{ WorkspaceStore }, { WorkspaceService }, { startServer }] = await Promise.all([

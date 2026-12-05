@@ -37,6 +37,9 @@ jobs:
 
       - name: Install
         run: pnpm install --frozen-lockfile
+        env:
+          # The desktop app's unit tests need no Electron binary; installers are built by desktop.yml.
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
 
       - name: Configure Git identity
         # Tests build real repositories and commit to them.

@@ -1,0 +1,53 @@
+# Installers for macOS, Windows, and Linux. Build on each OS (the GitHub
+# workflow does): `pnpm --filter @review-workspace/desktop dist`.
+appId: dev.reviewworkspace.app
+productName: Review Workspace
+executableName: review-workspace
+copyright: Review Workspace contributors
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - "!dist/**/*.map"
+  - package.json
+extraResources:
+  - from: dist-host
+    to: host
+  - from: build/icon.png
+    to: icon.png
+asar: true
+artifactName: "${productName}-${version}-${os}-${arch}.${ext}"
+publish: null
+mac:
+  category: public.app-category.developer-tools
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+  # No Apple Developer ID yet: sign ad hoc so Apple silicon will run it.
+  identity: "-"
+  hardenedRuntime: false
+  icon: build/icon.png
+dmg:
+  title: Review Workspace
+win:
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+  icon: build/icon.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: Review Workspace
+linux:
+  target: [AppImage, deb]
+  category: Development
+  icon: build/icon.png
+  synopsis: Run, coordinate, and review coding agents
+  maintainer: Review Workspace contributors <noreply@reviewworkspace.dev>
+deb:
+  depends: [git]

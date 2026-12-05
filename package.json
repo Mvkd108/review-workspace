@@ -17,9 +17,11 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "pnpm --filter @review-workspace/schema build && pnpm --filter @review-workspace/adapter-api build && pnpm --filter @review-workspace/web build && pnpm --filter @review-workspace/host build",
+    "build": "pnpm --filter @review-workspace/schema build && pnpm --filter @review-workspace/adapter-api build && pnpm --filter @review-workspace/web build && pnpm --filter @review-workspace/host build && pnpm --filter @review-workspace/desktop build",
     "dev": "pnpm --parallel --filter @review-workspace/web --filter @review-workspace/host dev",
     "start": "pnpm --filter @review-workspace/host start",
+    "desktop": "pnpm build && pnpm --filter @review-workspace/desktop exec electron .",
+    "desktop:dist": "pnpm build && pnpm --filter @review-workspace/desktop exec electron-builder --config electron-builder.yml",
     "//pretest": "Host tests import runtime values from the library packages, which resolve to dist. Building them first keeps `pnpm test` working on a fresh clone.",
     "pretest": "pnpm --filter @review-workspace/schema --filter @review-workspace/adapter-api build",
     "test": "pnpm -r test",

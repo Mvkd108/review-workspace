@@ -495,10 +495,12 @@ export class ThreadService {
     writeFileSync(runFile, JSON.stringify({ url: this.mcpUrl, token }), { mode: 0o600 });
     const command = process.execPath;
     const args = [bridgeScript(), runFile];
+    // Inside the desktop app the host runs on Electron's binary in Node mode; the bridge must too.
+    const env = process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : undefined;
     const configPath = path.join(this.runDirectory, `${thread.id}-${token.slice(0, 8)}.mcp.json`);
-    writeFileSync(configPath, JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: { type: 'stdio', command, args } } }), { mode: 0o600 });
+    writeFileSync(configPath, JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: { type: 'stdio', command, args, ...(env ? { env } : {}) } } }), { mode: 0o600 });
     void provider;
-    return { token, runFile, mcp: { command, args, configPath } };
+    return { token, runFile, mcp: { command, args, configPath, ...(env ? { env } : {}) } };
   }
 
   private startTurn(thread: Thread, cwd: string, provider: ProviderAdapter, prompt: string, preamble?: string): void {

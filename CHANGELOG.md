@@ -9,6 +9,22 @@ While the project is pre-1.0, minor versions may change the schema.
 
 ## [Unreleased]
 
+### Added
+
+- **Desktop app** (`apps/desktop`) for macOS, Windows, and Linux: the host and
+  the interface in one window. It runs the host on its built-in Node, takes
+  `PATH` and the rest of the environment from your login shell so `claude`,
+  `codex`, and `git` are found when opened from the Dock, reuses a host already
+  running on port 4317, shows a dock badge and notifications for what needs you,
+  and stops agents cleanly on quit. Installers are built by the `Desktop app`
+  GitHub workflow; `pnpm desktop` runs it from source.
+
+### Changed
+
+- The host clears `ELECTRON_RUN_AS_NODE` at startup so agents never inherit
+  it; the MCP bridge config carries it explicitly when the host runs inside the
+  desktop app (Claude Code `env`, Codex `mcp_servers.workspace.env`).
+
 ## [0.10.0] — 2026-12-05
 
 Auto-attack and housekeeping: adversaries start on their own, and the host
