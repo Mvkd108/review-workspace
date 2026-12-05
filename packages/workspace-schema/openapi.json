@@ -2,23 +2,789 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Review Workspace Local API",
-    "version": "0.4.0-beta.0",
-    "license": { "name": "Apache-2.0" }
+    "version": "0.10.0",
+    "license": {
+      "name": "Apache-2.0"
+    }
   },
-  "servers": [{ "url": "http://127.0.0.1:4317/api/v1" }],
+  "servers": [
+    {
+      "url": "http://127.0.0.1:4317/api/v1"
+    }
+  ],
   "paths": {
-    "/workspace": { "get": { "summary": "Read the current ordered workspace snapshot", "responses": { "200": { "description": "Workspace snapshot" } } } },
-    "/events": { "get": { "summary": "Subscribe to ordered workspace events over server-sent events", "responses": { "200": { "description": "Event stream" } } } },
-    "/work-units": { "post": { "summary": "Register an existing worktree", "responses": { "201": { "description": "Registered" } } } },
-    "/work-units/{id}": { "delete": { "summary": "Unregister a work unit without deleting its worktree", "responses": { "204": { "description": "Unregistered" } } } },
-    "/work-units/archive": { "post": { "summary": "Archive multiple work units, hiding their registrations without touching their worktrees", "responses": { "200": { "description": "Archived work-unit ids" } } } },
-    "/work-units/archived": { "get": { "summary": "Read retained archived work units with lightweight, non-observed views", "responses": { "200": { "description": "Archived workspace snapshot" } } } },
-    "/work-units/{id}/archive": { "post": { "summary": "Archive a work unit, hiding its registration without mutating or deleting its worktree", "responses": { "200": { "description": "Archived work unit" }, "404": { "description": "Work unit not found or already archived" } } } },
-    "/work-units/{id}/unarchive": { "post": { "summary": "Restore an archived work unit to active observation", "responses": { "200": { "description": "Active work unit" }, "404": { "description": "Work unit not found" } } } },
-    "/work-units/{id}/diff": { "get": { "summary": "Read the full unified diff, or a single changed file's diff with ?file=<path>", "responses": { "200": { "description": "Plain-text diff" }, "404": { "description": "File not in the change set" } } } },
-    "/work-units/{id}/gates": { "post": { "summary": "Approve and store a host-owned gate definition", "responses": { "201": { "description": "Gate stored" } } } },
-    "/work-units/{id}/gates/{gateId}/run": { "post": { "summary": "Run a trusted gate", "responses": { "200": { "description": "Gate result" } } } },
-    "/work-units/{id}/gates/{gateId}": { "delete": { "summary": "Remove a host-owned trusted gate", "responses": { "204": { "description": "Gate removed" } } } },
-    "/work-units/{id}/reviewed": { "post": { "summary": "Mark changed files reviewed or unreviewed", "responses": { "200": { "description": "Updated workspace" } } } }
+    "/workspace": {
+      "get": {
+        "summary": "Read the current ordered workspace snapshot",
+        "responses": {
+          "200": {
+            "description": "Workspace snapshot"
+          }
+        }
+      }
+    },
+    "/events": {
+      "get": {
+        "summary": "Subscribe to ordered workspace events over server-sent events",
+        "responses": {
+          "200": {
+            "description": "Event stream"
+          }
+        }
+      }
+    },
+    "/work-units": {
+      "post": {
+        "summary": "Register an existing worktree",
+        "responses": {
+          "201": {
+            "description": "Registered"
+          }
+        }
+      }
+    },
+    "/work-units/{id}": {
+      "delete": {
+        "summary": "Unregister a work unit without deleting its worktree",
+        "responses": {
+          "204": {
+            "description": "Unregistered"
+          }
+        }
+      }
+    },
+    "/work-units/archive": {
+      "post": {
+        "summary": "Archive multiple work units, hiding their registrations without touching their worktrees",
+        "responses": {
+          "200": {
+            "description": "Archived work-unit ids"
+          }
+        }
+      }
+    },
+    "/work-units/archived": {
+      "get": {
+        "summary": "Read retained archived work units with lightweight, non-observed views",
+        "responses": {
+          "200": {
+            "description": "Archived workspace snapshot"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/archive": {
+      "post": {
+        "summary": "Archive a work unit, hiding its registration without mutating or deleting its worktree",
+        "responses": {
+          "200": {
+            "description": "Archived work unit"
+          },
+          "404": {
+            "description": "Work unit not found or already archived"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/unarchive": {
+      "post": {
+        "summary": "Restore an archived work unit to active observation",
+        "responses": {
+          "200": {
+            "description": "Active work unit"
+          },
+          "404": {
+            "description": "Work unit not found"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/diff": {
+      "get": {
+        "summary": "Read the full unified diff, or a single changed file's diff with ?file=<path>",
+        "responses": {
+          "200": {
+            "description": "Plain-text diff"
+          },
+          "404": {
+            "description": "File not in the change set"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/gates": {
+      "post": {
+        "summary": "Approve and store a host-owned gate definition",
+        "responses": {
+          "201": {
+            "description": "Gate stored"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/gates/{gateId}/run": {
+      "post": {
+        "summary": "Run a trusted gate",
+        "responses": {
+          "200": {
+            "description": "Gate result"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/gates/{gateId}": {
+      "delete": {
+        "summary": "Remove a host-owned trusted gate",
+        "responses": {
+          "204": {
+            "description": "Gate removed"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/reviewed": {
+      "post": {
+        "summary": "Mark changed files reviewed or unreviewed",
+        "responses": {
+          "200": {
+            "description": "Updated workspace"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/threads": {
+      "get": {
+        "summary": "List the managed agent threads bound to a work unit",
+        "responses": {
+          "200": {
+            "description": "Threads, newest first"
+          }
+        }
+      },
+      "post": {
+        "summary": "Start a managed agent thread on a work unit's worktree and run its first turn",
+        "responses": {
+          "201": {
+            "description": "Thread detail"
+          },
+          "409": {
+            "description": "Another thread is already running in this worktree"
+          }
+        }
+      }
+    },
+    "/threads/{threadId}": {
+      "get": {
+        "summary": "Read a thread and its ordered events",
+        "responses": {
+          "200": {
+            "description": "Thread detail"
+          },
+          "404": {
+            "description": "Thread not found"
+          }
+        }
+      }
+    },
+    "/threads/{threadId}/turns": {
+      "post": {
+        "summary": "Send a follow-up message, running a new turn that resumes the provider session",
+        "responses": {
+          "202": {
+            "description": "Turn started"
+          },
+          "409": {
+            "description": "A turn is already running in this worktree"
+          }
+        }
+      }
+    },
+    "/threads/{threadId}/stop": {
+      "post": {
+        "summary": "Interrupt the running turn; the thread and worktree are kept",
+        "responses": {
+          "200": {
+            "description": "Thread"
+          }
+        }
+      }
+    },
+    "/threads/{threadId}/events": {
+      "get": {
+        "summary": "Subscribe to a thread's events over server-sent events, replaying after ?after=<seq>",
+        "responses": {
+          "200": {
+            "description": "Event stream"
+          }
+        }
+      }
+    },
+    "/session": {
+      "get": {
+        "summary": "The signed-in user, or the local owner for requests from the host machine",
+        "responses": {
+          "200": {
+            "description": "Session"
+          },
+          "401": {
+            "description": "Sign in required"
+          }
+        }
+      },
+      "post": {
+        "summary": "Sign in with a user token; sets an HttpOnly SameSite=Strict cookie",
+        "responses": {
+          "200": {
+            "description": "Session"
+          },
+          "401": {
+            "description": "Invalid token"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Sign out",
+        "responses": {
+          "204": {
+            "description": "Signed out"
+          }
+        }
+      }
+    },
+    "/users": {
+      "get": {
+        "summary": "List users (owner only)",
+        "responses": {
+          "200": {
+            "description": "Users"
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a user and return their first token, shown once (owner only)",
+        "responses": {
+          "201": {
+            "description": "User and token"
+          }
+        }
+      }
+    },
+    "/users/{userId}": {
+      "delete": {
+        "summary": "Remove a user and revoke their tokens (owner only)",
+        "responses": {
+          "204": {
+            "description": "Removed"
+          }
+        }
+      }
+    },
+    "/users/{userId}/token": {
+      "post": {
+        "summary": "Revoke a user's tokens and issue a new one (owner only)",
+        "responses": {
+          "200": {
+            "description": "New token"
+          }
+        }
+      }
+    },
+    "/projects": {
+      "get": {
+        "summary": "All projects with counts of running agents, open tasks, and items needing a person",
+        "responses": {
+          "200": {
+            "description": "Project summaries"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a project from one or more Git repositories",
+        "responses": {
+          "201": {
+            "description": "Project"
+          }
+        }
+      }
+    },
+    "/projects/{projectId}": {
+      "get": {
+        "summary": "Mission-control overview: tasks, agents, board entries, pending approvals, work units, and what needs a person",
+        "responses": {
+          "200": {
+            "description": "Project overview"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Rename a project or change its repositories",
+        "responses": {
+          "200": {
+            "description": "Project"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a project and its board; worktrees and work units are kept",
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/tasks": {
+      "get": {
+        "summary": "List a project's tasks",
+        "responses": {
+          "200": {
+            "description": "Tasks"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a task",
+        "responses": {
+          "201": {
+            "description": "Task"
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/updates": {
+      "post": {
+        "summary": "Post a note, decision, blocker, or handoff to the project board",
+        "responses": {
+          "201": {
+            "description": "Board entry"
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/orchestrator": {
+      "get": {
+        "summary": "The project's orchestrator thread",
+        "responses": {
+          "200": {
+            "description": "Thread detail"
+          },
+          "404": {
+            "description": "No orchestrator yet"
+          }
+        }
+      },
+      "post": {
+        "summary": "Start the project's orchestrator or send it a message",
+        "responses": {
+          "202": {
+            "description": "Thread detail"
+          }
+        }
+      }
+    },
+    "/tasks/{taskId}": {
+      "patch": {
+        "summary": "Change a task's status, title, description, or claims",
+        "responses": {
+          "200": {
+            "description": "Task"
+          }
+        }
+      }
+    },
+    "/tasks/{taskId}/start": {
+      "post": {
+        "summary": "Start an agent on a task in its own branch and worktree, created on first start",
+        "responses": {
+          "201": {
+            "description": "Thread detail"
+          }
+        }
+      }
+    },
+    "/approvals": {
+      "get": {
+        "summary": "List approval requests, optionally ?status=pending",
+        "responses": {
+          "200": {
+            "description": "Approvals"
+          }
+        }
+      }
+    },
+    "/approvals/{approvalId}": {
+      "post": {
+        "summary": "Allow or deny a supervised agent's pending tool use",
+        "responses": {
+          "200": {
+            "description": "Approval"
+          },
+          "409": {
+            "description": "Already resolved"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/lens": {
+      "get": {
+        "summary": "The Lens: integrity flags, provenance, and read-first/source/skippable sorting for the whole change, or for a replay slice with ?from=&to= (base, current, or checkpoint ids)",
+        "responses": {
+          "200": {
+            "description": "Lens"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/timeline": {
+      "get": {
+        "summary": "Replay checkpoints taken after each managed agent turn",
+        "responses": {
+          "200": {
+            "description": "Timeline"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/comments": {
+      "post": {
+        "summary": "Send review comments to the agent working in this worktree as its next instruction",
+        "responses": {
+          "202": {
+            "description": "Delivered or queued"
+          },
+          "409": {
+            "description": "No agent has worked here"
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/map": {
+      "get": {
+        "summary": "Living map overlay: branch changes, claims, live agent positions, and predicted conflicts between branches",
+        "responses": {
+          "200": {
+            "description": "Project map"
+          }
+        }
+      }
+    },
+    "/tasks/{taskId}/contract": {
+      "put": {
+        "summary": "Propose or revise a task contract (intent, invariants, checks, blast radius, probe); any edit returns it to draft",
+        "responses": {
+          "200": {
+            "description": "Task"
+          }
+        }
+      }
+    },
+    "/tasks/{taskId}/contract/approve": {
+      "post": {
+        "summary": "Approve and hash-pin a contract (people only); agent-proposed commands never run before this",
+        "responses": {
+          "200": {
+            "description": "Task"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/proof": {
+      "get": {
+        "summary": "Proof: contract verdict per clause, adversary rounds and findings, mutation and behaviour reports, reversibility, house rules broken",
+        "responses": {
+          "200": {
+            "description": "Proof"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/proof/checks": {
+      "post": {
+        "summary": "Run the approved contract's checks on the exact current diff",
+        "responses": {
+          "200": {
+            "description": "Proof"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/proof/mutation": {
+      "post": {
+        "summary": "Plant deliberate bugs in changed lines in a scratch checkout and run the first check",
+        "responses": {
+          "200": {
+            "description": "Proof"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/proof/behaviour": {
+      "post": {
+        "summary": "Run the contract's probe on base and on the change in scratch checkouts and compare outputs",
+        "responses": {
+          "200": {
+            "description": "Proof"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/proof/attack": {
+      "post": {
+        "summary": "Start an adversary, by default from another provider, on a scratch copy of the change",
+        "responses": {
+          "202": {
+            "description": "Round and thread"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/findings/{findingId}/dismiss": {
+      "post": {
+        "summary": "Dismiss an adversary finding",
+        "responses": {
+          "200": {
+            "description": "Finding"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/dismiss": {
+      "post": {
+        "summary": "Accept a flag in a file; learned as a suppression rule",
+        "responses": {
+          "201": {
+            "description": "Policy"
+          }
+        }
+      }
+    },
+    "/work-units/{id}/audit": {
+      "post": {
+        "summary": "Record an audit of a sampled change as clean or defect",
+        "responses": {
+          "200": {
+            "description": "Audit summary"
+          }
+        }
+      }
+    },
+    "/policies": {
+      "get": {
+        "summary": "House rules learned from review",
+        "responses": {
+          "200": {
+            "description": "Policies"
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a house rule",
+        "responses": {
+          "201": {
+            "description": "Policy"
+          }
+        }
+      }
+    },
+    "/policies/{policyId}": {
+      "delete": {
+        "summary": "Forget a house rule",
+        "responses": {
+          "204": {
+            "description": "Forgotten"
+          }
+        }
+      }
+    },
+    "/track-records": {
+      "get": {
+        "summary": "How each provider has performed by kind of work",
+        "responses": {
+          "200": {
+            "description": "Track records"
+          }
+        }
+      }
+    },
+    "/attention": {
+      "get": {
+        "summary": "Every active change sorted into needs-you, audit sample, and cleared, with reasons and an audit confidence bound",
+        "responses": {
+          "200": {
+            "description": "Attention queue"
+          }
+        }
+      }
+    },
+    "/brief": {
+      "get": {
+        "summary": "What happened since the person last looked, across every product",
+        "responses": {
+          "200": {
+            "description": "Brief"
+          }
+        }
+      }
+    },
+    "/brief/seen": {
+      "post": {
+        "summary": "Mark the brief as seen",
+        "responses": {
+          "204": {
+            "description": "Seen"
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/plan": {
+      "get": {
+        "summary": "Open tasks grouped into waves whose claimed paths do not overlap",
+        "responses": {
+          "200": {
+            "description": "Plan"
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/map/tree": {
+      "get": {
+        "summary": "One directory level of a project repository at HEAD (?repo=&dir=), with sizes and file counts",
+        "responses": {
+          "200": {
+            "description": "Map tree"
+          }
+        }
+      }
+    },
+    "/views": {
+      "get": {
+        "summary": "Your views and views shared with the team",
+        "responses": {
+          "200": {
+            "description": "Views"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a view from widgets",
+        "responses": {
+          "201": {
+            "description": "View"
+          }
+        }
+      }
+    },
+    "/views/catalog": {
+      "get": {
+        "summary": "The widget catalog: what each widget shows and which filters it honours",
+        "responses": {
+          "200": {
+            "description": "Catalog"
+          }
+        }
+      }
+    },
+    "/views/templates": {
+      "get": {
+        "summary": "Templates for ways of working",
+        "responses": {
+          "200": {
+            "description": "Templates"
+          }
+        }
+      }
+    },
+    "/views/from-template": {
+      "post": {
+        "summary": "Create a view from a template, optionally for one project",
+        "responses": {
+          "201": {
+            "description": "View"
+          }
+        }
+      }
+    },
+    "/views/compose": {
+      "post": {
+        "summary": "Compose a view, or edit one, from a sentence; optionally ask a designer agent to refine it",
+        "responses": {
+          "200": {
+            "description": "View, what was understood, whether it was an edit, and the designer thread if any"
+          }
+        }
+      }
+    },
+    "/views/{viewId}": {
+      "get": {
+        "summary": "A view",
+        "responses": {
+          "200": {
+            "description": "View"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Change a view (owner only)",
+        "responses": {
+          "200": {
+            "description": "View"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a view (owner only)",
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/views/{viewId}/duplicate": {
+      "post": {
+        "summary": "Copy a view into your own",
+        "responses": {
+          "201": {
+            "description": "View"
+          }
+        }
+      }
+    },
+    "/preferences": {
+      "get": {
+        "summary": "Your appearance and home",
+        "responses": {
+          "200": {
+            "description": "Preferences"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Change appearance or home",
+        "responses": {
+          "200": {
+            "description": "Preferences"
+          }
+        }
+      }
+    },
+    "/housekeeping": {
+      "get": {
+        "summary": "What housekeeping would remove now, the last run, and the policy",
+        "responses": {
+          "200": {
+            "description": "HousekeepingStatus"
+          }
+        }
+      },
+      "post": {
+        "summary": "Remove host-owned scratch checkouts, old checkpoints, and orphaned run files now. Never removes a registered worktree.",
+        "responses": {
+          "200": {
+            "description": "HousekeepingReport"
+          }
+        }
+      }
+    }
   }
 }

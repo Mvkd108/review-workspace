@@ -1,94 +1,1323 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://review-workspace.dev/schema/0.4.0-beta.0/workspace.schema.json",
+  "$id": "https://review-workspace.dev/schema/0.10.0/workspace.schema.json",
   "title": "Review Workspace Snapshot",
   "type": "object",
-  "required": ["schemaVersion", "seq", "generatedAt", "workUnits"],
+  "required": [
+    "schemaVersion",
+    "seq",
+    "generatedAt",
+    "workUnits"
+  ],
   "properties": {
-    "schemaVersion": { "const": "0.4.0-beta.0" },
-    "seq": { "type": "integer", "minimum": 0 },
-    "generatedAt": { "type": "string", "format": "date-time" },
-    "status": { "enum": ["fresh", "inspecting", "stale"] },
-    "inspectedAt": { "type": "string", "format": "date-time" },
-    "staleReason": { "type": "string" },
+    "schemaVersion": {
+      "const": "0.10.0"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "status": {
+      "enum": [
+        "fresh",
+        "inspecting",
+        "stale"
+      ]
+    },
+    "inspectedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "staleReason": {
+      "type": "string"
+    },
     "workUnits": {
       "type": "array",
-      "items": { "$ref": "#/$defs/workUnitView" }
+      "items": {
+        "$ref": "#/$defs/workUnitView"
+      }
     }
   },
   "$defs": {
     "workUnitView": {
       "type": "object",
-      "required": ["workUnit", "change", "agentActivity", "risk", "mergeReadiness", "gateDefinitions", "gateProposals", "gateRuns", "attention", "queueTier"],
+      "required": [
+        "workUnit",
+        "change",
+        "agentActivity",
+        "risk",
+        "mergeReadiness",
+        "gateDefinitions",
+        "gateProposals",
+        "gateRuns",
+        "attention",
+        "queueTier"
+      ],
       "properties": {
-        "workUnit": { "$ref": "#/$defs/workUnit" },
-        "change": { "type": ["object", "null"] },
-        "agentActivity": { "$ref": "#/$defs/agentActivity" },
-        "risk": { "$ref": "#/$defs/risk" },
-        "mergeReadiness": { "type": "object" },
-        "gateDefinitions": { "type": "array" },
-        "gateProposals": { "type": "array" },
-        "gateRuns": { "type": "array" },
-        "attention": { "type": "array" },
-        "queueTier": { "type": "integer", "minimum": 0 }
+        "workUnit": {
+          "$ref": "#/$defs/workUnit"
+        },
+        "change": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "agentActivity": {
+          "$ref": "#/$defs/agentActivity"
+        },
+        "risk": {
+          "$ref": "#/$defs/risk"
+        },
+        "mergeReadiness": {
+          "type": "object"
+        },
+        "gateDefinitions": {
+          "type": "array"
+        },
+        "gateProposals": {
+          "type": "array"
+        },
+        "gateRuns": {
+          "type": "array"
+        },
+        "attention": {
+          "type": "array"
+        },
+        "queueTier": {
+          "type": "integer",
+          "minimum": 0
+        }
       },
       "additionalProperties": false
     },
     "workUnit": {
       "type": "object",
-      "required": ["id", "kind", "task", "repositoryId", "repositoryRoot", "worktreePath", "branch", "baseRef", "lifecycle", "visibility", "scope", "createdAt", "updatedAt"],
+      "required": [
+        "id",
+        "kind",
+        "task",
+        "repositoryId",
+        "repositoryRoot",
+        "worktreePath",
+        "branch",
+        "baseRef",
+        "lifecycle",
+        "visibility",
+        "scope",
+        "createdAt",
+        "updatedAt"
+      ],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "kind": { "enum": ["unmanaged", "managed"] },
-        "task": { "type": "string", "minLength": 1 },
-        "agentLabel": { "enum": ["claude-code", "cursor", "codex", "other"] },
-        "agentDisplayName": { "type": "string" },
-        "repositoryId": { "type": "string" },
-        "repositoryRoot": { "type": "string" },
-        "worktreePath": { "type": "string" },
-        "branch": { "type": "string" },
-        "baseRef": { "type": "string" },
-        "lifecycle": { "enum": ["observing", "unavailable"] },
-        "visibility": { "enum": ["active", "archived"] },
-        "scope": { "type": "object" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "unmanaged",
+            "managed"
+          ]
+        },
+        "task": {
+          "type": "string",
+          "minLength": 1
+        },
+        "agentLabel": {
+          "enum": [
+            "claude-code",
+            "cursor",
+            "codex",
+            "other"
+          ]
+        },
+        "agentDisplayName": {
+          "type": "string"
+        },
+        "repositoryId": {
+          "type": "string"
+        },
+        "repositoryRoot": {
+          "type": "string"
+        },
+        "worktreePath": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "baseRef": {
+          "type": "string"
+        },
+        "lifecycle": {
+          "enum": [
+            "observing",
+            "unavailable"
+          ]
+        },
+        "visibility": {
+          "enum": [
+            "active",
+            "archived"
+          ]
+        },
+        "scope": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "additionalProperties": false
     },
     "agentActivity": {
       "type": "object",
-      "required": ["state", "sessions"],
+      "required": [
+        "state",
+        "sessions"
+      ],
       "properties": {
-        "state": { "enum": ["working", "idle", "stalled", "unknown"] },
-        "lastActivityAt": { "type": "string", "format": "date-time" },
+        "state": {
+          "enum": [
+            "working",
+            "idle",
+            "stalled",
+            "unknown"
+          ]
+        },
+        "lastActivityAt": {
+          "type": "string",
+          "format": "date-time"
+        },
         "sessions": {
           "type": "array",
-          "items": { "$ref": "#/$defs/agentSession" }
+          "items": {
+            "$ref": "#/$defs/agentSession"
+          }
         }
       },
       "additionalProperties": false
     },
     "agentSession": {
       "type": "object",
-      "required": ["sessionId", "agentLabel", "cwd", "state", "lastActivityAt", "lastTurnComplete"],
+      "required": [
+        "sessionId",
+        "agentLabel",
+        "cwd",
+        "state",
+        "lastActivityAt",
+        "lastTurnComplete"
+      ],
       "properties": {
-        "sessionId": { "type": "string", "minLength": 1 },
-        "agentLabel": { "enum": ["claude-code", "cursor", "codex", "other"] },
-        "cwd": { "type": "string" },
-        "state": { "enum": ["working", "idle", "stalled", "unknown"] },
-        "lastActivityAt": { "type": "string", "format": "date-time" },
-        "lastTurnComplete": { "type": "boolean" }
+        "sessionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "agentLabel": {
+          "enum": [
+            "claude-code",
+            "cursor",
+            "codex",
+            "other"
+          ]
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "working",
+            "idle",
+            "stalled",
+            "unknown"
+          ]
+        },
+        "lastActivityAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastTurnComplete": {
+          "type": "boolean"
+        }
       },
       "additionalProperties": false
     },
     "risk": {
       "type": "object",
-      "required": ["level", "reasons", "sortScore"],
+      "required": [
+        "level",
+        "reasons",
+        "sortScore"
+      ],
       "properties": {
-        "level": { "enum": ["low", "medium", "high"] },
-        "reasons": { "type": "array" },
-        "sortScore": { "type": "integer", "minimum": 0, "maximum": 100 }
+        "level": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "reasons": {
+          "type": "array"
+        },
+        "sortScore": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "thread": {
+      "type": "object",
+      "description": "A managed agent thread bound to a work unit. Served by the threads API, never embedded in snapshots, and never an input to merge readiness.",
+      "required": [
+        "id",
+        "role",
+        "provider",
+        "runtimeMode",
+        "title",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "workUnitId": {
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "worker",
+            "orchestrator",
+            "adversary"
+          ]
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "taskId": {
+          "type": "string"
+        },
+        "parentThreadId": {
+          "type": "string"
+        },
+        "createdBy": {
+          "$ref": "#/$defs/actor"
+        },
+        "provider": {
+          "enum": [
+            "claude-code",
+            "codex"
+          ]
+        },
+        "runtimeMode": {
+          "enum": [
+            "plan",
+            "supervised",
+            "auto-accept-edits",
+            "auto",
+            "full-access"
+          ]
+        },
+        "model": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "idle",
+            "running"
+          ]
+        },
+        "providerSessionId": {
+          "type": "string"
+        },
+        "lastTurnOutcome": {
+          "enum": [
+            "completed",
+            "failed",
+            "interrupted"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    },
+    "threadEvent": {
+      "type": "object",
+      "required": [
+        "threadId",
+        "seq",
+        "turnId",
+        "at",
+        "item"
+      ],
+      "properties": {
+        "threadId": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "turnId": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "item": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "user-message",
+                "assistant-message",
+                "reasoning",
+                "tool-call",
+                "tool-result",
+                "turn-started",
+                "turn-finished",
+                "notice",
+                "approval-requested",
+                "approval-resolved"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "actor": {
+      "type": "object",
+      "required": [
+        "kind",
+        "name"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string"
+        },
+        "provider": {
+          "enum": [
+            "claude-code",
+            "codex"
+          ]
+        },
+        "role": {
+          "enum": [
+            "worker",
+            "orchestrator",
+            "adversary"
+          ]
+        }
+      }
+    },
+    "project": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "description",
+        "repositories",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "repositories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "settings": {
+          "$ref": "#/$defs/projectSettings"
+        }
+      },
+      "additionalProperties": false
+    },
+    "task": {
+      "type": "object",
+      "required": [
+        "id",
+        "projectId",
+        "title",
+        "description",
+        "status",
+        "claims",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "parentTaskId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "todo",
+            "in-progress",
+            "blocked",
+            "review",
+            "done",
+            "cancelled"
+          ]
+        },
+        "repositoryRoot": {
+          "type": "string"
+        },
+        "workUnitId": {
+          "type": "string"
+        },
+        "assigneeThreadId": {
+          "type": "string"
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdBy": {
+          "$ref": "#/$defs/actor"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    },
+    "boardEntry": {
+      "type": "object",
+      "required": [
+        "id",
+        "projectId",
+        "actor",
+        "kind",
+        "text",
+        "at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "taskId": {
+          "type": "string"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "kind": {
+          "enum": [
+            "created",
+            "status",
+            "note",
+            "decision",
+            "blocker",
+            "handoff",
+            "claim",
+            "agent"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "required": [
+        "id",
+        "threadId",
+        "toolName",
+        "summary",
+        "input",
+        "status",
+        "requestedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "toolName": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "input": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "allowed",
+            "denied",
+            "expired"
+          ]
+        },
+        "requestedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "resolvedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "resolvedBy": {
+          "type": "string"
+        }
+      }
+    },
+    "lensFlag": {
+      "type": "object",
+      "required": [
+        "code",
+        "severity",
+        "title",
+        "detail"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "test-assertion-removed",
+            "test-expectation-changed",
+            "test-skipped",
+            "test-focused",
+            "test-removed",
+            "test-file-deleted",
+            "check-bypassed",
+            "test-mode-branch",
+            "secret",
+            "type-suppressed",
+            "error-swallowed",
+            "out-of-scope",
+            "unexplained",
+            "dependency-change",
+            "debug-leftover",
+            "todo-added",
+            "policy"
+          ]
+        },
+        "severity": {
+          "enum": [
+            "high",
+            "medium",
+            "info"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "agent",
+            "agent-touched",
+            "unexplained"
+          ]
+        },
+        "threadId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        },
+        "agent": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "instruction": {
+          "type": "string"
+        },
+        "rationale": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "checkpoint": {
+      "type": "object",
+      "required": [
+        "id",
+        "workUnitId",
+        "commit",
+        "at",
+        "label",
+        "files",
+        "additions",
+        "deletions"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "workUnitId": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "label": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "additions": {
+          "type": "integer"
+        },
+        "deletions": {
+          "type": "integer"
+        }
+      }
+    },
+    "mapCollision": {
+      "type": "object",
+      "required": [
+        "kind",
+        "repositoryRoot",
+        "paths",
+        "a",
+        "b"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "conflict",
+            "overlap"
+          ]
+        },
+        "repositoryRoot": {
+          "type": "string"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "a": {
+          "type": "object"
+        },
+        "b": {
+          "type": "object"
+        }
+      }
+    },
+    "taskContract": {
+      "type": "object",
+      "required": [
+        "intent",
+        "invariants",
+        "checks",
+        "blastRadius",
+        "status",
+        "proposedBy"
+      ],
+      "properties": {
+        "intent": {
+          "type": "string"
+        },
+        "invariants": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "program",
+              "args"
+            ]
+          }
+        },
+        "blastRadius": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "approved"
+          ]
+        },
+        "hash": {
+          "type": "string"
+        }
+      }
+    },
+    "contractVerdict": {
+      "type": "object",
+      "required": [
+        "status",
+        "clauses"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "satisfied",
+            "violated",
+            "unproven",
+            "no-contract",
+            "draft"
+          ]
+        },
+        "clauses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "label",
+              "status",
+              "detail"
+            ]
+          }
+        }
+      }
+    },
+    "adversaryRound": {
+      "type": "object",
+      "required": [
+        "id",
+        "workUnitId",
+        "threadId",
+        "provider",
+        "outcome",
+        "findings"
+      ],
+      "properties": {
+        "outcome": {
+          "enum": [
+            "running",
+            "resisted",
+            "broken",
+            "failed"
+          ]
+        },
+        "trigger": {
+          "enum": [
+            "auto",
+            "manual"
+          ]
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "text",
+        "paths",
+        "source"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "taste",
+            "decision",
+            "suppression"
+          ]
+        },
+        "source": {
+          "enum": [
+            "comment",
+            "dismissal",
+            "manual"
+          ]
+        }
+      }
+    },
+    "queueEntry": {
+      "type": "object",
+      "required": [
+        "workUnitId",
+        "title",
+        "disposition",
+        "reasons",
+        "reversibility"
+      ],
+      "properties": {
+        "disposition": {
+          "enum": [
+            "needs-you",
+            "audit",
+            "cleared"
+          ]
+        },
+        "reversibility": {
+          "enum": [
+            "reversible",
+            "guarded",
+            "irreversible"
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "not": {
+        "required": [
+          "score"
+        ]
+      }
+    },
+    "user": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "role",
+        "createdAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "owner",
+            "member"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "widget": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "title",
+        "span",
+        "filter"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "stats",
+            "attention",
+            "changes",
+            "tasks",
+            "agents",
+            "activity",
+            "map",
+            "radar",
+            "track-records",
+            "house-rules",
+            "orchestrator",
+            "note"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "span": {
+          "enum": [
+            1,
+            2,
+            3
+          ]
+        },
+        "filter": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "projectId": {
+              "type": "string"
+            },
+            "dispositions": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "needs-you",
+                  "audit",
+                  "cleared"
+                ]
+              }
+            },
+            "statuses": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "todo",
+                  "in-progress",
+                  "blocked",
+                  "review",
+                  "done",
+                  "cancelled"
+                ]
+              }
+            },
+            "provider": {
+              "enum": [
+                "claude-code",
+                "codex"
+              ]
+            },
+            "flaggedOnly": {
+              "type": "boolean"
+            },
+            "metrics": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "needs-you",
+                  "cleared",
+                  "running-agents",
+                  "open-tasks",
+                  "adversary-breaks",
+                  "contracts-violated",
+                  "rules-learned",
+                  "turns"
+                ]
+              }
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 4000
+            }
+          }
+        }
+      },
+      "description": "A view is data, never code: widgets come from a fixed catalog and unknown types are refused."
+    },
+    "viewSpec": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "ownerId",
+        "ownerName",
+        "shared",
+        "widgets",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "shared": {
+          "type": "boolean"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "widgets": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": {
+            "$ref": "#/$defs/widget"
+          }
+        }
+      }
+    },
+    "preferences": {
+      "type": "object",
+      "required": [
+        "theme",
+        "density",
+        "accent",
+        "home"
+      ],
+      "properties": {
+        "theme": {
+          "enum": [
+            "light",
+            "dark",
+            "system"
+          ]
+        },
+        "density": {
+          "enum": [
+            "comfortable",
+            "compact"
+          ]
+        },
+        "accent": {
+          "enum": [
+            "forest",
+            "ocean",
+            "plum",
+            "amber",
+            "graphite"
+          ]
+        },
+        "home": {
+          "type": "string",
+          "description": "mission, review, or a view id"
+        }
+      }
+    },
+    "projectSettings": {
+      "type": "object",
+      "description": "Per-project settings. autoAttack (default true): a task moving to review starts a cross-provider adversary. maxAutoRounds (default 3, 0–10): automatic rounds per change.",
+      "properties": {
+        "autoAttack": {
+          "type": "boolean"
+        },
+        "maxAutoRounds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        }
+      },
+      "additionalProperties": false
+    },
+    "housekeepingAction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "description"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "scratch",
+            "checkpoints",
+            "run-file"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "workUnitId": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "bytes": {
+          "type": "integer"
+        }
+      }
+    },
+    "housekeepingReport": {
+      "type": "object",
+      "required": [
+        "at",
+        "dryRun",
+        "actions",
+        "bytesFreed",
+        "errors"
+      ],
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/housekeepingAction"
+          }
+        },
+        "bytesFreed": {
+          "type": "integer"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "housekeepingStatus": {
+      "type": "object",
+      "required": [
+        "pending",
+        "policy"
+      ],
+      "properties": {
+        "last": {
+          "$ref": "#/$defs/housekeepingReport"
+        },
+        "pending": {
+          "$ref": "#/$defs/housekeepingReport"
+        },
+        "policy": {
+          "type": "object",
+          "required": [
+            "scratchIdleDays",
+            "archivedRetentionDays",
+            "maxCheckpointsPerUnit",
+            "keepAdversaryCheckouts",
+            "intervalHours"
+          ],
+          "properties": {
+            "scratchIdleDays": {
+              "type": "number"
+            },
+            "archivedRetentionDays": {
+              "type": "number"
+            },
+            "maxCheckpointsPerUnit": {
+              "type": "number"
+            },
+            "keepAdversaryCheckouts": {
+              "type": "number"
+            },
+            "intervalHours": {
+              "type": "number"
+            }
+          }
+        }
       }
     }
   }

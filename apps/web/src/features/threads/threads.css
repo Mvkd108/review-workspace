@@ -1,0 +1,68 @@
+/* Managed agent threads: list, live transcript, and composer. */
+.thread-layout { height: 100%; min-height: 0; display: grid; grid-template-columns: 240px minmax(0, 1fr); }
+.thread-list { border-right: 1px solid var(--line); background: var(--paper); padding: 16px 12px; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
+.thread-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.thread-list li button { width: 100%; display: grid; grid-template-columns: 10px minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: center; text-align: left; padding: 8px 9px; border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: pointer; }
+.thread-list li button:hover { background: var(--surface); border-color: var(--line); }
+.thread-list li button.active { background: var(--surface); border-color: var(--line-strong); }
+.thread-list-title { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread-list-meta { grid-column: 2; font-size: 10px; color: var(--muted); }
+.thread-list-empty { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.thread-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.thread-dot.status-running { background: var(--blue); animation: agent-pulse 1.6s ease-in-out infinite; }
+.thread-dot.status-completed { background: var(--accent); }
+.thread-dot.status-failed { background: var(--red); }
+.thread-dot.status-interrupted { background: var(--amber); }
+@media (prefers-reduced-motion: reduce) { .thread-dot.status-running { animation: none; } }
+
+.thread-main { min-height: 0; display: flex; flex-direction: column; }
+.thread-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--line); }
+.thread-header h2 { margin: 0 0 4px; font-size: 15px; }
+.thread-header p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.thread-header code { font-family: 'DM Mono', monospace; font-size: 10px; }
+.thread-idle { font-size: 10px; font-weight: 700; color: var(--muted); padding: 4px 8px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); }
+
+.thread-transcript { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px; display: flex; flex-direction: column; gap: 10px; }
+.thread-message { max-width: 760px; }
+.thread-message p { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.55; }
+.thread-message.from-user { align-self: flex-end; background: var(--accent-soft); border-radius: 10px; padding: 9px 12px; }
+.message-role { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.thread-reasoning { color: var(--muted); font-size: 12px; }
+.thread-reasoning summary { cursor: pointer; font-size: 11px; }
+.thread-reasoning p { white-space: pre-wrap; margin: 4px 0 0; }
+.thread-tool { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 11px; }
+.thread-tool summary { display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer; }
+.tool-name { font-weight: 700; }
+.tool-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'DM Mono', monospace; color: var(--muted); }
+.tool-state { font-size: 10px; font-weight: 700; color: var(--muted); }
+.thread-tool.tool-error { border-color: var(--red-soft); }
+.thread-tool.tool-error .tool-state { color: var(--red); }
+.thread-tool.tool-running .tool-state { color: var(--blue); }
+.thread-tool pre { margin: 0; padding: 8px 10px; border-top: 1px solid var(--line); max-height: 260px; overflow: auto; font-family: 'DM Mono', monospace; font-size: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tool-empty { margin: 0; padding: 8px 10px; border-top: 1px solid var(--line); color: var(--faint); }
+.thread-divider { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--faint); font-size: 10px; font-weight: 600; text-align: center; }
+.thread-divider.outcome-failed { color: var(--red); }
+.thread-divider.outcome-interrupted { color: var(--amber); }
+.divider-detail { font-weight: 400; white-space: pre-wrap; max-width: 640px; }
+.thread-notice { font-size: 11px; color: var(--amber); background: var(--amber-soft); border-radius: 8px; padding: 7px 10px; }
+.thread-working { font-size: 11px; color: var(--blue); }
+.thread-earlier { align-self: center; border: 0; background: transparent; color: var(--accent); font-size: 11px; cursor: pointer; }
+.thread-error { padding: 0 24px; }
+
+.thread-composer { border-top: 1px solid var(--line); padding: 12px 24px 16px; display: flex; flex-direction: column; gap: 8px; background: var(--paper); }
+.thread-composer textarea { width: 100%; resize: vertical; min-height: 64px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 9px 11px; font: inherit; font-size: 13px; background: var(--surface); }
+.composer-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.composer-controls label { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.composer-controls select { border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; background: var(--surface); font-size: 12px; }
+.composer-hint { flex: 1; min-width: 160px; font-size: 10px; color: var(--muted); }
+.composer-hint.warn { color: var(--red); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.thread-approval { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 9px 12px; border-radius: 8px; font-size: 12px; border: 1px solid var(--line); background: var(--surface); }
+.thread-approval code { font-family: 'DM Mono', monospace; font-size: 11px; flex: 1; min-width: 180px; overflow-wrap: anywhere; }
+.thread-approval.approval-pending { border-color: var(--amber); background: var(--amber-soft); }
+.thread-approval.approval-allow .approval-label { color: var(--accent); }
+.thread-approval.approval-deny .approval-label { color: var(--red); }
+.approval-label { font-weight: 700; }
+.approval-actions { display: flex; gap: 6px; }
+.approval-message { width: 100%; color: var(--muted); }

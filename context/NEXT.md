@@ -1,35 +1,67 @@
 # Next steps
 
-1. Use the agent channel during ordinary work and judge one question: does the
-   queue now tell you whether an agent is still working without opening its
-   terminal? That was the gap that justified starting Phase 0b early.
-2. Record every disagreement between the reported state and reality. The two
-   expected failure modes are a long tool call reported as `stalled`, and a
-   transcript format change reported as `no signal` while an agent is running.
-3. Continue the seven-day kill test described in `PHASE0A_KILL_TEST.md`. It
-   started 2026-08-24 with day 1 recorded in `kill-test/2026-08-24.md` against
-   nineteen real worktrees; six days remain. Days 2–7 must be recorded from real
-   daily usage by the operator — an agent may maintain the log and analyze
-   failures but must never synthesize a day. The beta completion and failure
-   criteria in `LAUNCH_CONTRACT.md` govern the verdict.
-4. M5 (scalable review detail, file navigation, and diffs) is implemented: the
-   five review tabs, fixed header with scrolling content, paginated and
-   filterable file lists, on-demand per-file diffs with previous/next, the
-   unified diff as a secondary view, traversal-safe per-file endpoints, and
-   reviewed markers that reset when the patch changes. The next implementation
-   milestone is owner-queued; run the seven-day kill test as the primary
-   activity in the meantime.
-5. Decide from usage whether the agent channel should stay observational.
-   Control surfaces such as steering, approval, and cancellation require the AHP
-   reducer spike first; that spike still has no definition in this repository.
-6. Do not add managed sessions, phone access, or generated UI before step 3
-   records real evidence. Starting Phase 0b early already spent the plan's
-   margin once.
+## Roadmap
+
+Done: managed threads, projects and tasks with a worktree per task, the shared
+board over MCP, the orchestrator with sub-agent swarms, supervised approvals for
+Claude Code, mission control, team access, and the review layer — the Lens,
+Replay, comments to agents, and the living map with a collision radar.
+
+Views follow-ups, after real use:
+- Try designer refinement with the real Claude Code and Codex CLIs (verified
+  here only with the stand-ins); tune the designer preamble from what they do.
+- Widen the composer's vocabulary from the prompts people actually type.
+- Drag-and-drop arrangement; per-widget refresh rates; more widgets (gate
+  runs, approvals, cost/turn budgets) as people ask for them.
+- Diff fixtures and Lens colours in dark mode still use light-tuned tints.
+
+Governing intent follow-ups, after real use:
+- Run the whole loop with real Claude Code and Codex: orchestrator proposes
+  contracts, a person approves, builders work, a Codex adversary attacks Claude
+  work and the reverse. Record false flags and broken stand-in assumptions.
+- Language-aware mutation operators (via tree-sitter) so fewer mutants fail to
+  compile; parallel mutant runs in several scratch checkouts.
+- Watch auto-attack on real work: is three rounds the right default, and
+  should a break automatically hand the task back to in-progress?
+
+Review-layer follow-ups, after real use:
+- Tune detector precision from real agent diffs; record false positives here.
+- Codex provenance at text level once it runs through `codex app-server`.
+- A cross-project "review inbox" ordering every Lens by read-first lines.
+- Housekeeping keeps checkpoints by count; consider thinning old ones (keep
+  one per hour after a week) once real worktrees show how fast they grow.
+
+1. **Run it for real on your machine.** Start the host, create a project, and
+   give the orchestrator a small goal with Claude Code. Confirm the agents list
+   the `workspace` tools, post to the board, and that a supervised agent's
+   approval appears in Needs you. This could not be checked in the cloud build
+   environment (its Claude Code loads no extra MCP servers). Then do the same
+   with Codex, which has never run against a real binary here.
+2. **Codex through `codex app-server`.** Gives Codex supervised approvals and
+   streaming.
+3. **Git actions from mission control.** Commit, push, and open a pull request
+   for a task's branch, gated on merge readiness `ready`, showing exact commands.
+4. **Trusted checks after each turn.** Run a project's required gates
+   automatically when a worker's turn ends, and show the result on the task card.
+5. **Per-turn checkpoints and revert** (hidden Git refs).
+6. **Notifications.** Desktop or phone push when something lands in Needs you.
+7. **Composer parity:** model picker per provider, markdown rendering,
+   attachments, keyboard shortcuts.
+8. **More providers** through ACP (Cursor, OpenCode, and others).
+9. **Terminal panel** bound to a task worktree.
+10. **Mobile client**, on top of team access. The desktop app exists; next for
+    it: run the GitHub workflow and try the macOS and Windows installers,
+    Apple/Microsoft signing (needs certificates as repository secrets), and
+    auto-update (electron-updater against GitHub releases).
+
+The project instructions (`AGENTS.md`, mirrored from the ChatGPT project) still
+call the product "not an agent orchestrator". The owner should update them at
+the source, since local edits to that file may be overwritten.
 
 ## Smaller follow-ups
 
 - The GitHub repository was renamed to `Mvkd108/review-workspace` on 2026-08-22,
-  matching the frozen product identity. The remaining publication action is
+  matching the product identity. The remaining publication action is
   reserving the `@review-workspace` npm scope, which is an owner account action.
   Once the scope is reserved and the schema/adapter packages are published, the
   packed-install smoke should install the host tarball in a clean directory and
@@ -50,18 +82,18 @@
   `AgentSession` no longer carries `sourcePath` (schema is now `0.4.0-beta.0`),
   the UI renders working/stalled/idle/no-signal as four distinct states with
   advisory copy, and the reader degrades to no signal on changed or unreadable
-  formats. Record the stalled-threshold behavior during the kill test before
-  tuning the three minutes.
+  formats. Record the stalled-threshold behavior in real use before tuning the
+  three minutes.
 - First-snapshot latency is eliminated by M2: on the reference benchmark
   dataset (twenty worktrees, five with five-hundred-file diffs) a cold start
   serves the shell in about 130 ms, the first partial in about 1.6 s, and a
   fully fresh snapshot in about 4.4 s. Re-measure with `pnpm benchmark:startup`.
-- The "no diff row explosion" contract target is met by M5: the Files tab
+- The "no diff row explosion" target is met by M5: the Files tab
   paginates at 100 rows and per-file diffs load on demand, so a 500-file change
   never materializes hundreds of DOM rows at once.
 - New UI modules should own a directory under `apps/web/src/features/` and be
   registered in `App.tsx`, extending `src/fixtures/workspaces.ts` when a new
-  contract state needs a development surface. Shared styling lives in
+  state needs a development surface. Shared styling lives in
   `src/styles/`; feature styles stay inside their feature directory.
 - The queue is attention-first by default (Needs attention). Judge in real use
   whether that default or the per-view counts need tuning; the derivation lives

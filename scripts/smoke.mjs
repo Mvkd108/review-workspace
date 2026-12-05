@@ -66,7 +66,7 @@ async function main() {
     check('--help prints usage', /Usage/.test(help.stdout));
 
     check('unknown option exits nonzero', runSync(process.execPath, [cli, '--data-dir', dataDir, '--bogus']).status !== 0);
-    check('--lan is refused', runSync(process.execPath, [cli, '--data-dir', dataDir, '--lan']).status !== 0);
+    check('--help documents team access with --lan', /--lan/.test(help.stdout) && /users add/.test(help.stdout));
     check('no database is opened by the CLI surface', !existsSync(path.join(dataDir, 'review-workspace.db')));
 
     console.log('HTTP surface');
@@ -101,10 +101,14 @@ async function main() {
     const openapi = await jsonRequest(port, '/openapi.json');
     check('OpenAPI document serves', openapi.ok && (await openapi.json()).info.version === expectedVersion);
 
-    // Unmatched GET routes fall through to the SPA shell by design (client-side
-    // routing), so an unknown route must serve the shell, never a JSON API body.
-    const unknown = await jsonRequest(port, '/api/v1/nope');
-    check('unknown GET route serves the SPA shell, not an API body', unknown.status === 200 && (await unknown.text()).includes('<div id="root">'));
+    // Unmatched app routes fall through to the SPA shell (client-side routing),
+    // while the /api prefix is explicit: an unknown API route is a JSON 404, never the shell.
+    const unknown = await jsonRequest(port, '/projects/anything');
+    check('unknown app route serves the SPA shell', unknown.status === 200 && (await unknown.text()).includes('<div id="root">'));
+    const unknownApi = await jsonRequest(port, '/api/v1/nope');
+    check('unknown API route is a JSON 404, not the shell', unknownApi.status === 404 && !(await unknownApi.text()).includes('<div id="root">'));
+    const mcp = await jsonRequest(port, '/mcp', { method: 'POST', body: '{}' });
+    check('MCP endpoint refuses calls without an agent token', mcp.status === 401);
 
     console.log('Package shape');
     const pack = process.platform === 'win32'

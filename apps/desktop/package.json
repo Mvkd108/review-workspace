@@ -1,0 +1,29 @@
+{
+  "name": "@review-workspace/desktop",
+  "version": "0.10.0",
+  "private": true,
+  "description": "Review Workspace as a desktop app: the host and the web UI in one window",
+  "license": "Apache-2.0",
+  "author": "Review Workspace contributors",
+  "homepage": "https://github.com/Mvkd108/review-workspace#readme",
+  "type": "module",
+  "main": "dist/main.js",
+  "desktopName": "review-workspace.desktop",
+  "scripts": {
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json && node scripts/stage-host.mjs",
+    "start": "pnpm build && electron .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "icons": "node scripts/make-icon.mjs",
+    "dist": "pnpm build && electron-builder --config electron-builder.yml",
+    "dist:dir": "pnpm build && electron-builder --config electron-builder.yml --dir"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.1",
+    "esbuild": "^0.28.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

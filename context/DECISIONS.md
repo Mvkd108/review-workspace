@@ -28,26 +28,14 @@ artifact.
 
 ## 2026-08-18 — Ordered SSE for the repo channel
 
-Phase 0a publishes full, ordered workspace snapshots over server-sent events.
-No-op reconciliation does not advance the sequence. The Phase 0b event transport
-may change without altering the public workspace types.
+The host publishes full, ordered workspace snapshots over server-sent events.
+No-op reconciliation does not advance the sequence.
 
 ## 2026-08-18 — Repository gates are proposals only
 
 `.review-workspace-gates.json` may suggest structured gate definitions. The host
 normalizes and hashes them but never executes them until explicit approval copies
 the exact definition into host-owned SQLite.
-
-## 2026-08-20 — Phase 0b started early by owner decision
-
-The plan gated Phase 0b behind a passing seven-day kill test and an AHP reducer
-spike. The owner chose to start the agent channel immediately instead, because
-the repo channel cannot answer whether an agent is still working, and that gap
-was blocking real use. Both gates are therefore unmet and remain unmet: the kill
-test has no recorded days and the AHP spike has not run.
-
-Record this rather than rewrite the plan. If the agent channel proves the wrong
-shape, the missing evidence is the reason, not a surprise.
 
 ## 2026-08-20 — Observe agent transcripts, do not control agents
 
@@ -86,47 +74,37 @@ The product is **Review Workspace**. The final repository name is
 `review-workspace`. The owner renamed the GitHub repository from
 `Mvkd108/GenUI-Harness` to `Mvkd108/review-workspace` on 2026-08-22, and the
 local `origin` remote now points there. The public npm scope is
-`@review-workspace`. These names are frozen by the launch contract.
+`@review-workspace`.
 
 ## 2026-08-22 — Semver with schema lockstep
 
-All packages use semver and stay `0.x` during the beta; breaking changes bump
+All packages use semver and stay `0.x` for now; breaking changes bump
 the minor version. `WORKSPACE_SCHEMA_VERSION`, the JSON Schema, the OpenAPI
 document, and the schema/OpenAPI contract test change in the same commit.
 `1.0.0` is the stable contract boundary, after which the public schema is
 strict-semver protected.
 
-## 2026-08-22 — Contract state vocabulary is authoritative
+## 2026-08-22 — State vocabulary
 
-`LAUNCH_CONTRACT.md` defines four authoritative vocabularies: agent
+Four state vocabularies: agent
 (`working`, `stalled`, `idle`, `no signal`), work unit (`active`, `archived`,
 `unavailable`), review (`needs attention`, `needs review`, `blocked`, `ready`,
 `clean`), and checks (`missing`, `running`, `passed`, `failed`, `stale`). The
-contract names are truth. The schema currently maps to some of them directly
-(`AgentActivityState`, `GateRunStatus`) and conflicts on others:
-`WorkUnitLifecycle`'s `ready-for-review` and `blocked` are review states, not
-lifecycle states. Aligning the schema names with the contract vocabulary is a
-follow-up, not part of the documentation freeze.
+schema maps to them directly (`AgentActivityState`, `GateRunStatus`) or by
+derivation.
 
 ## 2026-08-22 — Worktrees are never deleted by the workspace
 
 Archived and unregistered worktrees are never deleted, overwritten, or cleaned
 by any code path. This generalizes the existing "never delete worktrees
-implicitly" principle into a load-bearing contract constraint.
+implicitly" principle.
 
-## 2026-08-22 — Performance targets are contract constraints
+## 2026-08-22 — Performance targets
 
-The launch contract freezes: a UI shell within two seconds; a useful workspace
+Targets: a UI shell within two seconds; a useful workspace
 within five seconds at approximately twenty work units; and no diff row
 explosion, meaning a 500-file change never materializes hundreds of simultaneous
-DOM rows (paged or virtualized diff rendering). A change that trades any of
-these away without an owner decision is a contract violation.
-
-## 2026-08-22 — Launch contract freezes exclusions
-
-The beta explicitly excludes agent control, LAN access, phone access, Cursor
-transcript reading, and generated UI. These are recorded in
-`LAUNCH_CONTRACT.md` and must not be built without a new owner decision.
+DOM rows (paged or virtualized diff rendering).
 
 ## 2026-08-22 — The queue is attention-first, with operator-owned views
 
@@ -271,3 +249,169 @@ impossible and no Git operation mutates the repository.
 - The packed-install smoke runs the built CLI as the shipped artifact would be
   run. A true tarball-install smoke waits until the `@review-workspace` packages
   are published; the CLI/HTTP surface and pack shape are already covered.
+
+## 2026-12-01 — Managed agent threads first
+
+The owner asked for a full agent workflow (threads, approvals, worktree per
+thread, Git actions, checkpoints) built in slices inside this codebase, with no
+vendored external code.
+
+Slice 1 choices:
+
+- **Providers through their headless CLIs.** Claude Code runs as
+  `claude -p --output-format stream-json`, with the host choosing the session id
+  (`--session-id`) and resuming it (`--resume`). Codex runs as
+  `codex exec --json` and is resumed with `codex exec resume <id>`. The prompt
+  always travels on stdin, never in argv. The Claude Agent SDK and
+  `codex app-server` would allow interactive approvals and are the next slice.
+- **Runtime modes map to native flags**, not to host-mediated approvals:
+  `plan` → Claude `plan` / Codex read-only sandbox; `auto-accept-edits` →
+  `acceptEdits` / workspace-write; `auto` → `auto` / `--full-auto`;
+  `full-access` → `bypassPermissions` / bypass sandbox. A Supervised mode
+  is deliberately absent until approvals exist, so no mode claims supervision it
+  cannot provide.
+- **Default mode is `auto-accept-edits`**, not Full access. A review
+  workspace makes the unsupervised option an explicit choice.
+- **Threads live in host SQLite** (migration 3: `threads`, `thread_events`) and
+  stream over a per-thread SSE endpoint with `?after=<seq>` replay. They are not
+  embedded in workspace snapshots, so the snapshot stays small and the
+  privacy guarantee on transcript-derived `AgentSession` is unchanged.
+- **Running turns feed agent activity** directly as `working` sessions,
+  replacing any transcript-derived record of the same provider session. They
+  never feed merge readiness.
+- **Cross-site mutation guard.** Any non-GET request with a non-loopback
+  `Origin` is refused. Before this, a text/plain POST from any web page skipped
+  CORS preflight and reached the API; with agent turns that would be remote
+  code execution.
+- **Windows `.cmd` shims** (how npm installs `claude` and `codex`) run through
+  `cmd.exe` only after every argument is checked against a no-metacharacter
+  allowlist; model names are validated for the same reason.
+
+## 2026-12-02 — No launch plan; built for personal and team use
+
+The owner dropped the launch plan entirely (contract, phase gates, kill test,
+exclusions) and deleted its documents. The goal is a tool that is good for the
+owner's own use and for team use. The
+engineering rules above still hold: Git and trusted gates decide merge
+readiness, worktrees are never deleted implicitly, risk is shown as reasons,
+and the host binds to `127.0.0.1` until team access ships with authentication.
+
+## 2026-12-02 — Orchestration through a host MCP server and a shared board
+
+The owner's goal: drive many agents from several providers, with an
+orchestrator and sub-agent swarms, sharing context about who works on what, and
+see it all in one place — first for one person across many products, then for
+a team. Built in one pass as five steps (projects and tasks, board and MCP,
+orchestrator and swarms, mission control and approvals, team access).
+
+- **Coordination is a host-owned MCP server**, not files in the repo and not a
+  provider feature. Every MCP client (Claude Code, Codex) can use it, every
+  write is attributed by a per-turn token, and the board is the same data the
+  UI shows. A stdio bridge is the transport because every client supports
+  stdio; `node:http` is used so a long approval wait is not cut off.
+- **Tasks own worktrees.** Starting an agent on a task creates a branch and
+  worktree outside the user's checkouts and registers it, so every agent's work
+  is in the review queue from its first edit. Creation only; removal stays a
+  person's Git action.
+- **Claims are advisory and conservative.** Overlap is decided on the literal
+  prefix of each glob; conflicts are reported to the claiming agent and posted
+  to the board rather than blocked, because agents need to negotiate, not stall.
+- **Parents are woken by results.** A finished agent's summary is delivered to
+  the thread that started it, queued while that thread is busy. Limits keep a
+  swarm bounded: depth 3, 8 concurrent agents, 25 automatic turns per thread
+  before a person must speak.
+- **Only people grant Full access.** Agents may start sub-agents in plan,
+  supervised, auto-accept-edits, or auto mode.
+- **Supervised uses Claude Code's permission-prompt tool**, routed to the same
+  MCP server. Codex refuses supervised until it moves to `codex app-server`.
+- **Team access is tokens plus a SameSite=Strict cookie**, with the host-machine
+  user exempt only when both socket and Host header are loopback. Members can
+  run agents, so an account equals shell access on the host; that is stated in
+  SECURITY.md rather than hidden. TLS is left to a VPN or proxy.
+- **Schema 0.6.0** drops the `-beta` suffix along with the launch plan.
+
+## 2026-12-04 — Review evidence: integrity, provenance, replay, collisions
+
+Given full creative freedom on the review GUI, the bet is that the scarce thing
+for a person running many agents is *trust per minute of reading*, not more
+dashboards. Decisions:
+
+- **Deterministic, not model-judged.** Flags, sorting, and provenance come from
+  the diff, the recorded transcript, and Git. A reviewer can see exactly why
+  something was flagged, and the workspace never claims a change is correct.
+- **Baseline is the base ref.** Test integrity is judged against the base, never
+  against the agent's last write, so a weakened test cannot become the norm.
+- **Provenance by content match.** Edit tools' added text is stored (clipped at
+  20 kB) on the tool-call item; a hunk belongs to the latest edit containing
+  most of its added lines. No match but a touching edit is `agent-touched`;
+  nothing is `unexplained`, which is itself a flag.
+- **Checkpoints are commit objects under hidden refs via a private index**, only
+  for worktrees the host runs agents in. That keeps "never mutate the worktree"
+  true while making history scrubbable; refs are dropped on unregister.
+- **Conflicts are predicted with `git merge-tree` between branches**, not
+  guessed from file overlap; overlap alone is reported separately as weaker
+  evidence.
+- **Review closes the loop.** Comments are delivered to the agent as its next
+  instruction rather than stored as notes nobody reads.
+
+## 2026-12-04 — Govern intent; agents prove themselves; judgement compounds
+
+- **Contracts are the unit a person reviews.** Agents may propose; only a person
+  approves; approval hash-pins the clauses. Agent-proposed commands never run
+  before approval, mirroring trusted gates.
+- **Verification never touches the agent's worktree.** Mutants, probes, and
+  adversaries run in host-owned scratch checkouts reset to a snapshot commit.
+- **Adversaries come from a different provider by default**, and breaks must be
+  demonstrated (`broke: true`) to violate anything; concerns are shown, not
+  enforced. A break names the invariant it breaks or fails a general clause.
+- **Memory is explicit and forgettable.** House rules are records a person can
+  see and delete, learned only from explicit acts (ticking "make this a rule",
+  accepting a flag), never inferred silently.
+- **Routing uses track records internally; people see the evidence, never a
+  score.** The queue orders by severity of evidence; its schema forbids a score.
+- **Trust in cleared work is measured.** A seeded random sample is audited; the
+  stated bound uses the rule of three or a Wilson interval.
+
+## 2026-12-05 — Standalone identity; a generated mark
+
+The owner asked to drop every reference to the external project the thread
+model was first modelled on; no code from it was vendored, so nothing else
+changes. The product's mark is generated by code rather than drawn:
+`diffGrid()` in `apps/web/src/brand/mark.ts` is a pure function of colours,
+activity, needs-you, and a seed (the product name). The owner chose it from four
+concepts; confluence, aperture, and merge roots stay in the module for
+reference. The favicon is live (a data
+URL updated from project counts); `apps/web/public/favicon.svg` is regenerated
+with `node apps/web/scripts/generate-icons.mts`.
+
+
+## 2026-12-05 — Adversaries start themselves; the host cleans up after itself
+
+- **Moving a task to review is the trigger**, because it is the moment the
+  builder says it is done. The attack waits for the builder's turn to end, so
+  it never attacks half-written work, and for a free agent slot rather than
+  exceeding the limit.
+- **Bounded by diff and by count.** One automatic round per fingerprint, and a
+  per-project cap (default 3) after which a person decides; a person can always
+  start another by hand. Per-project switch, default on.
+- **Housekeeping removes only host-made things**, with a dry run visible first:
+  scratch under `.scratch`, checkpoint refs past a count, run-file orphans. It
+  never removes a registered worktree (the standing rule), never follows
+  symlinks, and refuses paths outside its roots. Retention is by count and age,
+  not by disk pressure, so behaviour is predictable.
+- Archive time is not recorded by archiving itself; housekeeping records when it
+  first saw a change archived, so retention can only be longer than stated.
+
+## 2026-12-05 — A desktop app that wraps the host, not a second app
+
+- **Electron, running the existing host as a child process** on Electron's own
+  Node (24 in Electron 45, which has `node:sqlite`). The window shows the
+  host's web UI unchanged, so the browser and the desktop app are one product.
+- **The login shell's environment** is read once at startup, because apps
+  launched from the Dock lack the terminal PATH and the agent CLIs would not be
+  found. Approach taken from T3 Code's desktop app (MIT); our code is simpler.
+- **One workspace per machine.** Same data folder as the CLI; an already
+  running host is reused rather than duplicated.
+- **No Node in the renderer, no preload, no IPC.** Desktop features (badge,
+  notifications) poll the host's public API from the main process.
+- Unsigned for now: ad hoc on macOS, unsigned on Windows, documented.

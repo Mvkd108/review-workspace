@@ -19,7 +19,69 @@
   --blue: #365c78;
   --blue-soft: #e0e9ef;
   --shadow: 0 18px 50px rgba(62, 51, 35, .13);
+  --surface: #fff;
+  --surface-2: #f8f6f1;
+  --surface-3: #eeeae3;
+  --ink-2: #545047;
+  --on-ink: #fff;
+  --on-accent: #fff;
+  --topbar: rgba(251,250,247,.95);
+  --accent-strong: #274d3a;
+  --accent-ring: rgba(49,92,70,.1);
+  --gap: 16px;
+  --pad: 16px;
+  color-scheme: light;
 }
+
+/* Accents: a person (or their agent) picks one; every accent works in both themes. */
+:root[data-accent="ocean"] { --accent: #2f5f86; --accent-soft: #e0eaf3; --accent-strong: #244b6b; --accent-ring: rgba(47,95,134,.12); }
+:root[data-accent="plum"] { --accent: #6a3f73; --accent-soft: #efe4f1; --accent-strong: #55325c; --accent-ring: rgba(106,63,115,.12); }
+:root[data-accent="amber"] { --accent: #8f5413; --accent-soft: #f6e8d4; --accent-strong: #74430f; --accent-ring: rgba(143,84,19,.12); }
+:root[data-accent="graphite"] { --accent: #3d4148; --accent-soft: #e6e7ea; --accent-strong: #2c2f34; --accent-ring: rgba(61,65,72,.12); }
+
+/* Dark theme: chosen explicitly, or following the system when the preference is "system". */
+:root[data-theme="dark"] {
+  color: #ece8df;
+  background: #171614;
+  color-scheme: dark;
+  --ink: #ece8df;
+  --ink-2: #cfc9bd;
+  --muted: #a39d91;
+  --faint: #7d786e;
+  --paper: #1f1e1b;
+  --canvas: #171614;
+  --line: #36332e;
+  --line-strong: #4a463f;
+  --surface: #262420;
+  --surface-2: #2c2a26;
+  --surface-3: #34312c;
+  --on-ink: #171614;
+  --on-accent: #12110f;
+  --topbar: rgba(31,30,27,.95);
+  --accent: #79b592;
+  --accent-soft: #233b2e;
+  --accent-strong: #8fc7a6;
+  --accent-ring: rgba(121,181,146,.2);
+  --amber: #e2a35c;
+  --amber-soft: #3d2e1c;
+  --red: #ec8a7e;
+  --red-soft: #432622;
+  --blue: #8db6d4;
+  --blue-soft: #1f3140;
+  --shadow: 0 18px 50px rgba(0, 0, 0, .45);
+}
+:root[data-theme="dark"][data-accent="ocean"] { --accent: #85b4da; --accent-soft: #1d3142; --accent-strong: #a0c6e5; --accent-ring: rgba(133,180,218,.2); }
+:root[data-theme="dark"][data-accent="plum"] { --accent: #c69ad0; --accent-soft: #352639; --accent-strong: #d6b2de; --accent-ring: rgba(198,154,208,.2); }
+:root[data-theme="dark"][data-accent="amber"] { --accent: #e0ad6c; --accent-soft: #3a2c1a; --accent-strong: #ebc08a; --accent-ring: rgba(224,173,108,.2); }
+:root[data-theme="dark"][data-accent="graphite"] { --accent: #b9bec7; --accent-soft: #2c2f34; --accent-strong: #d0d4da; --accent-ring: rgba(185,190,199,.2); }
+:root[data-theme="dark"] .button.primary { color: #12110f; }
+
+/* Compact density: tighter panels for people running many products at once. */
+:root[data-density="compact"] { --gap: 10px; --pad: 11px; font-size: 13px; }
+:root[data-density="compact"] .mission-panel { padding: 11px 13px; }
+:root[data-density="compact"] .button { min-height: 32px; }
+:root[data-density="compact"] .button.small { min-height: 27px; }
+:root[data-density="compact"] input, :root[data-density="compact"] select { height: 33px; }
 
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; min-width: 1120px; min-height: 100%; }

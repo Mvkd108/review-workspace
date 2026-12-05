@@ -7,6 +7,10 @@ export interface CliOptions {
   port: number;
   open: boolean;
   lan: boolean;
+  /** Where task worktrees are created; defaults beside the data directory. */
+  worktreesDirectory?: string;
+  /** `users add|list|remove|token` instead of starting the server. */
+  command?: { name: 'users'; args: string[] };
 }
 
 export function defaultDataDirectory(): string {
@@ -20,21 +24,28 @@ export function defaultDataDirectory(): string {
   return path.join(process.env.XDG_DATA_HOME ?? path.join(home, '.local', 'share'), 'review-workspace');
 }
 
-const HELP = `review-workspace — review what coding agents actually did
+const HELP = `review-workspace — run, coordinate, and review coding agents
 
 Usage
   review-workspace [options]
+  review-workspace users add NAME [--owner] | list | remove NAME | token NAME
 
 Options
-  --data-dir PATH   Host-owned storage for gates and review state
-                    (default: ${defaultDataDirectory()})
-  --port PORT       Port to listen on (default: 4317)
-  --open            Open the workspace in your browser once it is ready
-  --version         Print the workspace schema version
-  -h, --help        Show this message
+  --data-dir PATH       Host-owned storage for gates, boards, and review state
+                        (default: ${defaultDataDirectory()})
+  --worktrees-dir PATH  Where task worktrees are created
+                        (default: beside the data directory)
+  --port PORT           Port to listen on (default: 4317)
+  --lan                 Listen on every network interface so teammates can
+                        connect. Everyone except you at this machine must sign
+                        in with a token from \`review-workspace users add\`.
+                        Traffic is plain HTTP: use a trusted network or a VPN
+                        such as Tailscale.
+  --open                Open the workspace in your browser once it is ready
+  --version             Print the workspace schema version
+  -h, --help            Show this message
 
-The server binds to 127.0.0.1 only. --lan is reserved until pairing, lockout,
-and device revocation exist; it is refused rather than silently ignored.
+Without --lan the server binds to 127.0.0.1 and no sign-in is needed.
 
 A relative --data-dir resolves against the directory pnpm was invoked from
 (INIT_CWD), so the root start command behaves the same as a direct invocation.
@@ -50,9 +61,22 @@ export function parseArgs(args: readonly string[], cwd = process.env.INIT_CWD ??
     lan: false,
   };
 
+  const positional: string[] = [];
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
     if (argument === '--') continue;
+    if (positional.length > 0 || (argument === 'users' && index === args.findIndex((item) => item !== '--'))) {
+      if (argument === '--data-dir') {
+        const value = args[++index] ?? '';
+        options.dataDirectory = path.isAbsolute(value) ? value : path.resolve(cwd, value);
+      } else positional.push(argument!);
+      continue;
+    }
+    if (argument === '--worktrees-dir') {
+      const value = args[++index] ?? '';
+      options.worktreesDirectory = path.isAbsolute(value) ? value : path.resolve(cwd, value);
+      continue;
+    }
     if (argument === '--data-dir') {
       const value = args[++index] ?? '';
       options.dataDirectory = path.isAbsolute(value) ? value : path.resolve(cwd, value);
@@ -69,6 +93,6 @@ export function parseArgs(args: readonly string[], cwd = process.env.INIT_CWD ??
   }
 
   if (!Number.isInteger(options.port) || options.port < 0 || options.port > 65535) throw new Error('Port must be between 0 and 65535.');
-  if (options.lan) throw new Error('LAN binding is disabled until Phase 0b pairing, lockout, and device revocation are implemented.');
+  if (positional[0] === 'users') options.command = { name: 'users', args: positional.slice(1) };
   return options;
 }

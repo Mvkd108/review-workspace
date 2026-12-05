@@ -2,23 +2,32 @@
 
 ## Thesis
 
-This is a coding-agent **review workspace** where review surfaces, rather than
-the application shell, may eventually become generative. The immediate wedge is
-absorbing agent output: what needs attention, why, and which branch is safe to
-merge.
+A control room for one developer — and then a team — driving many coding agents
+across many products at once, often fifteen products over a fifteen-hour day.
+The system has to say, at any moment, what each agent is doing, what is done,
+what is blocked, and what needs the person, without them opening a terminal.
 
-The fundamental unit is a work unit bound to a repository and worktree, not a
-chat thread. Unmanaged work units make Claude Code, Cursor, Codex, and other
-tools reviewable through Git and gates even when they cannot be controlled.
+- **Projects** are products (one or more repositories). **Tasks** are the units
+  of work; each one an agent picks up gets its own branch and worktree.
+- **An orchestrator agent** per project plans the work, starts agents from
+  different providers, follows their results, and lets them start sub-agents.
+- **The shared board** is the context every agent and person works from: who is
+  on what, which paths are claimed, decisions, blockers. Agents read and write
+  it through the host's MCP server.
+- **Mission control** shows every project and what needs the person first; the
+  **review queue** judges each worktree on Git evidence and trusted checks.
 
-## Build gates
+Agents' reports are claims. The work unit — a worktree judged by Git and gates —
+stays the unit of truth, which is why unmanaged worktrees from any tool remain
+reviewable too.
 
-- Phase 0a: repo channel, trusted gates, deterministic ranking, desktop browser.
-- Seven-day mixed-agent usage test.
-- Two-day standalone AHP reducer feasibility spike.
-- Phase 0b only after both gates pass: managed Codex sessions, phone control,
-  approvals, steering, and cancellation.
-- Declarative generated views only after the managed workflow proves useful.
+## Direction
+
+Built for the owner's own daily use first, and then for a team sharing one
+workspace. The roadmap covers the full agent workflow: managed agent threads, approvals, worktree per thread,
+Git actions, checkpoints, terminals, more providers, and eventually remote and
+desktop surfaces. The review strengths of this codebase — Git evidence, trusted
+gates, reason-first ranking — stay on top of that.
 
 ## Durable principles
 
@@ -28,6 +37,9 @@ tools reviewable through Git and gates even when they cannot be controlled.
 - Never invent monetary cost estimates from token usage.
 - Never delete worktrees implicitly.
 - Keep stable navigation, diff, approval, and stop surfaces hand-built.
+- Bind to `127.0.0.1` until remote access has real authentication; team
+  access comes through that authentication, never by opening the port bare.
+- Keep the UI shell fast and never render one DOM row per file of a large diff.
 
 ## Origin
 

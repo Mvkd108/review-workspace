@@ -26,6 +26,20 @@ function renderFixture(name: string) {
 }
 
 describe('accessibility', () => {
+  it('has no serious or critical axe violations on the Thread tab after a turn', async () => {
+    document.title = 'Review Workspace';
+    const user = userEvent.setup();
+    renderFixture('One healthy work unit');
+    await screen.findByRole('heading', { level: 1 });
+    await user.click(screen.getByRole('button', { name: 'Thread' }));
+    await user.type(screen.getByLabelText('Message'), 'Explain the retry change');
+    await user.click(screen.getByRole('button', { name: 'Start thread' }));
+    await screen.findByText('Simulated reply to: Explain the retry change');
+    const result = await violations(document.body);
+    const blockers = result.filter((item) => item.impact === 'critical' || item.impact === 'serious');
+    expect(blockers.map((item) => item.id)).toEqual([]);
+  });
+
   it('has no serious or critical axe violations on the healthy workspace', async () => {
     document.title = 'Review Workspace';
     renderFixture('One healthy work unit');

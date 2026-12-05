@@ -4,7 +4,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { WORKSPACE_SCHEMA_VERSION } from '@review-workspace/schema';
-import { WorkspaceStore } from './store.js';
+import { DATABASE_SCHEMA_VERSION, WorkspaceStore } from './store.js';
 import { WorkspaceService } from './workspace-service.js';
 import {
   cleanupTemporary, git, jsonRequest, openEvents, registerUnit, repository, snapshotBody, startFixture, viewOf,
@@ -309,7 +309,7 @@ describe('End-to-end integration', () => {
         expect(restarted.store.reviewedFiles(unitId).has('value.txt')).toBe(true);
 
         const db = new DatabaseSync(path.join(dataDir, 'review-workspace.db'));
-        expect(Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)).toBe(2);
+        expect(Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)).toBe(DATABASE_SCHEMA_VERSION);
         db.close();
       } finally {
         await restarted.stop();

@@ -1,4 +1,4 @@
-.queue-pane { display: flex; flex-direction: column; min-width: 0; background: #eeebe3; border-right: 1px solid var(--line); overflow: hidden; }
+.queue-pane { display: flex; flex-direction: column; min-width: 0; background: var(--surface-3); border-right: 1px solid var(--line); overflow: hidden; }
 
 .queue-heading { padding: 14px 16px 10px; display: grid; gap: 10px; border-bottom: 1px solid var(--line); }
 .queue-title-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
@@ -8,7 +8,7 @@
 .queue-search .icon { position: absolute; left: 9px; width: 14px; height: 14px; color: var(--faint); pointer-events: none; }
 .queue-search input { height: 32px; padding-left: 29px; font-size: 12px; }
 
-.queue-views { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 0 16px; border-bottom: 1px solid var(--line); background: #f3f0ea; }
+.queue-views { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
 .queue-views button { min-width: 0; height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font-size: 10px; font-weight: 600; cursor: pointer; }
 .queue-views button:hover { color: var(--ink); }
 .queue-views button.active { color: var(--accent); border-bottom-color: var(--accent); }
@@ -42,7 +42,7 @@
 .row-branch span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-files { flex: 0 0 auto; color: var(--faint); }
 .row-action-btn { width: 26px; height: 26px; align-self: center; flex: 0 0 auto; border: 1px solid transparent; border-radius: 6px; background: transparent; }
-.row-action-btn:hover { border-color: var(--line-strong); background: #fff; }
+.row-action-btn:hover { border-color: var(--line-strong); background: var(--surface); }
 .row-action-btn .icon { width: 14px; height: 14px; }
 
 .queue-empty { margin: auto; max-width: 250px; text-align: center; padding: 24px 0; }

@@ -28,8 +28,22 @@ import { LocalProcessGateProvider } from './gate-provider.js';
 import { assessRisk } from './risk.js';
 import { WorkspaceStore, isWithinPath } from './store.js';
 import { inferPathTokens } from './task-scope.js';
+import { defaultProviders, type ProviderRegistry } from './providers/index.js';
+import { ThreadService } from './thread-service.js';
+import { BoardService, LOCAL_OWNER } from './board.js';
+import { McpServer } from './mcp.js';
+import type { Actor, BoardEvent, Thread, TurnOutcome, Lens, ReviewCommentInput, ReviewCommentResult, Task, ThreadCreateInput, ThreadDetail, Timeline } from '@review-workspace/schema';
+import { CheckpointService } from './checkpoints.js';
+import { MapService } from './map.js';
+import { PolicyService } from './policy.js';
+import { ProofService } from './proof-service.js';
+import { ScratchSpace } from './verification.js';
+import { HousekeepingService } from './housekeeping.js';
+import { ViewService } from './views.js';
+import { buildLens, type LensThread } from './lens.js';
+import { ThreadConflictError } from './thread-service.js';
 
-type Subscriber = (event: WorkspaceEvent) => void;
+type Subscriber = (event: WorkspaceEvent | BoardEvent) => void;
 
 /** Bounded parallel map so a large workspace never spawns unbounded Git processes. */
 const INSPECTION_CONCURRENCY = 4;
@@ -80,6 +94,11 @@ function mergeReadiness(
   if (change.ahead === 0) return { status: 'unknown', reasons: ['The branch has no commits ahead of the base reference.'] };
   if (required.length === 0) return { status: 'unknown', reasons: ['No required trusted gates are configured.'] };
   return { status: 'ready', reasons: ['The branch is clean, conflict-free, ahead of base, and all required trusted gates passed.'] };
+}
+
+/** Task worktrees live beside the data directory, never inside a repository the user works in. */
+export function defaultWorktreesDirectory(dataDirectory: string): string {
+  return path.join(path.dirname(dataDirectory), `${path.basename(dataDirectory)}-worktrees`);
 }
 
 function describeAgents(sessions: readonly AgentSession[]): string {
@@ -163,8 +182,266 @@ export class WorkspaceService {
   /** Paths whose last Git inspection failed. */
   private readonly inspectionFailures = new Set<string>();
 
-  constructor(readonly store: WorkspaceStore, deps: { git?: GitCliRepositoryAdapter } = {}) {
+  /** Managed agent threads on registered worktrees. */
+  readonly threads: ThreadService;
+  /** Projects, tasks, and the shared board. */
+  readonly board: BoardService;
+  /** The MCP server agents use to reach the board. */
+  readonly mcp: McpServer;
+  /** Replay snapshots after each managed turn. */
+  readonly checkpoints: CheckpointService;
+  /** The living map and collision radar. */
+  readonly map: MapService;
+  /** House rules learned from review. */
+  readonly policies: PolicyService;
+  /** Contracts, adversaries, mutation, behaviour, track records, and attention. */
+  readonly proof: ProofService;
+  /** Views (layouts) people compose by asking, and their preferences. */
+  readonly layouts: ViewService;
+  readonly housekeeping: HousekeepingService;
+  private stopping = false;
+  private boardSeq = 0;
+  private readonly boardTimers = new Map<string, NodeJS.Timeout>();
+
+  constructor(
+    readonly store: WorkspaceStore,
+    deps: { git?: GitCliRepositoryAdapter; providers?: ProviderRegistry; worktreesDirectory?: string; maxRunning?: number } = {},
+  ) {
     this.git = deps.git ?? new GitCliRepositoryAdapter();
+    this.threads = new ThreadService(store, deps.providers ?? defaultProviders(), {
+      resolveUnit: (id) => this.store.getWorkUnit(id),
+      onActivityChange: () => {
+        if (!this.stopping) void this.refresh({ agentOnly: true });
+      },
+      onThreadChanged: (thread) => {
+        if (thread.projectId) this.emitBoard(thread.projectId);
+      },
+      onTurnFinished: (thread, outcome, summary, detail) => {
+        if (this.stopping) return;
+        // Checkpoint first, so the snapshot holds this turn's work before a woken parent starts the next.
+        void this.checkpointTurn(thread, outcome).finally(() => {
+          if (this.stopping) return;
+          if (thread.role === 'adversary') this.proof.onAdversaryFinished(thread, outcome);
+          else void this.proof.recordTurn(thread, outcome).catch(() => { /* track records are best effort */ });
+          this.board.onTurnFinished(thread, outcome, summary, detail);
+          this.board.flushAll();
+          void this.proof.drainAttacks();
+        });
+      },
+    }, { runDirectory: path.join(store.dataDirectory, 'run'), ...(deps.maxRunning ? { maxRunning: deps.maxRunning } : {}) });
+    const worktreesDirectory = deps.worktreesDirectory ?? defaultWorktreesDirectory(store.dataDirectory);
+    this.policies = new PolicyService(store);
+    this.board = new BoardService({
+      store,
+      threads: this.threads,
+      git: this.git,
+      worktreesDirectory,
+      views: () => this.snapshot.workUnits,
+      register: (input) => this.register(input as WorkUnitRegistration),
+      resolveUnit: (id) => this.store.getWorkUnit(id),
+      onChanged: (projectId) => this.emitBoard(projectId),
+      contextFor: (task) => {
+        const contract = task.contract;
+        const contractText = contract ? `\nContract${contract.status === 'approved' ? ' (approved by a person; you cannot change it)' : ' (draft, awaiting approval)'}:\n- Intent: ${contract.intent}\n${contract.invariants.map((item) => `- Must never break: ${item}`).join('\n')}${contract.checks.length ? `\n- Must pass: ${contract.checks.map((check) => [check.program, ...check.args].join(' ')).join('; ')}` : ''}${contract.blastRadius.length ? `\n- Touch only: ${contract.blastRadius.join(', ')}` : ''}\nAn adversary from another provider will try to break your change.` : '';
+        return `${contractText}${this.policies.preamble(task.projectId)}`;
+      },
+      resolveProvider: (requested, task) => this.proof.resolveProvider(requested, task),
+      onTaskStatus: (task, previous) => { if (!this.stopping) this.proof.onTaskStatus(task, previous); },
+    });
+    this.checkpoints = new CheckpointService(store, path.join(store.dataDirectory, 'run'));
+    this.map = new MapService(store, this.board, () => this.snapshot.workUnits);
+    this.proof = new ProofService({
+      store,
+      threads: this.threads,
+      board: this.board,
+      checkpoints: this.checkpoints,
+      policies: this.policies,
+      scratch: new ScratchSpace(path.join(worktreesDirectory, '.scratch')),
+      providers: () => [...(deps.providers ?? defaultProviders()).keys()],
+      views: () => this.snapshot.workUnits,
+      lens: (workUnitId) => this.lens(workUnitId),
+      refresh: (unit) => this.refresh({ worktreePaths: [unit.worktreePath] }),
+      onChanged: (projectId) => { if (projectId) this.emitBoard(projectId); },
+    });
+    this.layouts = new ViewService({
+      store,
+      threads: this.threads,
+      scratchDirectory: path.join(store.dataDirectory, 'run'),
+      onChanged: (viewId) => {
+        if (this.stopping) return;
+        const event: BoardEvent = { type: 'views.changed', seq: ++this.boardSeq, viewId };
+        for (const subscriber of this.subscribers) subscriber(event);
+      },
+    });
+    this.mcp = new McpServer(this.board, this.threads, this.proof, this.policies, this.layouts);
+    this.housekeeping = new HousekeepingService({
+      store,
+      scratchRoot: path.join(worktreesDirectory, '.scratch'),
+      runDirectory: path.join(store.dataDirectory, 'run'),
+      anyRunning: () => this.threads.runningCount() > 0,
+    });
+  }
+
+  private async checkpointTurn(thread: Thread, outcome: TurnOutcome): Promise<void> {
+    const unit = thread.workUnitId ? this.store.getWorkUnit(thread.workUnitId) : undefined;
+    if (!unit) return;
+    const events = this.store.listThreadEvents(thread.id);
+    const finished = [...events].reverse().find((event) => event.item.kind === 'turn-finished');
+    if (!finished) return;
+    const prompt = events.find((event) => event.turnId === finished.turnId && event.item.kind === 'user-message');
+    const instruction = prompt?.item.kind === 'user-message' ? prompt.item.text : thread.title;
+    try {
+      await this.checkpoints.capture(unit, thread, finished.turnId, outcome, instruction);
+      if (thread.projectId) this.emitBoard(thread.projectId);
+    } catch (error) {
+      process.stderr.write(`Checkpoint skipped for ${unit.worktreePath}: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
+  }
+
+  private lensThreads(workUnitId: string): LensThread[] {
+    return this.store.listThreads(workUnitId)
+      .slice()
+      .reverse()
+      .map((thread) => ({ thread, events: this.store.listThreadEvents(thread.id) }));
+  }
+
+  private unitTasks(workUnitId: string): { tasks: Map<string, Task>; claims: string[] } {
+    const tasks = new Map(this.store.listTasks().map((task) => [task.id, task]));
+    const own = [...tasks.values()].filter((task) => task.workUnitId === workUnitId);
+    const unit = this.store.getWorkUnit(workUnitId, { includeArchived: true });
+    const claims = own.length ? [...new Set(own.flatMap((task) => task.claims))] : unit?.scope.allowedGlobs ?? [];
+    return { tasks, claims };
+  }
+
+  /**
+   * The Lens for a work unit: the whole change against base, or a replay slice
+   * between two checkpoints (`base`, `current`, or checkpoint ids).
+   */
+  async lens(workUnitId: string, from?: string, to?: string): Promise<Lens> {
+    const unit = this.requireUnit(workUnitId);
+    const threads = this.lensThreads(unit.id);
+    const { tasks, claims } = this.unitTasks(unit.id);
+    const whole = (!from || from === 'base') && (!to || to === 'current');
+    if (whole) {
+      let diff = this.git.getCachedDiff(unit.id);
+      if (diff === undefined) {
+        await this.refresh({ worktreePaths: [unit.worktreePath] });
+        diff = this.git.getCachedDiff(unit.id) ?? '';
+      }
+      const fingerprint = this.views.get(unit.id)?.change?.fingerprint ?? '';
+      const lens = buildLens({ workUnitId: unit.id, worktreePath: unit.worktreePath, fingerprint, diff, threads, tasks, claims });
+      this.policies.apply(lens, await this.projectIdFor(unit.id));
+      return lens;
+    }
+    const start = await this.checkpoints.resolve(unit, from ?? 'base');
+    const end = await this.checkpoints.resolve(unit, to ?? 'current');
+    const diff = await this.checkpoints.diff(unit, start.commit, end.commit);
+    // Only turns inside the slice may explain it.
+    const checkpoints = this.store.listCheckpoints(unit.id);
+    const seqOf = (checkpoint?: { id: string }) => (checkpoint ? Number(checkpoint.id.split(':').at(-1)) : undefined);
+    const fromSeq = seqOf(start.checkpoint) ?? 0;
+    const toSeq = seqOf(end.checkpoint) ?? Number.POSITIVE_INFINITY;
+    const checkpointed = new Map(checkpoints.flatMap((checkpoint) => checkpoint.turnId ? [[checkpoint.turnId, seqOf(checkpoint)!] as const] : []));
+    const turnFilter = new Set<string>();
+    for (const { events } of threads) {
+      for (const event of events) {
+        const seq = checkpointed.get(event.turnId) ?? Number.POSITIVE_INFINITY;
+        if (seq > fromSeq && seq <= toSeq) turnFilter.add(event.turnId);
+      }
+    }
+    const lens = buildLens({
+      workUnitId: unit.id, worktreePath: unit.worktreePath, fingerprint: `${start.commit}..${end.commit}`, diff, threads, tasks, claims, turnFilter,
+      range: { from: from ?? 'base', to: to ?? 'current', label: `From ${start.label} to ${end.label}` },
+    });
+    this.policies.apply(lens, await this.projectIdFor(unit.id));
+    return lens;
+  }
+
+  private async projectIdFor(workUnitId: string): Promise<string | undefined> {
+    const task = this.store.listTasks().find((item) => item.workUnitId === workUnitId);
+    if (task) return task.projectId;
+    const unit = this.store.getWorkUnit(workUnitId);
+    return unit ? (await this.board.projectForUnit(unit))?.id : undefined;
+  }
+
+  async timeline(workUnitId: string): Promise<Timeline> {
+    return this.checkpoints.timeline(this.requireUnit(workUnitId));
+  }
+
+  /**
+   * Send review comments to the agent working in a worktree. They arrive as
+   * the agent's next instruction (queued while it is busy) and are posted to
+   * the project board, so review closes the loop instead of ending in a note.
+   */
+  async comment(workUnitId: string, input: ReviewCommentInput, actor: Actor = LOCAL_OWNER): Promise<ReviewCommentResult> {
+    const unit = this.requireUnit(workUnitId);
+    const items = Array.isArray(input?.items) ? input.items.filter((item) => typeof item?.text === 'string' && item.text.trim() && typeof item.path === 'string') : [];
+    if (items.length === 0) throw new Error('A comment needs text and a file.');
+    if (items.length > 50) throw new Error('Send at most 50 comments at once.');
+    const threads = this.store.listThreads(unit.id);
+    const assignee = this.store.listTasks().find((task) => task.workUnitId === unit.id && task.assigneeThreadId)?.assigneeThreadId;
+    const target = input.threadId ? threads.find((thread) => thread.id === input.threadId) : threads.find((thread) => thread.id === assignee) ?? threads[0];
+    if (!target) throw new ThreadConflictError('No agent has worked in this worktree yet. Start one from the Thread tab.');
+    const body = items.map((item) => {
+      const where = `${item.path}${item.line ? `:${item.line}` : ''}`;
+      const excerpt = item.excerpt?.trim() ? `\n  > ${item.excerpt.trim().slice(0, 400).split('\n').join('\n  > ')}` : '';
+      return `- ${where}${excerpt}\n  ${item.text.trim().slice(0, 4_000)}`;
+    }).join('\n');
+    const message = `Review from ${actor.name} on your change in ${unit.branch}. Address each point, then reply with what you changed or why you disagree:\n${body}`;
+    const projectId = await this.projectIdFor(unit.id);
+    for (const item of items.filter((entry) => entry.rule)) {
+      const dir = item.path.includes('/') ? `${item.path.slice(0, item.path.lastIndexOf('/'))}/**` : item.path;
+      this.policies.create({ ...(projectId ? { projectId } : {}), kind: 'taste', text: item.text.trim(), paths: [dir], source: 'comment' }, actor.name);
+    }
+    const queued = this.threads.isRunning(target.id);
+    this.board.noteHumanTurn(target.id);
+    this.board.deliverMessage(target.id, message);
+    if (target.projectId) {
+      this.board.post(target.projectId, { kind: 'note', ...(target.taskId ? { taskId: target.taskId } : {}), text: `Review: ${items.length} comment${items.length === 1 ? '' : 's'} sent to ${target.title} (${items.map((item) => item.path).slice(0, 3).join(', ')}${items.length > 3 ? ', …' : ''}).` }, actor);
+    }
+    return { threadId: target.id, delivered: queued ? 'queued' : 'sent' };
+  }
+
+  /** Coalesce board changes per project so a burst of agent writes is one refresh for the UI. */
+  private emitBoard(projectId: string): void {
+    if (this.stopping || this.boardTimers.has(projectId)) return;
+    const timer = setTimeout(() => {
+      this.boardTimers.delete(projectId);
+      const event: BoardEvent = { type: 'board.changed', seq: ++this.boardSeq, projectId };
+      for (const subscriber of this.subscribers) subscriber(event);
+    }, 100);
+    timer.unref();
+    this.boardTimers.set(projectId, timer);
+  }
+
+  /**
+   * Start a thread from the Thread tab. A work unit whose repository belongs to
+   * a project joins that project's board, so the agent sees and is seen by the
+   * rest of the team.
+   */
+  async createThread(workUnitId: string, input: ThreadCreateInput, actor: Actor = LOCAL_OWNER): Promise<ThreadDetail> {
+    const unit = this.store.getWorkUnit(workUnitId);
+    const project = unit ? await this.board.projectForUnit(unit) : undefined;
+    const task = input?.taskId ? this.board.requireTask(input.taskId) : undefined;
+    if (task && project && task.projectId !== project.id) throw new Error('That task belongs to a different project.');
+    const extras = project ? {
+      projectId: project.id,
+      ...(task ? { taskId: task.id } : {}),
+      preamble: task && unit
+        ? this.board.workerPreamble(project, task, unit)
+        : `You are working in ${unit?.worktreePath} for project “${project.name}”, alongside other agents. The \`workspace\` MCP tools (board_overview, claim_paths, post_update, create_task) are your shared context with them and with the people on the project.`,
+    } : {};
+    const detail = await this.threads.create(workUnitId, input, actor, extras);
+    if (task) this.store.saveTask({ ...this.board.requireTask(task.id), status: 'in-progress', assigneeThreadId: detail.thread.id, workUnitId, updatedAt: new Date().toISOString() });
+    return detail;
+  }
+
+  /** A person sent a follow-up; it resets the thread's auto-turn budget. */
+  async sendTurn(threadId: string, input: Parameters<ThreadService['sendTurn']>[1]) {
+    const thread = this.threads.get(threadId);
+    const cwd = thread && !thread.workUnitId && thread.projectId ? this.store.getProject(thread.projectId)?.repositories[0] : undefined;
+    this.board.noteHumanTurn(threadId);
+    return this.threads.sendTurn(threadId, input, cwd ? { cwd } : {});
   }
 
   current(): WorkspaceSnapshot {
@@ -229,6 +506,7 @@ export class WorkspaceService {
     });
     this.interval = setInterval(() => void this.tick(), 15_000);
     this.interval.unref();
+    if (process.env.REVIEW_WORKSPACE_HOUSEKEEPING !== 'off') this.housekeeping.start();
     // First reconciliation runs in the background and publishes partial
     // snapshots as each work unit completes; the shell was already available.
     void this.refresh();
@@ -242,6 +520,7 @@ export class WorkspaceService {
       await this.refresh();
     }
     await this.refresh({ agentOnly: true });
+    await this.proof.drainAttacks();
   }
 
   /** Recover the degraded worktree path from a watcher error message, if any. */
@@ -253,6 +532,11 @@ export class WorkspaceService {
   }
 
   async stop(): Promise<void> {
+    // Running agent turns are interrupted, never orphaned; their threads record it.
+    this.stopping = true;
+    this.housekeeping.stop();
+    await this.threads.stopAll();
+    for (const timer of this.boardTimers.values()) clearTimeout(timer);
     if (this.interval) clearInterval(this.interval);
     if (this.refreshDebounce) clearTimeout(this.refreshDebounce);
     // A reconciliation may be in flight (start kicks one off immediately). Close
@@ -291,7 +575,6 @@ export class WorkspaceService {
   async register(input: WorkUnitRegistration): Promise<WorkUnit> {
     if (!input.task?.trim()) throw new Error('Task is required.');
     if (!input.worktreePath?.trim()) throw new Error('Worktree path is required.');
-    if (input.kind === 'managed') throw new Error('Managed work units remain gated on Phase 0b. Register this worktree as unmanaged for now.');
     const identity = await this.git.resolveIdentity(input.worktreePath, input.baseRef);
     const now = new Date().toISOString();
     const workUnit: WorkUnit = {
@@ -322,7 +605,9 @@ export class WorkspaceService {
   }
 
   async unregister(id: string): Promise<boolean> {
+    await this.threads.stopForUnit(id);
     const unit = this.store.getWorkUnit(id);
+    if (unit) await this.checkpoints.forget(unit);
     const removed = this.store.unregisterWorkUnit(id);
     if (removed && unit) {
       await this.watcher?.unwatch(unit.worktreePath);
@@ -338,6 +623,8 @@ export class WorkspaceService {
   async archive(id: string): Promise<WorkUnit | undefined> {
     const unit = this.store.getWorkUnit(id);
     if (!unit) return undefined;
+    // An archived unit is no longer observed, so an agent must not keep writing in it.
+    await this.threads.stopForUnit(id);
     this.store.setVisibility(id, 'archived');
     await this.watcher?.unwatch(unit.worktreePath);
     this.views.delete(id);
@@ -356,6 +643,7 @@ export class WorkspaceService {
   }
 
   async archiveMany(ids: readonly string[]): Promise<string[]> {
+    for (const id of ids) await this.threads.stopForUnit(id);
     const affected = this.store.setVisibilityMany(ids, 'archived');
     for (const id of affected) {
       const unit = this.store.getWorkUnit(id, { includeArchived: true });
@@ -465,11 +753,17 @@ export class WorkspaceService {
 
   /** Agent observation is advisory; a failure here must not break the repo channel. */
   private async collectAgentSessions(): Promise<AgentSession[]> {
+    // A running managed turn is known directly, without reading its transcript,
+    // and replaces any transcript-derived record of the same provider session.
+    const managed = this.threads.runningSessions();
+    const managedIds = new Set(managed.map((session) => session.sessionId));
+    let observed: AgentSession[] = [];
     try {
-      return await this.agents.collect();
+      observed = await this.agents.collect();
     } catch {
-      return [];
+      observed = [];
     }
+    return [...managed, ...observed.filter((session) => !managedIds.has(session.sessionId))];
   }
 
   private async drainRefresh(): Promise<void> {
