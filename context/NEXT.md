@@ -1,11 +1,17 @@
 # Next steps
 
-## Living map UI — December 6
+## Consolidation, 5-provider setup, and Living map UI — December 6
 
-1. Confirm the consolidated folder's desktop app launches and renders.
-2. Prototype the Living map direction, then build it as a custom layer and
+1. Commit the shared-memory and handoff hardening slice in `review-workspace-next` (see `sessions/2026-12-06-shared-memory-hardening.md`), then run `C:\Users\madha\projects\consolidate-review-workspace.ps1` from a standalone PowerShell window once no terminal/IDE holds `review-workspace` open.
+2. Confirm the consolidated folder's desktop app launches and renders.
+3. Configure the five target provider instances in Settings -> Providers:
+   - Two `claudeAgent` instances with separate `CLAUDE_CONFIG_DIR` paths.
+   - One `codex` instance (with `service_tier=fast` override if `~/.codex/config.toml` still has `default`).
+   - Gemini via the ACP registry (`gemini` CLI) or `opencode`.
+   - DeepSeek via `opencode` (with DeepSeek API key / provider config).
+4. Prototype the Living map direction, then build it as a custom layer and
    theme over T3 screens. Use Impeccable, Taste and Emil's motion skills.
-3. Prove Claude and Antigravity live through the product path.
+5. Prove Claude, Codex, Gemini, and DeepSeek live through the product path.
 
 ## UI polish — October 30
 

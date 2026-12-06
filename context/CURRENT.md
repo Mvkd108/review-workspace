@@ -2,6 +2,16 @@
 
 Last updated: 2026-12-06
 
+## December 6 — shared memory and handoff hardening
+
+Hardened the shared context and handoff layer in `review-workspace-next` while keeping all ADR 0001 invariants intact:
+- **Project-scoped Coordinator memory:** `ProductStore.listPlanSummaries(projectId)` and `listRunSummaries(projectId)` now filter by `projectId` (`review_runs.project_id` and `json_each(review_plans.plan_json, '$.steps')`) instead of leaking the last 20 plans/runs across unrelated projects. Fixed `coordinatorContext.ts` setting `now` via `Effect.DateTime.now` instead of `input.objective`.
+- **Outcome-aware Coordinator memory:** Added `listProjectFeedbackSummaries(projectId)` returning recent project-scoped human rejection notes (`review_acceptances`) and unresolved blocking review findings (`review_evidence.reviewFindings`), rendered inside `UNTRUSTED PROJECT CONTEXT` in `coordinatorPrompt.ts`.
+- **Bounded per-project brief:** Added migration `19_CreateReviewProjectBriefs` (`review_project_briefs`, 2,000-char cap), `loadProjectBrief`/`saveProjectBrief` in `ProductStore`, and authenticated endpoints `GET/PUT /api/product/projects/:projectId/brief`, injected inside `UNTRUSTED PROJECT CONTEXT`.
+- **Prompter & reviewer handoffs:** `ProductRunLive.ts` now cuts truncated prompter handoffs on a clean line boundary with an explicit `[TRUNCATED: N chars omitted]` marker and only reports truncation when `output.length > 12_000`. `reviewHandoff.ts` now includes compact per-file `(+N/-M)` diff stats when an oversized dependency patch is omitted.
+
+Verified: 100 focused tests pass (`reviewHandoff.test.ts` 6, `sharedMemory.test.ts` 2, `migrations.test.ts` 4, `Coordinator.test.ts` 13, `ProductRun.test.ts` 48, `httpAuth.test.ts` 4, `reviewSafety.test.ts` 22, `sessionActivity.test.ts` 1); `product-domain` typecheck exits 0 and `apps/server` typecheck reports 0 errors on all changed files. Changes in `review-workspace-next` are local and uncommitted; consolidation (`consolidate-review-workspace.ps1`) still awaits closing processes locked inside `review-workspace`. See `sessions/2026-12-06-shared-memory-hardening.md`.
+
 ## December 6 — committed, lint-clean, one folder
 
 The successor is on upstream T3 Code v0.1.10 (applied Nov 18, recorded now).
