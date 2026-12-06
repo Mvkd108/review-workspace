@@ -1,0 +1,31 @@
+WALKTHROUGH {
+  "shots": [
+    "awaiting-approval-desktop.png",
+    "silent-run-desktop.png",
+    "completed-unverified-desktop.png",
+    "errored-run-desktop.png",
+    "empty-workspace-desktop.png",
+    "awaiting-approval-narrow.png",
+    "silent-run-narrow.png",
+    "completed-unverified-narrow.png",
+    "errored-run-narrow.png",
+    "empty-workspace-narrow.png"
+  ],
+  "focusedDiffKeyboard": {
+    "before": "Changed file 1 of 2",
+    "after": "Changed file 2 of 2",
+    "moved": true
+  },
+  "tabOrder": [
+    "button:Previous file",
+    "body:Fixtureempty-workspaceawaiting-approvalr",
+    "select:Facts fixture",
+    "button:adaptive",
+    "button:standard",
+    "button:Pin focused diff",
+    "button:Reset overrides",
+    "button:Accept the reviewed change"
+  ],
+  "pageErrors": []
+}
+

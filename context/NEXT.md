@@ -1,9 +1,542 @@
 # Next steps
 
+## Living map UI — December 6
+
+1. Confirm the consolidated folder's desktop app launches and renders.
+2. Prototype the Living map direction, then build it as a custom layer and
+   theme over T3 screens. Use Impeccable, Taste and Emil's motion skills.
+3. Prove Claude and Antigravity live through the product path.
+
+## UI polish — October 30
+
+Staged, inner tabs included. Next: the 7-day kill test, as below.
+
+## Custody redesign — October 14
+
+Built and staged (web build, then server `cli.ts build`); launcher recreated.
+Open Review Workspace in the desktop window to confirm the redesign visually.
+Adaptive engine revamp and the mkdir.directory UI polish are built and staged. AI-suggested layouts
+(October 15) are built and off by default: during the kill test, turn on "log
+only" with a cheap model and compare the tally before choosing "use when safe". Use the app for the 7-day
+kill test, then export the layout log from the Layout toolbar ("Export layout
+log") and judge whether adaptive layouts beat Standard. AI-suggested layouts stay
+off. Keep the custody grammar for
+future UI: solid = proven by Git or the operator, hollow = only claimed; never
+draw an agent claim as proof. Optional second slice: recompose the inner panels
+(Templates builder, Usage form, plan/run/verify) in the same language.
+See `sessions/2026-10-14-custody-redesign.md`.
+
+## Taste/shadcn redesign — October 12
+
+The requested relevant skills are installed and the review UI refinement is
+implemented, built and desktop-verified. See `sessions/2026-10-12-taste-redesign.md`.
+Use the existing shadcn/Base UI components and saved theme choices for future UI
+work. The core Taste skill excludes dense product dashboards: apply the app
+redesign/minimalist guidance and component documentation, rather than its
+marketing motion/imagery rules. Do not change presets or add another design system.
+
+The idle overview must never replace pending approval, attention or evidence.
+Keep the existing review safety frame for those states. Continue real account,
+affordability and installer gates below; a visual pass is not live-provider proof.
+Preserve the private slice snapshots and mixed upstream/custom tree. The source
+launcher stages the interface after packing and opens the interactive window
+normally; retain both fixes when preparing a checkpoint.
+
+## Corrected source launch — October 12
+
+The blank-window report is resolved by restoring the built interface and making
+the local launcher stage it before opening Electron. Future server builds must
+stage the client after packing; the canonical server build already does this.
+Judge app launch from the rendered screen, not backend HTTP/window title alone.
+See `sessions/2026-10-12-blank-launch-fix.md`. Keep existing user data/profile and
+registered worktrees; no clearing or reinstall is required for this failure.
+
+## Daily-use continuation — October 12
+
+The daily-use GUI slice is verified and the source desktop is open. See
+`sessions/2026-10-12-daily-use-gui.md` for source scope, recovery evidence and
+the local shortcut. Project/account/history retry, saved project names,
+keyboard submission and cross-project isolation now have focused tests and
+isolated Electron coverage. Preserve the private before/after snapshots and
+mixed working tree; the index remains empty.
+
+Next, in order:
+
+1. Supply/authenticate a genuinely separate second Codex and Claude profile.
+   The authorized search under madha found only one normal authenticated profile
+   for each. Do not treat an old temporary Codex test auth file as a second
+   account or copy ambient credentials. With the intended profiles, run real
+   switch/restart/native-resume/portable-handoff checks in isolated app homes,
+   keeping old chats and running turns intact. The personal Codex service_tier
+   setting needs a supported value or an explicit launch override for live use.
+2. Run the five-category manual/app comparison with operator-attested manual
+   receipts and complete app usage. Record all planning, review and correction
+   cost; unknown subagent/cache/quota usage stays inconclusive. GUI fixture
+   success and shorter handoffs do not prove spending parity.
+3. Resolve the three Cursor SDK redistribution findings, then finish clean-start,
+   migration/recovery, secret/export, performance and actual Windows installer
+   gates. The database backup/restore probe passed, but did not exercise migration
+   or a full application restore. Existing release CI already runs the strict
+   license audit; do not add a bypass or duplicate guard.
+
+This is still a local alpha. No learned router, automatic effort optimizer,
+arbitrary computer-use runtime or new provider family is enabled by this slice.
+
+## Session notification pill — October 11
+
+The requested pill is implemented; see
+`sessions/2026-10-11-notification-pill.md` for verification and launch state.
+During the next authorized live-use pilot, run two sessions and observe a new
+question/permission and terminal transition while another project is selected.
+Check that Open session reaches the right existing session, and that completion
+does not imply trusted checks or human acceptance. Keep unresolved requests in
+the normal session/Needs you surface after the pill disappears. Native chats
+keep their existing background OS notifications; workspace-run pills are an
+in-app feature, not a new OS overlay.
+
+Preserve the mixed upstream/custom working tree and the private slice backup.
+Do not stage the entire repository when preparing an authorized checkpoint.
+
+The legacy plan-preview history rejection is fixed in the October 12 slice.
+The preview stays usable and Retry run history recovers without approval;
+asynchronous failure and browser outage checks pass.
+
+## Research-led UI — October 11
+
+The review shell has been rebuilt from the operator's local research while
+retaining the working controls. See `sessions/2026-10-11-ui-rebuild.md` for
+source scope, focused checks, screenshots and launch state. Start with the
+actual desktop's Review Workspace entry, then add/select a real project and
+exercise its review workflow. Keep live account tests and token measurements
+explicit and isolated as described below; visual checks do not prove them.
+
+Do not turn all 223 reference patterns into a feature backlog. Add only the
+next operator-confirmed gap, backed by actual state and trusted evidence. Chat
+composition retains the existing upstream components; a wholesale composer
+rewrite, runtime migration and installer work were not part of this slice.
+
+The original desktop launch on October 10 used backend port 3774 and the
+workspace-local `.t3-review-app` data folder. Its owned process exited before
+the October 11 rebuild; the current launch is recorded in the new session.
+Live account tests remain pending. Source launch does not establish installer
+or release readiness.
+
+## Project folders and account continuity — October 10
+
+The account shortcut and folder default pass focused tests, scoped typechecks,
+and production builds. Session:
+`sessions/2026-10-10-project-account-continuity.md`.
+With explicit live/browser authorization, connect separately authenticated
+Codex Carnage/Carnage Two and two Claude instances on temporary paths. Verify
+project names and old chat history stay visible across selection/restart; verify
+the shortcut selects the next message without replaying a running turn. Test
+native Codex resume versus isolated Claude handoff, and record actual usage.
+Do not read/copy ambient credential stores or claim token/cache parity from mocks.
+Keep saved layout choices; use General → Legacy features → Project folder sidebar
+to enable folders for an existing flat-layout preference.
+
+## Latest upstream integration — October 10
+
+Upstream `784b5625f9` is applied with the preserved successor changes; active
+builds, native runtime tests, typecheck and source-identity verification pass.
+Prepare an explicitly authorized
+checkpoint that preserves upstream ancestry and the pre-update custom work;
+do not simply commit the full mixed working tree. Recovery and integration
+objects are recorded in `sessions/2026-10-10-upstream-completion.md`.
+
+Resolve the three Cursor SDK redistribution findings before publishing any
+artifact; do not whitelist them. Run browser, isolated live-provider recovery,
+real database migration, and installer gates only with the existing explicit
+permissions and temporary paths. The affordability pilot still requires real
+operator-attested measurements. Source integration does not prove those gates.
+
+## Reviewer handoff payload — October 3
+
+Reviewer patches are no longer mid-sliced at 12,000 characters. An over-budget
+identity-only handoff now fails closed. That is a payload-size change, not a
+token saving. Compare additional-review before and after with the same task,
+Git start, model, effort, and checks; record the review-handoff header's
+included/omitted patch characters plus any provider input tokens. Include the
+still-untracked `reviewHandoff` files in the next authorized commit. Direct and
+Manual-parity comparisons remain the five-category pilot in
+`sessions/2026-10-03-safety-and-pilot.md`. Do not enable session reuse or
+per-turn effort until a connected send path exposes them and a receipt shows
+whole-task usage fell. Session: `sessions/2026-10-03-review-handoff.md`.
+
+## Repeated task text — October 3
+
+The implementer handoff no longer repeats an approved objective that is already
+in the bounded prompt. That is a character-count change, not a token saving.
+The five-category pilot is still the measurement. Compare Manual parity before
+and after only with provider receipts; record the handoff header's omitted
+character count as payload evidence. Do not enable session reuse or per-turn
+effort until an adapter exposes them and a receipt shows they reduce whole-task
+usage. Session: `sessions/2026-10-03-repeated-task.md`.
+
+## Safety, prefill, and the five-task pilot — October 3
+
+Targeted interruption, consumer release, and run-condition prefill are implemented
+locally. The five-category procedure is in
+`sessions/2026-10-03-safety-and-pilot.md`. Run it only with operator-attested
+manual measurements and real app captures; do not invent savings. Session-scoped
+providers are still not atomically targeted. Coordinator and subagent usage stay
+unknown where the provider does not report them. Browser validation, the private
+Codex 0.153.4 live gate, Claude SDK, OpenCode, and the installer remain open.
+The October 3 checkpoint allowlists are stale; refresh them before any commit.
+No learned router or template optimizer is authorized.
+
+## Harness implementation — October 3
+
+The operation safety and consumption slice passed its focused checks. Prepare a
+reviewed local checkpoint when authorized, preserving the previous backlog.
+Then run the five-category manual/app experiment through Consumption, with exact
+Git/task/check/provider/model/version/effort conditions and all failed/correction
+work included. The measurement feature alone does not establish savings.
+Coordinator planning and provider subagent accounting remain incomplete where
+usage is not exposed; those captures must stay inconclusive.
+
+Real cancellation/restart/lost-ack proof still needs the live gate. Session-based
+native interruption is revalidated but not proven atomic against an asynchronous
+provider-turn switch. Completed-run event subscriptions need a later lifecycle
+check. Whole-file reactor test lint has two inherited manual-runtime errors;
+new production code passes lint and all selected interrupt regressions pass.
+
+The Claude SDK/OpenCode environment, integrated browser validation and installer
+prerequisites in the queue below remain open. H3–H6 remain evidence-gated. No new
+learned router, optimizer or arbitrary computer-use runtime is enabled.
+Session: `sessions/2026-10-03-harness-implementation.md`.
+
+## Harness plan — October 3
+
+Read `HARNESS_PLAN.md` for the requested harness roadmap. H1 live provider and
+recovery proof is the immediate harness priority; H2 manual/app consumption parity
+determines which context/cache/browser optimization to implement. Design the new
+product UI around the same templates, run/recovery, consumption and review state
+contracts. Learned routing and harness self-improvement remain later experiments.
+This initial planning record is superseded by the implementation entry above;
+the remaining launch acceptance gates below still apply.
+Session: `sessions/2026-10-03-harness-planning.md`.
+
+## Active continuation — October 3 checkpoint prepared
+
+The first checkpoint is reviewed and has explicit file allowlists in
+`sessions/2026-10-03-checkpoint-preparation.md`: core safety/review/usage (49),
+GUI (7), Claude/distribution (17). Fresh automated checks passed; local commit
+authorization is still pending. Preserve whole-file changes and exclude the four
+temporary pointer/proof files. Do not stage the unrelated original-repository
+context backlog. No browser or live-provider authorization was inferred.
+
+The October 1 acceptance queue below remains current after checkpoint preparation.
+
+## Remaining acceptance gates
+
+Safety/review/budget corrections are implemented locally in the successor.
+Final scoped checks and emitted CLI notice-file verification passed. Checkpoint
+the local changes when authorized. Current evidence and exact limits:
+`sessions/2026-10-01-review-validation.md`.
+
+1. Checkpoint the verified local safety/review/usage and SDK/distribution changes
+   when authorized; no commit/push/PR has been made.
+2. Continue integrated authenticated workspace coverage: the authorized
+   light/dark/narrow, keyboard, project/provider retry and navigation passes are
+   complete. Large 500-file diff, real stale/recovery evidence and measured
+   performance still require dedicated validation.
+3. Validate user-installed Claude SDK and enabled/authenticated OpenCode; then
+   two projects/three backends with isolated writers, review/correction/checks
+   and human acceptance. Prove real cancel/restart/lost-ack recovery without
+   duplicate writes. Current live proof covers Codex Direct and Manual only.
+4. Install the missing Visual Studio C++/Windows SDK/Spectre prerequisites, then
+   build and inspect the actual Windows release installer; verify dependency
+   notice/source/relink obligations, complete secret/export audit, measure UI
+   targets and five-task spending/parity acceptance. A production fixture is
+   not a shipped installer or a clean root-lock install.
+5. Reconcile owner-facing name/version/channel and historical scope conflicts
+   before release. Preserve the user-directed bounded review-workspace scope.
+
+No release is ready. Do not add learned routing, large memory or new provider
+families. Preserve registered worktrees, live state, synced sources and local
+changes. Historical review queues below describe the audit start and are
+superseded by this queue.
+
+## Historical queue — September 30 full review
+
+**BLOCKED: do not release.** Full evidence and acceptance criteria:
+`sessions/2026-09-30-full-review.md`. At audit time this was review-only; subsequent local fixes are recorded above.
+
+1. **Execution safety:** exclusive live-dispatch/recovery delivery ownership,
+   cancellation fence before provider waits, and successful dependencies on
+   every start route. Saved audit reproduces two sends for one command.
+2. **Review authority:** step-scoped evidence/findings/reviewed markers/human
+   decisions; preserve unresolved findings across re-verify; correction drafts
+   do not resolve findings; compare current trusted-check definition hashes.
+   Supply reviewers with actual dependency changes and preserve a run baseline
+   for committed changes. Add boundary regressions before calling this done.
+3. **Budgets and browser evidence:** atomic call reservations and fail-closed
+   reads, unique session usage sums, resumable budget pauses, recipe-content
+   identity in replay and current Git freshness. Seven additional audit cases
+   beyond the original race/dependency findings document these interactions.
+4. **Truthful existing product/UI:** pin framework version/policy or reject
+   unsupported settings; OS-aware worktree identity; use existing provider
+   settings, expose screenshot artifacts and recipe setup. Complete authenticated
+   workspace browser/keyboard/900px/500-file verification.
+5. **Live gate:** reconcile Node/Codex prerequisites, OpenCode availability and
+   provider auth; Direct + Manual parity, real restart/cancel/recovery, then two
+   projects/three backends/two isolated writers/reviewer/checks/correction/human
+   decision with a non-secret criterion ledger. Current guarded live tests skip.
+6. **Distribution/release:** resolve bundled Anthropic SDK finding, wire license
+   gate into release CI, fix stale provider-settings test, verify clean install,
+   first-run and artifact, secrets and performance. Reconcile conflicting scope,
+   version/startup docs and stale historical statuses before publishing.
+
+Defer learned routing, large memory, additional providers and all-223-pattern
+implementation; none resolves the current blockers. Preserve all registered
+worktrees and existing uncommitted context. No new orchestration scope is
+authorized by this review.
+
+
+## Baseline checkpoint — Task 0 DONE (2026-09-27)
+
+The 62 uncommitted entries in `review-workspace-next` are committed as five
+coherent local commits (`a656665f6`, `d80cc6dde`, `4be40867d`, `7fefc49d6`,
+`49385c2e7`) on `codex/t3-foundation`. Focused checks pass except one
+pre-existing stale web test (`ProviderSettingsForm.test.ts`, fix: update its
+expected OpenCode password description) and the license gate, which is red **by
+design** on the inherited proprietary Anthropic SDK. See
+`sessions/2026-09-27-task0-baseline-checkpoint.md`.
+
+The Drive-and-Verify contract (`LAUNCH_CONTRACT.md`) governs; the review-only
+wording in `review-workspace/AGENTS.md` is stale. Keep the product bounded — do
+not turn it into a general-purpose orchestrator.
+
+Remaining tasks, in order, each in its own checkout (do not revert another
+worker's edits; do not replace the T3 harness):
+
+1. **Task 1 — prove the real harness workflow.** **Diagnosis CONFIRMED**
+   (2026-09-27, read-only): the first missing provider event is that a Codex
+   `turn/start` JSON-RPC error (the model-entitlement 400) fails the request
+   `Deferred` in `packages/effect-codex-app-server/src/protocol.ts:278-296` and
+   emits **no** `ProviderRuntimeEvent`; the failure is recorded only as
+   orchestration state (`provider.turn.start.failed` activity, session
+   `lastError`, `latestTurn.state="error"`), so `streamProviderRuntimeEvents` /
+   `RunEventConsumer` never see it and the run stays silent after
+   `message-accepted`. **Account blocker:** this ChatGPT Codex account rejects
+   `gpt-6-sol` (the registered model), `gpt-5.4`, and `gpt-5.3-codex`; `gpt-5.5`
+   works. **Fix landed** (`359678c57`): `streamTurnStartFailures` on the
+   harness-t3 seam plus a merge in `T3Harness.streamEvents` turn the swallowed
+   failure into a normalized `failed` event the consumer terminalizes, with
+   focused tests. **Capstone proven** (`50241e1da`, `27ae8e1b0`): a real Codex
+   approved product run on `gpt-5.5` reached Git verification and human
+   acceptance. Environment fixes required: **codex-cli ≥ 0.153.4** (installed
+   0.125.0 cannot decode the vendored `thread/start` protocol) and
+   `T3CODE_CODEX_LAUNCH_ARGS="--config service_tier=fast"`. Remaining:
+   restart/cancel/silent-recovery in one real session. Owns
+   `packages/harness-t3/**`,
+   `apps/server/src/product/t3Runtime.ts`, `packages/product-store/src/ProductRun*`.
+   See `sessions/2026-09-27-task1-codex-stall-diagnosis.md`.
+2. **Task 2 — finish browser-check evidence. DONE** (`924f7183e`). Bounded
+   screenshot artifact persisted under `<stateDir>/browser-artifacts/`, adapter
+   fixed for `environment-port` targets and viewport, a guarded real-Edge run
+   recorded genuine evidence, and replay opens no new session. Remaining: serve/
+   open the artifact path in the UI (workspace-UI worker), and a provider-side
+   snapshot size cap. See `sessions/2026-09-27-task2-browser-check-evidence.md`.
+3. **Task 3 — three critical GUI states. DONE** (`0fed9f78d`). Silent runs are
+   named (investigate-stall + badge + advisory), failed-run error detail is
+   visible, completed-unverified asks to verify, and the next-action guard is
+   correct. Real-Edge walkthrough at 1280×900 and 900×800 with screenshots.
+   Remaining: the integrated `/workspace` pass against a live server once the
+   facts adapter is wired. See `sessions/2026-09-27-task3-gui-states.md`.
+4. **Task 5 — manual parity and spending controls. DONE (with a defect).**
+   Budget reaches command/coordinator plans (`d79b8f993`); Direct/Manual-parity
+   call counts pinned; real Direct run accepted (`48e06510d`). **Open defect:**
+   the Manual-parity dependent implementer is dispatched twice (one command id,
+   two sessions) and fails — a duplicate-execution bug to fix before fan-out is
+   safe. Manual-vs-app comparison is `unknown` (no manual records / per-turn
+   usage). See `sessions/2026-09-27-task5-parity-and-budget.md`.
+
+5. **Task 6 — integrated beta gate. BLOCKED/FAIL.** Evidence report with every
+   criterion pass/fail/blocked: `sessions/2026-09-27-task6-beta-gate.md`. The
+   three-backend pivot test is blocked (OpenCode server down, Claude unverified);
+   the safety gate fails on the duplicate-dispatch defect; the distribution gate
+   fails on the Anthropic SDK. **Do not publish.**
+
+6. **Task 4 — open-source release gate.** **Investigation DONE**
+   (2026-09-27): `@anthropic-ai/claude-agent-sdk` is a hard production dependency
+   of `apps/server` (used by the Claude adapter) under a proprietary
+   "All rights reserved" license; the gate is red on it by design and is
+   correctly **not** yet wired into release CI. Recommended option: make the
+   Claude provider an optional user-supplied dependency (dynamic import behind an
+   availability check), so the open-source artifact bundles no proprietary code;
+   alternatives are dropping the provider for beta or seeking Anthropic
+   permission. Then wire `pnpm licenses:check` into release CI and verify clean
+   install, first-run, secret handling, and the release artifact. Every criterion
+   is listed pass/fail/untested in
+   `sessions/2026-09-27-task4-anthropic-sdk-distribution.md`.
+
 ## Active plan — September 13, T3 successor completion phase
 
 Execute new product work in `C:\Users\madha\projects\review-workspace-next`.
 Preserve this repository as the original implementation and context record.
+
+## Launch-pack queue — `review-workspace-next/docs/oss-reuse-launch-pack.md`
+
+## Three-week beta execution plan — revised September 26
+
+Target: a complete open-source local beta in roughly three weeks of focused
+work, subject to the live-provider and distribution gates below. This is an
+execution target, not a promise that unverified paths already work. Preserve
+the substantial uncommitted successor work and checkpoint coherent concerns
+before adding another large feature.
+
+### Week 1 — prove the real workflow and sharpen the GUI
+
+1. **Real run, recovery, and browser walkthrough (2–3 days).** Run Codex from
+   an isolated home, locate the first missing event in the known dispatch
+   stall, and fix the confirmed cause. Complete one approved run through Git
+   review. In a real browser at desktop and ~900px, exercise framework setup,
+   approval, run, stalled attention, cancel, quarantine, provider-stop recheck,
+   Verify, and keyboard navigation. A silent provider must never unlock its
+   worktree or trigger a duplicate send.
+2. **Adaptive GUI pattern pass (1–2 days).** Treat the 223-pattern archive as
+   research data. Map the top candidates to the 16 registered adaptive blocks:
+   already present, improve existing, new required block, or reject. Improve
+   only the three launch-critical situations: awaiting approval, blocked or
+   silent run, and completed work awaiting Git review. The recipe may reorder
+   registered blocks from verified facts and saved preferences; it cannot
+   author content or hide approval, stop, recovery, or acceptance. Verify the
+   three situations in the browser, including empty/error/unknown states.
+
+### Week 2 — affordability and review evidence
+
+3. **Live manual-parity and budget proof (2–3 days).** The two-call prompter
+   handoff, Direct one-call preset, and durable output hash already have focused
+   tests. **Non-writer prompter session path DONE** (2026-09-26): the prompter
+   runs in the project root under a reader lease with no worktree. **Per-run
+   usage DONE** (2026-09-27): provider `tokenUsage`/`totalCostUsd` cross the
+   harness boundary (`NormalizedUsage`, `summarizeRunUsage`), persist in run
+   events, show in the Run panel, and feed the route ledger's token cost. Unknown
+   stays unknown and a partial sum is labelled. **Budget ceiling DONE**
+   (2026-09-27): an optional per-plan `ExecutionBudget` is enforced at both
+   dispatch paths before any send, with a durable operator override to exceed;
+   `sessions/2026-09-27-execution-budget.md`. Remaining: run both modes live,
+   prove restart does not repeat a delivered call, and put a budget on the
+   command/coordinator plan path. Compare five
+   real manual tasks with app runs; report outcome, turns, latency, tokens,
+   subscription use, and cache behavior without claiming unmeasured savings. See
+   `sessions/2026-09-27-run-usage-capture.md`.
+4. **Browser-check runner.** Core DONE (2026-09-27): `runBrowserCheck` over a
+   `BrowserCheckSession` port, migration 12 durable recipes/evidence, POST
+   save/run endpoints, replay on unchanged code, and a Verify "Browser checks"
+   section. A browser result is advisory only. Remaining: browser-verify the
+   `PreviewAutomationBroker` adapter against a real desktop preview, persist a
+   bounded screenshot artifact (currently null), and decide whether a recipe
+   authoring control is needed. See
+   `sessions/2026-09-27-browser-check-runner.md` and
+   `sessions/2026-09-26-browser-check-core.md`.
+
+### Week 3 — complete product and release gates
+
+5. **Integrated GUI and reliability pass (2–3 days).** Exercise two projects
+   and three available backends through framework creation, approval, two
+   isolated writers, reviewer/checks, restart recovery, correction, and human
+   acceptance. Fix observed navigation, accessibility, performance, and
+   blocked-state defects. Record a pass/fail artifact for every launch-contract
+   criterion; agent text alone never marks work ready.
+6. **Open-source distribution (2–3 days).** Resolve the inherited proprietary
+   Anthropic SDK distribution question early, then make the license gate,
+   source notices, clean install, onboarding, installer, secret redaction, and
+   release CI pass. Cut the public beta only when the integrated gate is green,
+   with remaining limits stated in the release notes.
+
+The deterministic route suggestion/ledger may stay simple for beta. The
+223-pattern archive is a design backlog; implementing all 223 is outside this
+launch. Learned routing, large project memory, and optional provider imports
+follow beta unless a live launch test proves one is necessary.
+
+The launch-pack status below is historical where superseded by this section.
+
+Run the pack's prompts in order, one coherent slice at a time. Status:
+
+1. **License and source provenance — DONE, uncommitted** (2026-09-25). Mixed
+   MIT/Apache-2.0 licensing is explicit; `THIRD_PARTY_NOTICES.md`,
+   `LICENSE-APACHE`, `NOTICE`, `docs/internals/licensing.md`, and
+   `scripts/check-licenses.mjs` (`pnpm licenses:check`) exist. The gate is red on
+   one item: `@anthropic-ai/claude-agent-sdk` is a proprietary production
+   dependency of `apps/server` inherited from upstream T3. **Next action: owner
+   decision on that dependency, then wire `licenses:check` into `release.yml`
+   `quality` (and optionally `ci.yml` `release_smoke`).** See
+   `sessions/2026-09-25-licensing-provenance.md`.
+2. **Fix the real run and finish the GUI spine** — **safe quarantine DONE,
+   uncommitted** (2026-09-26). A silent run can be force-terminated from the GUI
+   with an explicit reason and acknowledgement; the writer lease stays held and
+   nothing is resent. Endpoint
+   `POST /api/product/runs/:planId/:stepId/force-terminate`. Remaining:
+   (a) reproduce the Codex dispatch stall with an isolated `--home-dir` and the
+   `T3CODE_CODEX_LAUNCH_ARGS` override, recording the first missing event after
+   `message-accepted`; **(b) stalled attention deep link DONE** (2026-09-26) —
+   `ProjectsPanel` labels `stalled` and offers **Open run**, switching to the Run
+   tab; (c) finish `/workspace` provider/model settings. See
+   `sessions/2026-09-25-lease-recovery.md` and
+   `sessions/2026-09-26-stalled-link-and-preset-rename.md`.
+3. **Make templates affordable for subscription users** — **backend and GUI
+   DONE, uncommitted** (2026-09-25). Presets
+   (`manualParityPreset` 1 dispatched call/no reviewer/no retries,
+   `balancedPreset` 2, `fullReviewPreset` 3), `expectedFrameworkCalls`, server
+   `POST /api/product/frameworks/presets`, and the `/workspace` **Frameworks**
+   tab (tier + per-role models + expected-call preview + save + build for
+   approval). `PlanPreview` states the agent-step count. **Per-role reasoning
+   effort is DONE** (2026-09-25): `FrameworkRole.effort` → plan
+   `ResolvedExecutionTarget.reasoning` → `ModelSelection.reasoning` →
+   `T3Harness.createSession` provider option, with a per-role effort select in
+   the builder (see `sessions/2026-09-25-reasoning-effort.md`). **Per-run
+   usage/tokens DONE** (2026-09-27): provider usage crosses the harness boundary,
+   persists in run events, shows in the Run panel, and feeds the route ledger;
+   `sessions/2026-09-27-run-usage-capture.md`. **Spend ceiling DONE**
+   (2026-09-27): per-plan `ExecutionBudget` enforced at dispatch with an operator
+   override; `sessions/2026-09-27-execution-budget.md`. Remaining: real-browser
+   verification, session-reuse/max-turn fields, a budget on the command path,
+   **per-provider effort/cache measurement** (effort behaviour is unmeasured and
+   no savings are claimed), and broader provider/model settings. See
+   `sessions/2026-09-25-affordable-presets.md`,
+   `sessions/2026-09-25-framework-builder-gui.md`, and
+   `sessions/2026-09-25-reasoning-effort.md`.
+4. **Turn browser use into cheap, replayable evidence** — **core DONE,
+   uncommitted** (2026-09-27). Pure recipe/evidence model (2026-09-26), then the
+   runner: `runBrowserCheck` over a `BrowserCheckSession` port, migration 12
+   durable recipes/evidence, `POST .../browser-checks` save and
+   `.../:recipeId/run`, replay on unchanged code with no model call, and a
+   Verify "Browser checks" section. Advisory only; never replaces Git or trusted
+   checks. Remaining: browser-verify the preview-broker adapter, persist a
+   screenshot artifact, and (if needed) a recipe-authoring control. See
+   `sessions/2026-09-27-browser-check-runner.md`.
+5. **Test a decision router and compact project memory** — **deterministic
+   baseline DONE, uncommitted** (2026-09-25). `routeTask` in
+   `packages/product-domain/src/routing.ts` picks a framework from task type,
+   operator preference, the registered set, and a `maxAgentCalls` budget; explicit
+   choice always wins; a named-but-missing framework is a refusal. `routeRecord`
+   is the secret-free ledger entry. **Reachable** (2026-09-26):
+   `POST /api/product/routing/suggest` and a **Suggest a route** control in the
+   Frameworks tab; `FrameworkDefinition.presetId` lets routing prefer a tier per
+   task type. **Durable ledger DONE** (2026-09-26): migration 11
+   `review_route_records`, `appendRouteRecord`/`listRouteRecords`/
+    `recordRouteOutcome`, and `GET /api/product/routing/records`; the suggestion
+    endpoint persists its proposal and returns a recordId. **Outcome link DONE**
+    (2026-09-27): a built plan carries `routeRecordId` (outside the fingerprint),
+    the build request passes it through, and acceptance/rejection writes the real
+    outcome plus dispatched-call count and latency back to the ledger
+    (best-effort). The Frameworks tab can build directly from a suggestion.
+    **Terminal outcomes DONE** (2026-09-27): `recordRouteOutcomeIfUnset` lets a
+    failed/cancelled linked run write a provisional outcome that a later
+    acceptance/rejection always overrides. Remaining: the per-project memory
+    index and the opt-in Laya learned router (needs labelled real runs). See
+    `sessions/2026-09-25-routing-baseline.md`,
+    `sessions/2026-09-26-routing-suggest-surface.md`,
+    `sessions/2026-09-26-route-ledger.md`,
+    `sessions/2026-09-27-route-outcome-link.md`, and
+    `sessions/2026-09-27-route-terminal-outcomes.md`.
+6. **Optional provider imports, then release gate** — not started.
+
+The Phase 2–6 list below is the historical execution queue that the launch pack
+subsumes; keep it as reference.
 
 **Adaptive workspace integration (Slice 1) is COMPLETE** (commit `322cfe758`):
 the adaptive-workspace-v2 module is cherry-picked onto `codex/t3-foundation`

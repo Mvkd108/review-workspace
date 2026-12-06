@@ -11,6 +11,10 @@ this order before inspecting the implementation:
 5. `NEXT.md` — ordered work with acceptance criteria.
 6. The newest entry under `sessions/` — the exact continuation point.
 
+For harness planning, also read `HARNESS_PLAN.md`: launch validation and cost
+parity first, followed by measured context/browser improvements and optional
+routing/template-improvement experiments.
+
 ## Handoff rule
 
 After each coherent slice:

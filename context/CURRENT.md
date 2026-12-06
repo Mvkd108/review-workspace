@@ -1,6 +1,1001 @@
 # Current state
 
-Last updated: 2026-09-17
+Last updated: 2026-12-06
+
+## December 6 — committed, lint-clean, one folder
+
+The successor is on upstream T3 Code v0.1.10 (applied Nov 18, recorded now).
+Its custom layer passes upstream's lint rules; decisions from removed comments
+are in `docs/adr/0001-review-workspace-invariants.md`. The T3 fork is the
+product; GitHub `main` of this repo holds a separate v0.10.0 line built Dec 1-5.
+See `sessions/2026-12-06-commit-and-consolidation.md`.
+
+## October 30 — UI polish round
+
+Title fits on one line, identity shown as one quiet line, duplicate next-action hidden,
+plain-word enums, auto-fit grids, no empty claims box. Inner tabs (Templates, Worktrees, Usage) recomposed as quiet row lists on one surface style. Built and staged; 164 tests pass.
+See `sessions/2026-10-30-ui-polish-and-harness-research.md`.
+
+## October 14 — "Chain of custody" review UI redesign
+
+The review UI was reworked around the product rule that agent claims never
+advance work. A five-link custody spine (Plan, Run, Changes, Checks, Acceptance)
+now runs across every screen: solid links are proven by Git or the operator,
+hollow links are only claimed, amber waits, red failed, accent sweep is live.
+The links double as navigation. `custodyChain(facts)` replaces `evidenceLedger`
+with the same invariants (agent completion is never proof; stale evidence
+demotes; missing checks never prove).
+
+The overview headline answers "what needs me?" at display size; the idle state
+is a two-lane desk plus repository state (uncommitted, ahead/behind, head). New
+task leads with the composer. The adaptive surface keeps its behavior and gains
+only styling hooks; verified evidence renders solid, agent claims hollow. Saved
+palettes still apply through `--app-theme-*`.
+
+150 tests across workspace and adaptive surface pass; web typecheck passes;
+lint shows only inherited warnings. Verified visually in a sandboxed dev server
+(light/dark, 1440/1024/420, five fixture states, zero page errors). Not yet
+rebuilt or staged into the desktop app. Details:
+`sessions/2026-10-14-custody-redesign.md`.
+
+## October 15 — AI-suggested layouts
+
+AI layout suggestions are implemented, off by default. In "log only" mode a chosen
+model proposes a layout for each new review state; the proposal is validated
+and logged next to the rule layout. In "use when safe" mode a valid proposal
+renders, marked as AI-suggested; an invalid or stale one falls back. A live Claude
+Haiku call returned a valid layout in 7 s (83% agreement, same lead). 164 web
+tests pass; rebuilt and staged. See `sessions/2026-10-15-ai-layout-suggestions.md`.
+
+## October 14 — UI polish (same day)
+
+The next action is stated once (headline plus its button). The project card is
+one line, so the diff sits higher. "Needs you" is a quiet line when empty. The
+sidebar collapses to an icon rail, and the choice persists. 159 web tests pass;
+rebuilt and staged.
+
+## October 14 — adaptive engine revamp (same day)
+
+The adaptive surface now uses what the engine already computed. The custody link
+the layout is about gets a thicker bar; one sentence from the decision trace says
+why the screen is arranged that way; the lead block gets an accent edge and
+larger title, and compact blocks fold to one line. Operators can pin a block near
+the top or move it to reference, and unpin it. Pins and Adaptive/Standard mode
+persist per project in local storage. Layout events go to a capped local log
+(2000 entries) that the Layout toolbar exports as JSON. The deterministic safety
+frame is unchanged: critical or safety-held blocks get no move controls, and the
+model path stays off. P150 now flags any finished run without current evidence,
+not only one with captured evidence (generator version 2). Web tests: 158 pass.
+Rebuilt and staged into `apps/server/dist/client`.
+
+## October 12 — Taste and shadcn review UI refinement
+
+The operator requested a redesign using UI skills and installation of missing
+Taste/shadcn guidance. Installed `design-taste-frontend`, `redesign-skill`,
+`minimalist-skill` and official `shadcn` into their personal Codex skills folder.
+The app already uses Vite, Tailwind 4, Base UI and local shadcn components; no
+project dependency, lockfile, preset or runtime replacement was added.
+
+The review shell has stronger typography, larger navigation targets, clearer
+selected projects, fewer boxed notices and less repeated copy. Existing palette
+selection is retained. Project search uses InputGroup; arrangement and run
+selection use ToggleGroup/Select. Idle projects show a useful task/template entry
+instead of repeated empty safety panels. Pending approval, attention, evidence,
+errors or a selected plan retain the full adaptive surface. Loading uses Skeleton.
+Task setup appears only on New task/Plan; its picker shows account/model names and
+has an associated accessible label. The promotional serif footer is removed.
+
+Final checks: 33 tests across three files, web typecheck, scoped lint (existing
+warnings), formatting/diff checks and the final web build pass. Thirteen isolated
+Electron journeys pass, including keyboard layout selection, idle template
+navigation, account/history/project retry, palette selection, light/dark/compact/
+narrow layouts and Chats/settings round-trips. Zero page errors/product POSTs.
+No provider turn or real account-switching test was sent.
+
+Final assets were staged after building. The normal source app was opened with
+the saved `.t3-review-app` home; actual Windows accessibility inspection confirms
+the redesigned Review overview, existing project and registered worktrees.
+Captured app PID 10608 stays open. The private launcher now uses Normal window
+style for the interactive app; a separate private startup probe rendered its
+welcome window on first launch and was closed normally. It retains asset staging.
+Chats, provider settings and upstream onboarding retain their existing controls;
+this is a review UI refinement, not a rewrite of every upstream screen or installer.
+
+Four source files have private before/after snapshots and SHA-256 identities.
+The mixed tree, empty index and existing HEAD are preserved. Session and screenshots:
+`sessions/2026-10-12-taste-redesign.md`. Real account continuity, spending parity
+and redistribution/installer gates remain open.
+
+## October 12 — blank desktop launch corrected
+
+The operator's screenshot disproved the prior launch claim: the native window
+and backend were alive, but the renderer was blank. The final direct server pack
+had cleaned `apps/server/dist/client` after GUI testing and web asset staging.
+HTTP 200/window title did not establish renderer readiness.
+
+Built web assets are restored. The private local launcher now checks for the web
+entry, copies the existing web build into desktop's client directory before each
+launch, stops on copy failure with a visible message, and clears an ambient Vite
+development URL. The source already has a canonical server build command that
+packs then stages the client; future builds should use that order rather than
+calling pack after staging. No implementation source or dependency changed.
+
+The existing app (PID 44184) was reloaded and its actual Windows screen inspected:
+Chats renders, then the rebuilt Review Workspace overview shows the existing
+project and registered worktrees, Needs you and evidence trail. The app is left
+on Review Workspace. A separate cold-start Electron check with unmodified product
+reads also passes, with zero page errors and zero product POSTs. This corrects
+the earlier title/HTTP-only verification.
+Continuation and clean-start evidence: `sessions/2026-10-12-blank-launch-fix.md`.
+
+## October 12 — daily-use GUI and recovery check
+
+The active successor now exposes Add project, Settings & accounts and a clear
+first-run path. Saved native project titles reach the review rail, breadcrumb,
+heading and search with folder-name fallback. Review chrome follows the selected
+app palette. Existing Chats/composer/settings components remain in use.
+
+Failed project/account reads have explicit retry controls. Failed plan-run history
+keeps the plan preview visible and offers Retry run history without approving or
+dispatching. Project switches clear old conversation/plan/run state; late reads
+and coordinator responses cannot repaint another project. Legacy run reconciliation
+is scoped to the selected project. Repeated keyboard submission cannot send twice,
+and namespaced open-model IDs retain their full slug.
+
+Final focused checks: 130 tests across 16 files passed, plus web, harness-T3 and
+server typechecks, scoped lint/diff checks and web/server production builds.
+The server typecheck required an 8 GB heap and four small fixes to upstream
+fixture inference and void-effect branches. Existing lint warnings remain.
+Isolated Electron daily-use and notification journeys pass in light/dark/narrow
+views, with zero page errors and zero product POSTs. These use controlled reads;
+they do not prove real provider continuity or token parity.
+
+A consistent SQLite backup includes the source database's WAL state. A private
+restored file passed quick_check and schema equality; no user database was
+replaced. This proves backup readability, not migration or full app restore.
+The initial source desktop launch produced a titled window and loopback HTTP 200
+but was subsequently reported blank by the operator. The corrected actual-screen
+verification is recorded above. Desktop shortcut: `Review Workspace (Local).lnk`.
+It launches from local source dependencies; no installer was produced.
+
+The operator-authorized profile search found one regular Codex auth location and
+one Claude credential location under `C:/Users/madha`. Read-only CLI status probes
+confirm both are authenticated, but no second real profile was found. Personal
+Codex config still has unsupported service_tier = default; the status probe used
+a temporary fast override without editing the file. No credentials were copied
+and no live provider turn was sent. Strict license checks still fail on three
+Cursor SDK packages, with all 12 notice checks passing. Real two-account testing,
+manual/app consumption comparison and installable-alpha gates remain open.
+
+Private before/after source snapshots are retained; the final snapshot verifies
+19 files by SHA-256. The mixed upstream/custom tree is preserved with an empty
+index and unchanged HEAD. No commit, push, PR or registered-worktree removal.
+Exact files, checks and evidence: `sessions/2026-10-12-daily-use-gui.md`.
+
+## October 11 — transient session notification pill
+
+The active successor now uses a compact top-centre session pill for new input,
+permission/approval requests, failures and reported completion. It reuses the
+house toast system in a separate stack (three visible, nine-second timeout,
+hover/focus pause, dismissal and Open session). Muesli's compact notification
+card was inspected read-only as the UI reference. Generic error toasts and
+native background notifications retain their existing paths.
+
+Native chat alerts include subagents and distinguish request IDs within the
+same run. Workspace runs use an authenticated, read-only session-activity feed
+across registered projects, polled without overlap five seconds after each
+response. It reads durable state without Git scans or model calls and returns
+no prompts or transcripts.
+Opening a pill selects the exact project and run or previews its current plan;
+it never grants permission, dispatches, verifies or accepts work. Cold load,
+reconnect and unchanged state do not replay old notifications. Failed feed
+reads reset the baseline without inventing a completion.
+
+Focused checks pass: 99 web tests across eight files, one durable-store activity
+scenario and four API authentication checks. Web/server typechecks and both
+production builds pass. Isolated Electron checks pass for light/dark/narrow
+views, concurrent sessions, exact navigation, plan preview, dismissal and timeout,
+with zero product POSTs and zero page errors. Verification is recorded in
+`sessions/2026-10-11-notification-pill.md`; no live-provider behavior or token
+parity is established by notification fixtures.
+
+## October 11 — Downloads-led review UI rebuild
+
+The active successor `review-workspace-next` now has a Jaali Ink review shell:
+project/worktree navigation, a task/review centre, a Needs you inbox, and a
+four-part evidence trail. The operator's Downloads supplied the harness
+research pack, 199-screen gallery, tokens/mockups, and 223-pattern Review
+Workspace library. References were copied to a private research folder; no
+Downloads or synced sources were edited, and vendor screenshots are not shipped.
+
+Existing task, plan approval, run controls, diff/review, human acceptance,
+templates and reported-usage surfaces remain connected. Chat projects and
+history keep their existing storage; Chats links to the review surface and back.
+Visible branding and the native display name are now Review Workspace, while
+application identity/profile paths stay stable. This is an Electron/React UI
+rebuild, without a desktop-runtime migration or speculative backend features.
+
+Agent completion never turns the review/checks/acceptance rows green. Stale
+evidence invalidates those rows. Failed project refreshes show unavailable data,
+and old project/run responses cannot repaint the current selection. Seven focused
+web test files pass (89 tests), two desktop files pass (15 tests), web typecheck
+and scoped lint pass (existing warnings remain), and production web/desktop
+builds pass. The native desktop transport now uses its existing primary-origin
+and bearer helpers; invalid or missing data responses fail rather than publishing
+undefined catalogs or treating an HTML fallback as an approval success. The review
+route hides the Chats sidebar without changing its saved state. Final visual and launch evidence is in
+`sessions/2026-10-11-ui-rebuild.md`.
+
+The updated native desktop was reopened with the existing `.t3-review-app` home,
+captured PID 33848 at launch, and port 3774 requested. Final isolated Electron
+screen checks pass in light/dark, compact/narrow, populated/unavailable states,
+and navigation back to Chats; no product POST or page error occurred. Private
+screenshots/results are in the research folder's `ui-preview/`.
+The October 10 launch report below is historical. No live provider turn, login,
+token-parity measurement, installer, or release gate is established by this UI work.
+
+The user requested a local app launch and clarified that they expected desktop.
+The updated Electron desktop bundle is now running (owned PID 35572 at launch),
+with a native window titled **T3 Code (Alpha)** and its backend at
+`http://127.0.0.1:3774`. Both surfaces use the same persistent workspace-local
+`review-workspace-next/.t3-review-app` home. The prior owned browser server PID
+39028 was stopped after confirming identity, before desktop opened that home.
+Electron 44.4.5 was installed locally and the fresh web assets staged for desktop.
+Backend HTTP returned 200 and desktop logs report backend ready/window created.
+No provider turn or account login was submitted. Private desktop process/log
+pointers are in `%LOCALAPPDATA%/ReviewWorkspace/launch/desktop.json`. See
+`sessions/2026-10-10-app-launch.md`; this runs from source, without an installer.
+
+## October 10 — project folders and account continuity
+
+The user's required behavior is local project/chat continuity: link a folder,
+name the project, keep its chats, and switch from one Codex or Claude account to
+another without making that history disappear. No import of old external chats
+was requested. Existing native V2 storage already keeps app history independent
+of provider logins; the linked project and app thread do not change on account
+selection.
+
+The existing project-tree sidebar is the default for fresh settings in this
+fork. Saved layout flags, including the flat view, are preserved. Its setting is
+now labeled **Project folder sidebar** under General → Legacy features. Named
+projects expand to their saved nonarchived chats; archived chats remain in the
+archive. There is no new nested-folder data model.
+
+A **Use [account name]** button beside the model picker selects the single other
+eligible Codex/Claude instance with the same model in one click. It requires a
+ready, enabled, available, authenticated target and respects model-change
+restrictions. Pending catalogs and send-busy states disable it; multi-model
+drafts hide it. Multiple eligible accounts or different models use the existing
+picker. This changes the next message's selection, never credentials, existing
+history, a running turn, or an approved plan, and sends no model request itself.
+
+Compatible Codex accounts sharing their session home resume natively under
+separate logins. Separate Codex homes, separate Claude configuration directories,
+and cross-provider switches can continue the same native V2 app chat through a
+bounded portable handoff. Hidden provider state and cache continuity are not
+transferred, and handoff can increase input usage. No Obsidian, model-generated
+summary, or optimizer was added.
+
+Focused checks pass: 38 composer tests (11 new shortcut cases), 49 project and
+transition/workflow tests, 217 settings/search tests, and 2 selected deterministic
+native account/handoff integrations. Web typecheck and targeted lint/formatting
+pass. Final web/contracts typechecks and both production builds pass. No live
+two-account authentication or browser operation was performed. Changes remain
+uncommitted; the earlier upstream integration recovery point is retained.
+Session: `sessions/2026-10-10-project-account-continuity.md`.
+
+## October 10 — latest T3Code source applied
+
+The user requested pulling latest T3Code and updating the project. Upstream was
+fetched and pinned at `784b5625f9e228cca8dd67e6e24e402325672544` (October 9).
+The latest stable release observed was v0.0.45; this update targets newer
+upstream main source, not a claim of a new stable release.
+
+All 102 pre-existing changed/untracked files in the active successor were copied
+to a private temporary backup with SHA-256 identities. Source changes also have
+a recovery snapshot `7638ad993ce360e3c0a1bb758726479473f64edb` at
+`refs/review-workspace/backups/20261009-before-upstream`. The four private proof
+pointer files were excluded from that Git snapshot. The verified integration is
+now applied to `C:/Users/madha/projects/review-workspace-next`, preserving the
+prior custom work and all four private proof pointers. HEAD remains `48e06510d`
+and the active index remains empty: this is an uncommitted source update.
+The isolated integration worktree is retained at
+`C:/Users/madha/projects/review-workspace-next-upstream-20261009`.
+
+Latest upstream replaces v1 orchestration with V2 and moves providers into
+dedicated packages. The custom harness is adapted to that native runtime;
+the bounded product store, approvals, Git evidence, human acceptance, reviewer
+handoff budget, and consumption ledger are retained. Scoped product core,
+web/harness, and packaging checks pass. The V2 native stop evidence, exact
+dispatch identity, restart persistence, and approve/verify/human-accept fixtures
+pass. All scoped typechecks, including server, pass after correcting three
+fixture layer compositions. Provider-origin terminal receipts are distinct from
+interrupt intent and synthetic failures; ambiguous failed RPCs retain the writer
+lease. Both isolated and active web/server production builds pass. Active
+frozen-lock dependencies are installed, the server typecheck exits 0, and all
+8 focused native runtime tests pass. The built web manifest includes the custom
+workspace route. Source still matches the verified integration tree after building.
+
+The strict license audit still blocks redistribution on three Cursor SDK
+packages; all 12 required notice checks pass. The operator-supplied Claude SDK
+remains dev-only and lazy-loaded, and the built CLI loads with that SDK
+deliberately unavailable. Browser/live-provider/user-database migration and
+installer gates remain open. No token savings or release is claimed.
+
+Continuation: `sessions/2026-10-10-upstream-completion.md`; preparation history:
+`sessions/2026-10-09-upstream-update.md`.
+
+## October 3 — reviewer patches are included only when they fit
+
+Preceding slices are present in the successor working tree: targeted interrupt,
+consumer release, consumption prefill, the five-category pilot procedure, and
+the Manual-parity duplicate-objective omission. No operator-attested ledger
+rows exist, so this slice still does not claim token, cache, or spending
+savings.
+
+The measured remaining repeat is the reviewer `sendMessage` body. It used to
+join each dependency identity with the full unified diff and slice the join at
+12,000 characters, which could cut mid-patch and drop later identities. Host
+`worktreePatch` is still capped at 64,000 characters. A reviewer runs in the
+project root while implementers write isolated worktrees, so worktree, baseline,
+HEAD, and patch hash remain required. A truncated mid-file diff is not.
+
+`composeReviewHandoffMessage` now keeps those identities and a bounded file
+list, includes a dependency's patch only when the whole patch fits, and
+otherwise tells the reviewer to inspect that named worktree. The header records
+included and omitted patch characters. If identity and the approved objective
+still exceed 12,000 characters after every patch is omitted, dispatch fails
+instead of sending an over-budget prompt. A missing dependency run or Git
+baseline also fails closed. Direct and prompt-handoff paths are unchanged.
+Sessions stay fresh. Effort is still recorded only at session creation.
+
+Codex `turn/start` can carry effort, but product `sendMessage` does not pass a
+new model selection, so per-turn effort was not added. OpenAI documents a
+cache-preserving `configuration_update` on the model API; that path is not
+exposed by our send contract and was not claimed. Claude's adapter reads an
+`effort` option id, not `reasoningEffort`. Session reuse was not selected.
+
+The Plan tab states the 12,000 character review budget. The Run tab scans the
+first lines of the sent message for the handoff header and session effort
+without showing the rest of the prompt.
+
+Checks: `reviewHandoff.test.ts` 5 passed (includes the metadata-overflow
+refusal); ProductRun handoff/reviewer 3 passed; WorkspacePage 19 passed.
+product-domain, product-store, and web typechecks exited 0 (store has existing
+suggestions). Changed-file format and diff-check were clean; lint warnings are
+inherited unused-import/index-key notes. A read-only review asked for the
+overflow refusal and for the Run tab to find the header after the objective;
+both are present. `reviewHandoff.ts` and its test remain untracked until a
+commit is authorized. No live provider call, browser pass, production ledger
+write, commit, or installer.
+
+Continuation: `sessions/2026-10-03-review-handoff.md`.
+
+## October 3 — one repeated task statement removed from implementer handoffs
+
+No operator-attested consumption records exist, so this slice did not claim
+token or spending savings. The measured repeat is in the Manual-parity
+implementer message: the prompter already receives the approved objective, and
+the implementer message appended that objective again after the handoff. When
+the bounded handoff already contains the exact objective, the duplicate trailer
+is omitted and the header states how many characters were not repeated. If the
+handoff does not contain it, including after truncation, the trailer stays.
+Direct runs are unchanged. Session policy remains fresh. Effort is still set
+only when the session is created; per-turn effort is not exposed by the product
+send path and was not added.
+
+Checks: two handoff tests in `ProductRun.test.ts` passed; product-store
+typecheck exited 0 with existing suggestions. No live provider call, browser
+pass, or production ledger write. Continuation:
+`sessions/2026-10-03-repeated-task.md`.
+
+## October 3 — targeted stop, consumer release, and consumption prefill
+
+Successor branch/HEAD remain `codex/t3-foundation` / `48e06510d`. The earlier
+uncommitted work is preserved. A cancellation now reads the live adapter turn
+twice and sends that id to `interruptTurn`. A changed, finished, or different
+native turn is refused, and a failed targeted interrupt does not call
+`stopSession`. Codex `turn/interrupt` uses that id. Claude, Cursor, Antigravity,
+and OpenCode remain session-scoped after a matching-id re-check; that check does
+not remove the adapter-level race. Completed runs release their own event-stream
+fiber. Another run's subscription stays up. Delayed projection
+catch-up and silent execution deadlines still run on the existing scan.
+
+The Consumption tab can select a recorded run and fill task, Git, check,
+workflow, plan, and provider identity from the server. Token, cost, quota, time,
+and acceptance stay blank. Coordinator turns and subagent totals are still not
+receipts, so those comparisons stay inconclusive. No production ledger was filled
+with synthetic manual attempts or acceptance.
+
+This slice's checks, not added to the earlier 189: consumer lifecycle 14;
+`ProviderCommandReactor.test.ts` 66 passed (the earlier interrupt-only filter
+is included in that file, not added to it); conditions plus Consumption form 17;
+one authenticated HTTP plan-flow test (the browser-check case in that file was
+not run). Server, web, and product-store typechecks exited 0 with existing
+suggestions. The stale user-input callback test now uses `it.effect`, which
+removed its two manual-runtime calls. `vp lint` on that file still reports
+unused-parameter warnings.
+No browser pass, live provider call, commit, or installer build was done.
+PATH Codex is the npm shim; it was not selected. `T3CODE_CLAUDE_SDK_PATH` is unset.
+
+Continuation: `sessions/2026-10-03-safety-and-pilot.md`.
+
+## October 3 — operation safety and consumption comparison implemented
+
+The user authorized implementation with multiple agents. Three workers and the
+primary agent implemented operation-scoped recovery and the H2 consumption
+comparison in the successor checkout. The immutable ledger, comparison rules,
+authenticated endpoints and custom Consumption panel are present locally.
+App capture reads existing runs, correction families and human/Git/check evidence;
+it does not dispatch extra models. Unknown metadata, omitted planning/subagent
+usage, shared-session ambiguity and truncated ledger windows cannot prove a pass.
+
+Operation-linked snapshots now govern completion, usage and background events.
+Interrupt requests alone cannot prove provider stop or release a writer. Queued
+or superseded operations refuse an unscoped interrupt. The daemon uses current
+time and catches up delayed projection state even with an active stream.
+
+Final focused verification: **189 tests / 15 files passed** (49 capture/domain/store,
+44 web, 42 harness/consumer, 46 ProductRun, three HTTP integration and five selected
+host interrupt tests). Six scoped typechecks passed: domain, store, both harness
+packages, server and web. Changed-file formatting and diff checks passed; scoped
+production lint passed with warnings. Whole-file host reactor test lint still
+reports two existing manual-runtime errors in an unchanged user-input callback
+test. No repository-wide suite was run.
+
+Fresh real Codex verification was inconclusive after a local HTTP connection
+reset; October 1 remains the latest successful live proof. Native cancellation
+still lacks a proven atomic provider-turn target across an asynchronous session
+switch; the host revalidates the active turn before interruption. Completed-run
+stream subscriptions can remain until provider/server scope ends. No cost-parity
+experiment, browser validation, installer, commit or release was completed by
+this slice. Claude SDK/OpenCode setup and remaining launch gates stay open.
+
+Continuation: `sessions/2026-10-03-harness-implementation.md`.
+
+## October 3 — harness plan recorded
+
+The user requested harness planning after the progress comparison and product-UI
+discussion. `HARNESS_PLAN.md` orders provider/recovery proof, five-task manual/app
+consumption comparison, measured context/cache/browser improvements, and later
+optional Jev/Laya routing and bounded template optimization. The finished product
+UI must expose templates, role/effort choices, recovery, usage and evidence.
+This is planning only: no new runtime features, provider/browser experiments,
+commits, installations or publication occurred. Existing release gates remain.
+Continuation: `sessions/2026-10-03-harness-planning.md`.
+
+## October 3 — checkpoint prepared; authorization pending
+
+Successor branch/HEAD still match `codex/t3-foundation` / `48e06510d`.
+Reviewed the pending changes and prepared explicit whole-file checkpoint groups:
+49 core safety/review/usage files, seven GUI files, and 17 Claude/distribution
+files. Four untracked temporary pointer/proof files are excluded; the Git index
+remains empty. Nothing was committed, pushed, published, or opened as a PR.
+
+Fresh automated checks on portable Node 24.13.1: **45 files / 509 tests passed**
+(core 255, server 58, web 112, packaging 84), six scoped typechecks passed,
+changed-file formatting passed, lint passed with warnings, diff checks passed,
+and advisory context validation passed.
+Strict license inventory passed: 1220 allowed, eight review obligations, zero
+unresolved. These counts overlap October 1 evidence and must not be added to it.
+No browser, provider call, installer build, or new live acceptance was performed.
+
+Corrected remaining contradictory statements in the successor local-beta guide:
+Codex's recorded Direct/Manual proof, wired GUI features, historical quota and
+performance limits, and use of a new approved plan after terminal failure or
+cancellation. Release remains blocked on the unchanged integrated/live/distribution
+gates. Exact file groups and continuation: `sessions/2026-10-03-checkpoint-preparation.md`.
+
+## October 1 — safety fixes implemented; release gates remain
+
+Authorized successor changes are local and uncommitted on `codex/t3-foundation`.
+All nine audit failures now have passing regressions. Native Git baselines,
+step-scoped decisions, serialized delivery/admission, cancellation fences,
+physical worktree leases, framework provenance and evidence freshness are
+implemented. Terminal usage survives restart and can be enriched without
+counting a receipt twice; failed-turn spend counts and missing usage stays unknown.
+
+Final scoped automated run: **46 files / 617 tests passed**, followed by the
+22-test review safety slice including a new timeout/lease proof. All six scoped
+typechecks, web/server builds, changed-file lint/format and diff checks passed
+under portable Node 24.13.1. A final real Codex 0.153.4 integration test passed in
+48.49 seconds with Direct verification/human acceptance and both Manual steps
+asserted completed. Isolated production installation/authenticated restart proof
+passed; the latest production CLI starts with the SDK absent. The emitted npm
+package manifest has all four attribution files (4409 files total); bundle scan:
+13 chunks, 952 module regions, zero inlined external packages/Anthropic SDK.
+Actual Windows installer preflight failed because Visual Studio C++/Windows SDK/
+Spectre prerequisites are missing. No native installer was produced.
+
+Operator selected a separately installed SDK for Claude. Strict license inventory
+passes with zero unresolved entries and eight review obligations. Portable Node
+24.13.1 is available for final checks; system installations were not changed.
+Browser/keyboard visual validation still awaits the previously requested
+permission. Three-provider/two-project live acceptance, real cancellation/lost
+acknowledgement recovery, final native installer/notice obligations, full export
+secret review and measured UI performance remain open. No release was published.
+
+User-supplied AGENTS instructions govern this task: bounded coding-agent review
+workspace, not a new orchestrator. Historical pivot wording below is retained as
+history and cannot expand this task. Exact evidence and continuation:
+`sessions/2026-10-01-review-validation.md`.
+
+## September 30 — full product review; release remains blocked
+
+Reviewed successor `codex/t3-foundation` at `48e06510d`, without production
+changes. Full findings, source locations, acceptance criteria, remaining work,
+and reproducible audit artifacts: `sessions/2026-09-30-full-review.md`.
+
+- Existing scoped checks: **500 passed, 1 known stale web expectation failed,
+  2 real-Codex tests skipped**; six product/harness/server/web typechecks passed.
+- Additional focused audit: **9 failing reproductions**, covering live-start /
+  recovery duplicate sends, cross-step evidence, findings erased by re-verify,
+  premature correction resolution, stale check-definition passes, failed
+  dependency dispatch, asynchronous parallel budget overrun, duplicated usage
+  aggregation, and browser replay after assertions change. Two controls pass.
+- License inventory still fails on the hard production Anthropic SDK: 1272
+  dependencies, 1 unresolved. No clean-install/release-artifact gate was run.
+- Read-only environment check: Codex 0.125.0, Claude 2.1.263, OpenCode 1.18.31;
+  OpenCode port 41902 closed/task Ready. Node 24.13.0 is below ^24.13.1.
+  Current provider auth/quota/entitlement was not tested.
+- Existing implementation, sources, live state and registered worktrees were
+  preserved. The successor checkout was clean at the audit start. Earlier completion claims
+  describe individual slices; they do not establish safe multi-step behavior.
+
+
+## September 27 — baseline secured (Task 0)
+
+The successor worktree had 43 modified tracked files and 19 untracked entries
+with nothing committed. All 62 entries are now **committed** on
+`codex/t3-foundation` as five coherent local commits, with no content lost and
+no worktree touched. Full detail:
+`sessions/2026-09-27-task0-baseline-checkpoint.md`.
+
+- `a656665f6` licensing/provenance · `d80cc6dde` provider-neutral usage ·
+  `4be40867d` product-domain routing/presets/budget/browser-check ·
+  `7fefc49d6` product-store+server ledger/usage/budget/browser-evidence/recovery ·
+  `49385c2e7` web surfaces. The sections below still read "Uncommitted"; that is
+  now **stale** — their content is in the commit named on its row.
+- Checks passed: product-domain 124, product-store 108, harness 5, harness-t3 8,
+  server productHttp 3, web 4303; typecheck exit 0 for all six scopes; targeted
+  lint 0 errors; `git diff --check` and `fmt` clean.
+- Unresolved: web `ProviderSettingsForm.test.ts` is a **pre-existing stale test**
+  (it expects the old OpenCode password description; contract and test are both
+  already committed). `pnpm licenses:check` **fails as designed** on the
+  inherited proprietary `@anthropic-ai/claude-agent-sdk` (owner decision, Task 4).
+- Wording conflict flagged: `review-workspace/AGENTS.md` still calls the product
+  "not an agent orchestrator", while `LAUNCH_CONTRACT.md` defines the
+  Drive-and-Verify command center. The contract governs; the AGENTS line is
+  stale and should be scoped to the review half. The workflow is **not** expanded
+  into a general-purpose orchestrator.
+
+## September 27 — Codex stall root cause confirmed (Task 1, diagnosis only)
+
+Read-only against committed HEAD `49385c2e7`. Full detail:
+`sessions/2026-09-27-task1-codex-stall-diagnosis.md`.
+
+- **Provider:** Codex `codex-cli 0.125.0`, app-server, ChatGPT account. The
+  `service_tier = "default"` config error is cleared by the
+  `T3CODE_CODEX_LAUNCH_ARGS` override, but the account then rejects the model:
+  `gpt-6-sol` (the registered GPT-5.6 Sol), `gpt-5.4`, and `gpt-5.3-codex` all
+  return `400 … not supported when using Codex with a ChatGPT account`;
+  **`gpt-5.5` succeeds** (verified: returned `PONG`).
+- **First missing provider event:** a `turn/start` JSON-RPC error fails the
+  request `Deferred` at `packages/effect-codex-app-server/src/protocol.ts:278-296`
+  and emits no provider event; `ProviderCommandReactor` records the failure as
+  orchestration state (`provider.turn.start.failed`, session `lastError`,
+  `latestTurn.state="error"`) only. `streamProviderRuntimeEvents` →
+  `Translate`/`RunEventConsumer` therefore never sees a `failed` event, and the
+  run is silent after `message-accepted`.
+- **Fix landed** (`359678c57`): the harness-t3 seam carries
+  `streamTurnStartFailures` (mapped from `provider.turn.start.failed` activities
+  in `t3Runtime.ts`) and `T3Harness.streamEvents` merges them as normalized
+  `failed` events, which the existing consumer terminalizes and whose lease it
+  releases. Focused tests added; harness-t3 10, integration 4, typecheck 0.
+- **Capstone proven** (`50241e1da`, `27ae8e1b0`, gated on `T3_REAL_CODEX=1`): a
+  real Codex approved product run on `gpt-5.5` reached `completed` with a real
+  file change (`REAL_CODEX_PROOF.txt`), a 64-char Git diff fingerprint, an
+  allowing acceptance gate, and a recorded human acceptance. Two environment
+  truths: the installed `codex-cli 0.125.0` cannot decode the vendored
+  `thread/start` protocol (`thread.sessionId`), so **codex-cli 0.153.4** is
+  required; and the product advances runs via its reconcile/consumer path. An
+  unentitled model (`gpt-6-sol`) is recorded as a terminal error and surfaced.
+- Still open: restart/cancel/silent-recovery in one **real** session.
+
+## September 27 — browser-check evidence (Task 2) and the three GUI states (Task 3)
+
+Committed on `codex/t3-foundation`. Full detail:
+`sessions/2026-09-27-task2-browser-check-evidence.md` and
+`sessions/2026-09-27-task3-gui-states.md`.
+
+- **Task 2 (`924f7183e`).** The preview-broker browser-check executor now
+  persists a bounded screenshot artifact (`<stateDir>/browser-artifacts/`, 2 MB
+  decoded cap, secret-free filename) from the `snapshot` operation; an oversized
+  or failed capture stays a null artifact. `environment-port` recipes navigate
+  through the host's native target; the recipe viewport is applied. New domain
+  helpers with tests. A guarded real-browser test ran a real local preview
+  through Edge `154.0.4258.37` and recorded genuine evidence with a real
+  screenshot. Replay on unchanged code still opens no new session (HTTP
+  integration `opens === 1`). Browser evidence remains advisory.
+- **Task 3 (`0fed9f78d`).** The three launch-critical states were sharpened with
+  no new block: a stalled/silent run gets an `investigate-stall` next action, a
+  "No output — may be silent" badge, guidance, and a stalled agent-activity
+  advisory; a failed run's provider `errorDetail` is now rendered; a completed
+  run with no evidence asks to verify against Git. Browser-verified in real Edge
+  at 1280×900 and 900×800 (screenshots under
+  `sessions/assets/2026-09-27-task3/`), with ArrowRight diff navigation, Tab to
+  the safety controls, and no page errors.
+- Checks: product-domain 126, product-store 108, server product+integration 39,
+  adaptive-workspace-v2 64; typecheck 0 across web/domain/server; targeted lint 0
+  errors; fmt clean. The 223-pattern catalog is not in either repo; the 16
+  registered blocks were used as the vocabulary and no block was added.
+
+## September 27 — Task 5 (budget on the command path, Direct vs Manual parity) and Task 6 (beta gate)
+
+Commits `d79b8f993`, `8f574a1f4`, `48e06510d`. Full detail:
+`sessions/2026-09-27-task5-parity-and-budget.md` and
+`sessions/2026-09-27-task6-beta-gate.md`.
+
+- **Budget** now reaches command/coordinator plans: `StartConversationInput`/
+  `SendMessageInput.budget` → `proposalToStructuredPlan` → the plan fingerprint,
+  with the HTTP wires and server handlers passing it through. Domain/store/HTTP
+  tests added. No UI change needed.
+- **Call counts** (deterministic): Direct 1, Manual parity 2 (prompter +
+  dependent implementer, no reviewer/retry); strengthened in
+  `frameworkPresets.test.ts`.
+- **Real runs** (gated `T3_REAL_CODEX=1`, codex 0.153.4, `gpt-5.5`): Direct
+  completed → Git change → gate allowed → acceptance 200. Manual parity's real
+  prompter completed, but the dependent implementer was **dispatched twice with
+  one command id** and failed — a confirmed **duplicate-execution defect** in
+  dependent-step dispatch (the launch-contract failure criterion). Fixed
+  evidence captured in the test.
+- **Manual-vs-app comparison** recorded `unknown`: no manual records and no
+  per-turn usage captured; nothing invented. Effort forwarding is proven; its
+  caching effect is unmeasured.
+- **Beta gate verdict: BLOCKED/FAIL** — duplicate-dispatch defect, the
+  proprietary Anthropic SDK, and only one of three backends runnable (OpenCode
+  server down, Claude unverified). Publish: **no**.
+
+## September 27 — execution budget (per-plan call/spend ceiling)
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-27-execution-budget.md`.
+
+- `ExecutionBudget` on the plan (inside the fingerprint only when set) with
+  `budgetStatus`; `evaluatePlanBudget` in the store reads dispatched calls and
+  provider-reported cost and consults a durable override. Both dispatch paths
+  (`ProductRun.startRun`, `ProductDispatch.prepareDispatch`) refuse
+  `budget-exceeded` before any lease or send. HTTP exposes
+  `GET /plans/:planId/budget` and `POST /plans/:planId/budget-override`. The
+  framework builder sets the ceiling; the Run tab shows ceiling vs spent and an
+  **Approve exceeding** control requiring a reason.
+- Cost is bounded only against measured spend; the override lifts the ceiling for
+  the whole plan.
+- Verified: product-domain 5 budget cases; product-store 108; server productHttp
+  3; web 30; typecheck 0 across domain/store/server/web; lint 0 errors.
+- Not done: a budget on the command/coordinator plan path; pre-turn cost
+  reservation.
+
+## September 27 — per-run usage capture (launch-pack item 3)
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-27-run-usage-capture.md`.
+
+- Provider token usage now crosses the provider-neutral boundary:
+  `NormalizedUsage` on the `completed`/`cancelled` events and
+  `summarizeRunUsage` in `packages/harness`; `harness-t3` maps
+  `turn.completed`/`turn.aborted` `tokenUsage` + `totalCostUsd`. Only
+  provider-reported values are shown — never a fabricated zero; a partial sum is
+  labelled partial.
+- The Run panel shows `N in / M out · cached · $cost` (or "provider reported no
+  token counts"), and acceptance sums tokens across the plan's runs onto the
+  route ledger outcome. The route id still links, and cost now includes tokens.
+- Verified: harness 5, harness-t3 8, product-store 106, server productHttp 3,
+  web productApi 12 / WorkspacePage 17 / frameworkBuilder 1; typecheck 0 across
+  all five packages; lint 0 errors.
+- Not done: operator-set spend/turn ceiling with approval to exceed; ACP
+  providers report no usage; app-side pricing.
+
+## September 27 — route terminal outcomes (failed/cancelled)
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-27-route-terminal-outcomes.md`.
+
+- `ProductStore.recordRouteOutcomeIfUnset` writes a route outcome only when none
+  exists, so acceptance/rejection always wins over an earlier failure.
+  `ProductRun.terminalizeRun` writes a provisional `failed`/`cancelled` outcome
+  for a linked run (plan `routeRecordId`) with dispatched-run count and elapsed
+  time, best-effort. Completed runs record nothing here; their acceptance does.
+- Also restored the `ProductStore route ledger` test block that an earlier edit
+  had accidentally replaced with the browser-check block.
+- Verified: product-store 105 (incl. failed-run ledger write and
+  provisional-no-overwrite); server productHttp 3; typecheck 0 for store/server;
+  lint 0 errors.
+- Not done: per-run usage/tokens; per-project memory index; Laya router.
+
+## September 27 — route outcome/cost linkage (planned-work item 6)
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-27-route-outcome-link.md`.
+
+- A route proposal can now be linked to the plan and run that implement it.
+  `StructuredPlan.routeRecordId` (optional, **outside the plan fingerprint**) is
+  set by `buildFrameworkPlan` from a new `routeRecordId` build input; the wire
+  carries it on both the plan and the build request. On acceptance/rejection the
+  server writes the real outcome back to the ledger via `recordRouteOutcome`,
+  best-effort (never blocking a decision). Cost is honest: dispatched-call count
+  and elapsed time; token usage is not tracked yet.
+- The Frameworks tab can **Build plan from this route** straight from a
+  suggestion, and recent routes show outcome/calls/latency.
+- Verified: product-domain frameworkRouting 6, server productHttp 3 (incl.
+  build-with-route-id and a reject that writes `outcome: rejected`,
+  `agentCalls: 2`), product-store wireRoundTrip 5; typecheck 0 across
+  domain/store/server/web; lint 0 errors.
+- Not done: failed/cancelled runs record no outcome; per-project memory index;
+  Laya learned router.
+
+## September 27 — browser-check runner and durable evidence (launch-pack item 4)
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-27-browser-check-runner.md`.
+
+- The browser-check core is now a vertical. `runBrowserCheck` in
+  `packages/product-domain/src/browserCheck.ts` drives a provider-neutral
+  `BrowserCheckSession` port; migration 12 persists `review_browser_recipes` and
+  `review_browser_evidence`; two authenticated endpoints save a recipe and run
+  it. `BrowserChecks` (server) reuses prior evidence on the same diff
+  fingerprint and returns it `replayed` without opening a browser or calling a
+  model. `ReviewDetailWire` carries `browserChecks`, and the Verify panel shows
+  result/stale/replay with a Run control.
+- A browser result is advisory: it never changes Git evidence, trusted checks,
+  or the acceptance gate.
+- The `BrowserCheckExecutor` port is implemented over the existing
+  `PreviewAutomationBroker`. **Not browser-verified**, and screenshots are not
+  yet persisted (base64 page data, no artifact path).
+- Verified: product-domain 118, product-store 102, server productHttp 3
+  (incl. run + replay), web productApi 11 / WorkspacePage 17 / reviewDetailState
+  7; typecheck 0 for domain/store/server/web; lint 0 errors.
+- Remaining: browser-verify a real run; screenshot artifact persistence; a
+  recipe-authoring UI.
+
+## September 26 — writer safety and honest call counts
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-26-writer-safety-and-call-counts.md`.
+
+- Force termination and terminal ambiguous-delivery recovery decisions now
+  retain the writer lease when provider stop is unconfirmed. The run records a
+  terminal operator decision, but the worktree stays locked; a second writer
+  is refused. The GUI says to use a fresh isolated worktree for further work.
+  Its explicit provider-stop recheck releases the old lease only after the
+  original session reports a terminal turn; a silent or missing session keeps
+  the lock.
+- Preset `expectedModelCalls` now counts only dispatched plan steps: manual
+  parity 1, balanced 2, full review 3. The builder labels its prompter as saved
+  but not run. A real prompt-generation handoff remains to be built.
+- Verified: focused domain/store/web/server tests **72 passed**; domain/store,
+  web, and server typechecks exit 0; `git diff --check` clean.
+- Remaining: a prompt-generation handoff; real-browser GUI verification; live
+  Codex stall reproduction; licensing release gate.
+
+## September 26 — prompter non-writer session path (item 4 tail)
+
+Uncommitted in `review-workspace-next`.
+
+- `WorktreePolicy` gains `"project-workspace"` (domain + wire). The prompter step
+  uses it: it runs in the project root under a **reader** lease, creates no
+  worktree, and never claims the writer lease. `ProductRun` resolves the root and
+  acquires a reader for that mode.
+- Verified: product-domain 112, product-store 102 (incl. "a prompter runs in the
+  project root under a reader lease, not a worktree"); server productHttp 2
+  (incl. a two-call preset built over HTTP whose `prompt` step carries
+  `project-workspace` through the save path); typecheck 0; lint 0 errors. See
+  `sessions/2026-09-26-prompter-handoff.md`.
+
+## September 26 — durable routing ledger (item 6)
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-26-route-ledger.md`.
+
+- Migration 11 `review_route_records`; store methods `appendRouteRecord`,
+  `listRouteRecords`, `recordRouteOutcome`. `POST /api/product/routing/suggest`
+  now persists the proposal and returns a `recordId`; `GET
+  /api/product/routing/records` lists recent proposals (no secrets). The
+  Frameworks tab shows recent routes.
+- Verified: product-store 101 (incl. the 11-migration gate), server productHttp
+  2, web workspace 35; typecheck 0; lint 0 errors.
+- Not done: attaching outcome/cost by linking a real run to its route record.
+
+## September 26 — deterministic routing made reachable (item 6)
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-26-routing-suggest-surface.md`.
+
+- `FrameworkDefinition.presetId` (set by each preset) + wire field, so routing
+  can prefer a tier per task type.
+- `POST /api/product/routing/suggest` runs the deterministic baseline over the
+  registered frameworks (explicit choice wins; missing framework refused; budget
+  filters) and returns `{ decision, candidates }`; `rankFrameworkCandidates` /
+  `explainRoute` expose the ranked order. The Frameworks tab gains a **Suggest a
+  route** control showing the choice, call count, reason, and ranked candidates;
+  the saved-framework list shows each framework's preset-tier badge.
+- Verified: server productHttp 2, web workspace 34, product-domain 110;
+  typecheck 0; lint 0 errors.
+- Not done: durable route ledger; per-project memory; Laya learned router.
+
+## September 26 — browser-check recipe and evidence core (item 4, first half)
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-26-browser-check-core.md`.
+
+- `packages/product-domain/src/browserCheck.ts`: host-owned `BrowserCheckRecipe`
+  (deterministic role/text/testId locators preferred; CSS flagged), stable
+  behavior-only SHA-256 fingerprint, `sanitizeBrowserUrl` (strips credentials and
+  secret query values), screenshot policy (`never`/`on-failure`/`always`, with a
+  visual assertion forcing a capture), `browserRecipeIssues` validation, and
+  `BrowserCheckEvidence` bound to the diff fingerprint with
+  `browserEvidenceIsStale` and a secret-free `browserEvidenceRecord` that marks a
+  replay.
+- Verified: product-domain **110 passed** (8 new); typecheck 0; lint 0 errors.
+- Not done: no runner (Playwright preview surface not yet called), no recipe/
+  evidence persistence, no real-browser execution.
+
+## September 26 — real prompter handoff (two-call Manual parity)
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-26-prompter-handoff.md`.
+
+- The prompter is now a real step when a framework sets
+  `policy.promptHandoff: "explicit"`: `buildFrameworkPlan` emits a `prompt` step
+  (profile `prompt-creator`) that implementers depend on, and `ProductRun`
+  composes the implementer's message from the prompter's bounded, SHA-256-pinned
+  durable output. `expectedFrameworkCalls` counts it (Direct 1, Manual parity 2,
+  Balanced 2, Full review 3).
+- New preset `manual-parity-two-call` ("Manual parity"), reachable via the
+  preset endpoint and the Frameworks builder. Direct implementation stays one
+  call with no prompt step.
+- Verified: product-domain 102, product-store 100 (incl. a fake-harness handoff
+  composition test), server productHttp 2, web frameworkBuilder 1; typecheck 0;
+  lint 0 errors.
+- `PlanPreview` discloses, for plans with a `prompt-creator` step, that the
+  implementer message is composed from the prompt output and pinned by content
+  hash at dispatch (web test added).
+- Open: no live/browser verification; the prompter takes a throwaway writer
+  lease/worktree (a non-writer session path is the cleaner follow-up).
+
+## September 26 — stalled-run deep link and preset rename
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-26-stalled-link-and-preset-rename.md`.
+
+- `ProjectsPanel` now labels `stalled` attention items ("Run has gone silent")
+  and offers an **Open run** button on any attention item with a step;
+  `WorkspacePage.openRun` loads the run and switches to the Run tab (where the
+  quarantine/force-terminate controls are).
+- The one-call preset's display name is now **Direct implementation** (id
+  `manual-parity` unchanged); **Manual parity** is reserved for the future
+  two-call prompter-plus-implementer workflow. The description states the
+  prompter role is saved configuration, not a run call.
+- Verified: product-domain 101 passed; web `WorkspacePage.test.tsx` 16 passed
+  (new stalled-link case), `frameworkBuilder.test.tsx` 1 passed; typecheck 0;
+  lint 0 errors.
+- Still not done: the real prompt-handoff execution (next large slice).
+
+## September 25 — deterministic routing baseline (item 6, first half)
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-25-routing-baseline.md`.
+
+- `packages/product-domain/src/routing.ts`: pure `routeTask` chooses a
+  versioned framework from task type, operator preference, availability (as the
+  registered set), and a `maxAgentCalls` budget. An explicit named framework
+  always wins; a named but unregistered framework is a refusal, never a
+  substitution; no framework in budget is a refusal. `routeRecord` builds a
+  secret-free ledger entry whose outcome/cost are filled after the run.
+- Verified: product-domain **101 passed** (8 new); typecheck exit 0; lint/fmt
+  clean.
+- Not done: durable `RouteRecord` storage, per-project memory index, and the
+  opt-in Laya learned router (correctly gated on labelled real runs).
+
+## September 25 — per-role reasoning effort (item 3/4)
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-25-reasoning-effort.md`.
+
+- Effort now threads end to end: `FrameworkRole.effort` → plan
+  `ResolvedExecutionTarget.reasoning` → `ModelSelection.reasoning` →
+  `T3Harness.createSession` `modelSelection.options[{id:"reasoningEffort"}]`.
+  Restart resends re-derive it from the immutable stored plan.
+- The Frameworks builder offers an effort select per role from the model's
+  `supportedReasoningSettings`; the preview shows the effort per role.
+- Verified: harness-t3 createSession 2, product-domain 93, product-store 99
+  (incl. ProductRun 40), server productHttp 2, web workspace 29; typecheck 0
+  across harness/harness-t3/product-domain/product-store/t3/web; lint 0 errors.
+- Honest limitation: effort **behaviour** (cache/session continuity/cost) is not
+  measured and no savings are claimed.
+
+## September 25 — framework builder GUI and expected-call preview (item 3/4)
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-25-framework-builder-gui.md`.
+
+- Server endpoint `POST /api/product/frameworks/presets` instantiates a preset
+  from the operator's exact selectors and returns `expectedModelCalls` plus the
+  definition; preset policy stays in `product-domain`. A balanced/full-review
+  request without a reviewer selector is refused 400 — never invented.
+- New **Frameworks** tab in `/workspace` (`frameworkBuilder.tsx`): preset tier
+  with its call budget stated, per-role model selects, preview of resolved
+  models and expected calls, save-as-version, and build-for-approval.
+- The same tab surfaces **provider diagnostics** (`ProvidersPanel`): live
+  status, available model count, disabled state, and the host's actionable
+  `detail` (e.g. the exact Codex config line).
+- `PlanPreview` states “N agent step(s) will run after approval”.
+- Verified: product-domain 92 passed; server productHttp integration 2 passed;
+  web workspace/frameworkBuilder/productApi 21 passed; typecheck 0 across
+  product-store/t3/web; lint 0 errors.
+- Not yet done: **no real-browser verification** (jsdom only), per-role
+  reasoning effort/session-reuse/max-turn fields, and broader provider/model
+  settings.
+
+## September 25 — affordable framework presets (launch-pack item 3/4, backend)
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-25-affordable-presets.md`.
+
+- `buildFrameworkPlan` honors a framework's declared `stages`: a framework with
+  no reviewer stage no longer gets a reviewer step or model call. Frameworks
+  with no declared stages keep the previous shape.
+- `manualParityPreset` (1 dispatched call, `retryLimit: 0`, no reviewer),
+  `balancedPreset` (2), `fullReviewPreset` (3), and
+  `expectedFrameworkCalls(framework)` in
+  `packages/product-domain/src/frameworkPresets.ts`. Presets are ordinary
+  `FrameworkDefinition` values with the operator's exact selectors, so they can
+  never substitute a model.
+- Verified: product-domain `vp test run` 91 passed; typecheck exit 0; lint 0
+  errors; fmt clean.
+- Not yet done: the `/workspace` framework-builder GUI that offers the tiers,
+  per-role effort selection, and the expected-call count in the approval
+  preview. Per-role effort/session-reuse/max-turn fields are not on the
+  definition yet.
+
+## September 25 — explicit recovery for a held worktree lease (launch-pack item 2)
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-25-lease-recovery.md`.
+
+- A run whose provider went silent can be **force-terminated** from the GUI:
+  the run reaches `cancelled`/`failed` while its writer lease stays held until
+  provider stop is proven. The path
+  sends nothing to the provider, requires an explicit reason plus an
+  acknowledgement that the provider may still be live, and is auditable
+  (`recovery-decision` + `warning` events). Endpoint
+  `POST /api/product/runs/:planId/:stepId/force-terminate`.
+- Verified: product-store `ProductRun.test.ts` 39 passed (5 new),
+  `productHttp.integration.test.ts` 2 passed, web workspace tests 19 passed,
+  typecheck exit 0 for product-store/t3/web, lint 0 errors.
+- Still open: no live Codex stall reproduction (operator `~/.codex/config.toml`
+  or the launch-args override), the `stalled` attention item does not yet
+  deep-link to the control, and provider/model settings and the framework
+  builder are not yet in `/workspace`.
+
+## September 25 — license and source provenance (launch-pack slice 1)
+
+Uncommitted in `review-workspace-next`. Full detail:
+`sessions/2026-09-25-licensing-provenance.md`.
+
+- Mixed licensing is now explicit and machine-checked: T3 Code stays MIT
+  (`LICENSE`, verbatim), the fork-original work is Apache-2.0 (`LICENSE-APACHE`,
+  `NOTICE`, and `license: Apache-2.0` on the four new packages), and
+  `THIRD_PARTY_NOTICES.md` inventories every component.
+- `scripts/check-licenses.mjs` (`pnpm licenses:check`) enumerates the production
+  dependency graph and fails on unapproved or unknown licenses. Result on
+  2026-09-25: 1272 dependencies — 1263 allowed, 8 reviewed with LGPL/MPL
+  obligations, 1 unresolved.
+- The single unresolved item is `@anthropic-ai/claude-agent-sdk`, a proprietary
+  production dependency of `apps/server` inherited from upstream T3. The release
+  gate is red on it pending an owner decision. See `docs/internals/licensing.md`.
+- Fork delta from the upstream baseline (`8b2838e0e`): 138 files, 21 modified,
+  0 deleted. No new project was imported.
 
 ## September 17 — review-surface correctness, Codex diagnosis, security and schema gates
 

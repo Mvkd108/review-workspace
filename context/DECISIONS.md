@@ -1,5 +1,151 @@
 # Decisions
 
+## 2026-10-12 — UI guidance refines the existing component system
+
+Use official shadcn guidance with the existing Base UI components, theme tokens
+and Lucide family. Taste's audit and the app-focused redesign/minimalist guidance
+inform hierarchy, spacing and readable density; marketing-specific imagery,
+scroll animation and alternative design-system packages do not apply here.
+Retain working navigation, saved project/account identities, approval controls,
+evidence authority and theme preferences. An idle starter card is appropriate
+only when no run, plan approval, attention, evidence, error or selected plan needs
+the full safety surface. Appearance never authorizes a provider call or acceptance.
+
+## 2026-10-11 — Session notifications are navigation, not authority
+
+Use the existing house toast machinery for a separate top-centre, transient
+session stack, following Muesli's compact title/context/action/dismiss layout.
+Use native shell transitions for chats; use the durable product session-activity
+feed for workspace runs. Polling notification metadata must not trigger Git
+fingerprint scans, reconciliation, provider calls or token expenditure.
+
+The activity feed scopes runs by their durable project ID (or a legacy step's
+explicit target), and draft approvals by their explicit step targets. It carries
+request IDs, not transcripts. A route search selects a target only: approval
+fingerprints still come from the current authoritative workspace snapshot.
+Reported completion is distinct from verification and human acceptance. Initial
+load and reconnect establish a baseline rather than replaying stale alerts.
+
+## 2026-10-11 — Research changes presentation, never evidence authority
+
+Use the operator's Jaali Ink palette and project/work/attention layout within
+the review surface. Keep Git/trusted checks and explicit human acceptance
+authoritative; show agent completion as its own fact. Empty, unavailable and
+stale states must remain distinguishable. Ignore late results from a prior
+project/run selection. The research's desktop-stack suggestions do not justify
+migrating the working Electron runtime. Reuse existing controls and keep
+native profile/protocol identity stable when changing visible branding.
+
+Local research catalogs and vendor screenshots remain private references;
+no vendor screenshots or new UI dependency are part of the product.
+
+## 2026-10-10 — App history is independent of provider account selection
+
+Project/chat identity belongs to the local native V2 store, not to the account
+currently selected in a composer. Switching accounts keeps the app thread and
+its project. Never swap credentials in a shared vendor home to implement the
+switch. Reuse independently configured provider instances and supported native
+resume or portable handoff.
+
+Use the existing project-tree sidebar by default for fresh settings, preserving
+saved layout choices. A direct account shortcut is offered only for one eligible
+alternate Codex/Claude instance with the exact selected model. Ambiguous account
+choices and model changes remain explicit in the picker. Selection applies to
+the next message; it neither sends a request nor retargets a running turn or
+immutable approved plan. A portable handoff is a new/target native conversation,
+not shared hidden state or guaranteed cache continuity; its input cost remains
+provider-reported and unknown until measured.
+
+## 2026-10-03 — Include a reviewer patch only when the whole diff fits
+
+A reviewer must receive each dependency's worktree, Git baseline, HEAD, and
+patch hash. Include the unified diff only when the entire patch fits the 12,000
+character handoff budget. Never slice a patch in the middle. If it does not
+fit, omit it and tell the reviewer to inspect that named worktree. If identity
+and the approved objective still exceed the budget after every patch is
+omitted, refuse dispatch. Record included and omitted patch characters. That is
+payload size, not a token or cache saving. Direct and prompt-handoff
+composition stay as they are. Do not resume a fresh-policy session or add a
+per-turn effort change on the product send path.
+
+## 2026-10-03 — Drop a repeated task only when the handoff already contains it
+
+Manual parity sends the approved objective to the prompter, then used to append
+that same text after the implementer handoff. Omit the trailer only when the
+bounded handoff already contains the exact objective. Otherwise keep it. The
+header records omitted characters. That is payload size, not a token or cache
+saving. Effort stays fixed at session creation. Do not resume a fresh-policy
+session or add a per-turn effort change until the connected adapter exposes one.
+
+## 2026-10-03 — Native interruption targets the adapter's current turn
+
+A requested orchestration turn is interrupted only when the live adapter session
+reports that same id as its active turn on two reads. The interrupt call receives
+that adapter id. Codex `turn/interrupt` is turn-scoped. Claude, Cursor,
+Antigravity, and OpenCode have no turn-scoped stop: they refuse a mismatched id,
+then stop the session, and that stop is not atomic if the provider starts another
+turn inside the call. Grok already refuses a different active turn before cancel. A failed targeted interrupt is recorded and does not fall back to an
+unscoped session stop. Dispatch of the interrupt command is still not stop proof.
+
+## 2026-10-03 — Measurement and stop proof precede optimization
+
+Use immutable matched manual/app measurements before enabling a learned router
+or template optimizer. Capture reads existing server receipts and exact human,
+Git and trusted-check evidence; it does not dispatch models or run checks.
+Unknown accounting, effort/version/baseline identity, unmeasured planner/subagent
+usage or a truncated ledger cannot establish a pass. Report subscription tokens
+and quota separately; do not estimate subscription dollars.
+
+An orchestration interruption request is intent, not native stop acknowledgement.
+Release a writer only from operation-linked terminal proof. Background stream
+signals must reconcile the scoped provider snapshot instead of assigning another
+operation's completion, usage or requests to the run.
+
+## 2026-10-01 — User instructions govern the current scope
+
+The user explicitly supplied the review-workspace AGENTS instructions for this
+task. Keep the product a bounded coding-agent review workspace, with Git and
+trusted gates authoritative; do not infer new orchestrator scope from historical
+pivot documents. The September 27 precedence statement below is historical and
+is superseded for this task. Preserve existing approved bounded execution flows.
+
+
+## 2026-09-27 — The Drive-and-Verify contract governs; the review-only AGENTS wording is stale
+
+`review-workspace/AGENTS.md` still describes a "coding-agent review workspace,
+not an agent orchestrator." That text predates the 2026-09-01 pivot freeze.
+`LAUNCH_CONTRACT.md` supersedes it and defines the Drive-and-Verify command
+center, which drives managed sessions by design. Where they disagree, the
+contract governs and the AGENTS line should be scoped to the review half rather
+than read as a scope ban; this needs an owner edit to `AGENTS.md`, not a
+silent reinterpretation. The approved workflow is preserved unchanged: a model
+may propose a typed plan but only the deterministic policy engine executes, and
+only after the required approval; final acceptance is never pre-approvable; one
+writer lease per worktree, enforced; a worktree is never implicitly deleted,
+reset, or cleaned. The product stays personal/local (127.0.0.1, one operator,
+project-first) and must not grow into a general-purpose agent orchestrator.
+
+## 2026-09-27 — Uncommitted successor work is checkpointed as five coherent commits, never by discarding
+
+The successor worktree accumulated 62 uncommitted entries spanning licensing,
+harness usage, product-domain models, product-store/server runners, and web
+surfaces. They are committed on `codex/t3-foundation` as `a656665f6`,
+`d80cc6dde`, `4be40867d`, `7fefc49d6`, `49385c2e7`. Commits were grouped by
+concern and whole files were kept together where a file carried more than one
+slice, so every commit preserves all changes; no file was split, reverted, or
+dropped. A banner in `CURRENT.md` marks the older "Uncommitted" rows stale.
+
+## 2026-09-26 — Operator terminal decisions retain leases until provider stop is proven
+
+Force termination and ambiguous-delivery recovery decisions record the
+operator's chosen terminal run state, but cannot establish that the original
+provider stopped writing. They therefore retain the canonical worktree writer
+lease and refuse a second writer. The user can continue in a fresh isolated
+worktree. An explicit recheck releases the old lease only after the original
+provider session reports a terminal turn; an acknowledgement alone is not
+proof. Preset call counts describe dispatched plan steps only. Planner and
+prompter roles are saved configuration until an actual output handoff exists.
+
 ## 2026-09-13 — The adaptive workspace maps wire types only at the adapter boundary; approval uses the server-computed plan fingerprint
 
 The adaptive policy and recipe engine (`facts.ts`, `recipeSchema.ts`,
@@ -62,7 +208,8 @@ be proven (the provider may have received the message), the run enters
 automatically**. The operator resolves it through
 `POST /api/product/runs/:planId/:stepId/recovery` with an explicit decision —
 `resume` (confirms delivery, records message-accepted, continues the same
-session), or `fail`/`complete`/`cancel` (terminal + lease release). Every
+session), or `fail`/`complete`/`cancel` (terminal with lease retained until
+provider stop is proven). Every
 decision is persisted as a `recovery-decision` event with its reason and
 surfaced in the run UI.
 
@@ -857,3 +1004,102 @@ impossible and no Git operation mutates the repository.
 - The packed-install smoke runs the built CLI as the shipped artifact would be
   run. A true tarball-install smoke waits until the `@review-workspace` packages
   are published; the CLI/HTTP surface and pack shape are already covered.
+
+## 2026-09-27 - Browser checks are host-owned, replayable, and advisory
+
+- A browser check is a host-owned recipe tied to a run and step, never a
+  user-authored free-form script. It prefers deterministic role/text/testId
+  locators and structured assertions; a CSS locator is flagged.
+- Its result is bound to the Git diff fingerprint it ran against. Re-running the
+  same recipe on unchanged code reuses the prior result and marks it `replayed`
+  without opening a browser or calling a model, so replay is free.
+- A browser result **informs review only**. It never enters `readinessReasons`,
+  so it can neither block nor unblock acceptance; Git and trusted checks remain
+  the sole acceptance authority.
+- The browser is behind a `BrowserCheckExecutor` port. The product surface treats
+  the service as optional (`Effect.serviceOption`), so a build without a preview
+  runtime still serves and returns a clear refusal instead of a silent pass.
+- A `visual` assertion cannot be auto-decided without a model or a human and is
+  recorded as `error` with a reason, and the screenshot is captured for review.
+
+## 2026-09-27 - Route provenance is linked, fingerprint-exempt, and best-effort
+
+- A plan built from a routing suggestion carries `routeRecordId` so the run's
+  human outcome can be written back to the deterministic route ledger. This is
+  the only link from a proposal to what actually ran.
+- The route id is deliberately **outside `computePlanFingerprint`**: it is
+  provenance, not execution semantics, so routing metadata can never change what
+  the operator approved. A test pins this.
+- Writing the outcome back is **best-effort**. A missing link, an unknown run, or
+  a failed ledger update is logged and never undoes or blocks an acceptance or
+  rejection the operator already made. The ledger is evidence about routes, not
+  authority over work.
+- Cost recorded is honest: dispatched-call count and elapsed time. Token usage is
+  not tracked yet, so `tokens` stays unknown rather than guessed.
+
+## 2026-09-27 - Provisional route outcomes never override a human decision
+
+- A linked run that fails or is cancelled writes a *provisional* outcome to the
+  route ledger, but only when the route has no outcome yet. An operator
+  acceptance or rejection is authoritative and always overwrites it, and a later
+  provisional write can never undo that decision.
+- Completed runs do not write a route outcome at terminalization; the human
+  decision does. This keeps "what actually happened" a single human-sourced fact
+  rather than two writers racing.
+- The provisional write is best-effort and swallowed on failure: the ledger is
+  evidence about routes, never authority over work.
+
+## 2026-09-27 - Usage is provider-reported and never fabricated
+
+- The provider-neutral harness carries a turn's usage only when the provider
+  reported it. A provider that reports nothing yields no usage field, and a run
+  shows "not reported" rather than a zeroed total.
+- Provider-reported cost (`totalCostUsd`) is passed through untouched. The
+  product never prices tokens it did not measure; app-side pricing via the
+  LiteLLM rate table is a separate transcript-scan concern.
+- A summed run total is `partial` whenever any turn was partial or lacked cost,
+  so a UI can never present a partial sum as exact. This mirrors the same
+  honesty rule as unknown values elsewhere in the product.
+
+## 2026-09-27 - An execution budget bounds what was approved, and exceeding it is explicit
+
+- The operator's call/spend ceiling lives on the immutable plan and is inside
+  the plan fingerprint when set, so dispatch enforces exactly the bound that was
+  approved. A plan with no budget keeps its prior fingerprint.
+- The ceiling is checked before any lease is held or call is sent, in one shared
+  `evaluatePlanBudget`, so both dispatch paths agree and a refused call never
+  leaves a lease or dispatch record behind.
+- A cost ceiling is enforced only against provider-reported spend; unreported
+  cost never triggers it. A single call can still overshoot a cost ceiling
+  because cost is known only after a turn — accepted and documented rather than
+  guessed.
+- Exceeding the ceiling requires an explicit, durable override with a reason. It
+  lifts the ceiling for the plan; there is no silent bypass and no per-call
+  override bookkeeping.
+
+
+## 2026-09-30 - Claude SDK supplied by the operator
+
+The operator explicitly selected a separately installed SDK while retaining Claude.
+The SDK must not be a production dependency or bundled into release artifacts;
+server runtime loads the operator-selected absolute SDK entry. Missing setup is
+an explicit provider error. Native notices and artifact checks remain release gates.
+
+## 2026-10-10 - Upstream V2 and native terminal evidence
+
+The update pins upstream main at `784b5625f9e228cca8dd67e6e24e402325672544`.
+The product uses that native V2 runtime, provider registry, persistence and
+project store rather than maintaining removed v1 services. The custom bounded
+review workspace, approved-plan dispatch, trusted Git checks, and human
+acceptance remain authoritative.
+
+An interrupt request or synthetic failure is not a provider acknowledgement.
+Only an adapter-origin terminal callback records `providerTerminalObserved`;
+writer release also requires the exact run/attempt/latest turn and quiescent
+native background state. Pre-prompt rejection is a separate guarded receipt.
+Ambiguous start RPC failures and old receipts without this evidence retain the
+writer lease. Provider-reported usage/cost are passed through without estimates.
+
+The separately supplied Claude SDK remains a dev-only dependency and a lazy
+production import. Cursor SDK source support is retained, but its three
+unresolved redistribution findings keep the strict release gate closed.
